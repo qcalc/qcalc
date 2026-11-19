@@ -5,6 +5,8 @@ from calc.quota.mod_qcalc_key import QCalcApiKey
 
 
 class Command(BaseCommand):
+    # Command to create an API key for a given user
+    # How to issue: python manage.py create_api_key <username> [--name <label>]
     help = "Create an API key for /calc/api/. The key is printed once and cannot be recovered."
 
     def add_arguments(self, parser):

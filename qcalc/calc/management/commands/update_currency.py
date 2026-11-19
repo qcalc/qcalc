@@ -4,6 +4,9 @@ from calc import cur_loader, redis_publish_action
 
 
 class Command(BaseCommand):
+    """Custom management command to update currency rates.
+    How to issue: python manage.py update_currency
+    """
     help = "Update currency rates"
 
     def handle(self, *args, **options):

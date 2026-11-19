@@ -13,7 +13,9 @@ logger = logging.getLogger(__name__)
 print(f"Reading {__file__} ...")
 
 class Command(StaticfilesRunserverCommand):
-    """Custom runserver command that validates prerequisites before starting the server."""
+    """Custom runserver command that validates prerequisites before starting the server.
+    How to issue: python manage.py runserver
+    """
 
     def handle(self, *args, **options):
         """Validate database, superuser, and cache before delegating to runserver."""

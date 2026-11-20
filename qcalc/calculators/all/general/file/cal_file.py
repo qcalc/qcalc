@@ -7,7 +7,7 @@ from qconst import delimiter_help_text
 from qcore import csv2df
 from qutil import nzs, demo_url, md2html, md_math_script, action_spec, fetch_url, code2html, when_show
 from qcore.qf_anno import *
-from qcore import df2normalized
+from qcore import QTable
 
 
 def is_text_content(data: bytes):
@@ -289,7 +289,7 @@ def csv_editor(upload_csv: qfile = None, csv_url: qurl = demo_url('emp.csv'),
         raise Exception(f'Error (CR): A valid CSV File or URL is not found')
 
     if normalize_units:
-        df = df2normalized(df)
+        df = QTable(df, validate=False).normalized().to_df()
 
     return df
 

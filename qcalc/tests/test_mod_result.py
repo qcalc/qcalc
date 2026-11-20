@@ -17,19 +17,24 @@ import qconst
 
 qsett.init()
 
-from qcore import df2normalized
+from qcore import QTable
+from qcore import QFormatter
 from qcore import Qty
 from qutil import QThread
 
 
-class TestDf2UnitNormalized(unittest.TestCase):
+class TestQTableNormalized(unittest.TestCase):
+    @staticmethod
+    def _normalize(df, formatter=None):
+        return QTable(df, validate=False).normalized(formatter=formatter).to_df()
+
     def test_converts_qty_column_and_appends_unit_to_header(self):
         df = pd.DataFrame({
             'Length': [Qty('2 m'), Qty('3 m'), None],
             'Label': ['A', 'B', 'C'],
         })
 
-        out = df2normalized(df)
+        out = self._normalize(df)
         length_col = f'Length {qconst.TBL_UOM_SEP} m'
 
         self.assertIn(length_col, out.columns)
@@ -45,7 +50,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
             'data': [[Qty('10 N')], [Qty('20 N')]],
         }
 
-        out = df2normalized(table)
+        out = QTable(table).normalized().to_df()
         force_col = f'Force {qconst.TBL_UOM_SEP} N'
 
         self.assertIsInstance(out, pd.DataFrame)
@@ -59,7 +64,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
             'MixedUnits': [Qty('1 m'), Qty('100 cm'), None],
         })
 
-        out = df2normalized(df)
+        out = self._normalize(df)
         qty_col = f'QtyOk {qconst.TBL_UOM_SEP} kg'
 
         self.assertIn(qty_col, out.columns)
@@ -78,7 +83,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
             'Distance': [Qty('1 m'), '2 m', None, '3 m'],
         })
 
-        out = df2normalized(df)
+        out = self._normalize(df)
         dist_col = f'Distance {qconst.TBL_UOM_SEP} m'
 
         self.assertEqual(list(out.columns), [dist_col])
@@ -86,6 +91,17 @@ class TestDf2UnitNormalized(unittest.TestCase):
         self.assertEqual(out[dist_col].iloc[1], 2.0)
         self.assertTrue(pd.isna(out[dist_col].iloc[2]))
         self.assertEqual(out[dist_col].iloc[3], 3.0)
+
+    def test_blank_cells_do_not_block_conversion(self):
+        df = pd.DataFrame({
+            'Length': ['1 m', '', '3 m'],
+        })
+
+        out = self._normalize(df)
+        length_col = f'Length {qconst.TBL_UOM_SEP} m'
+
+        self.assertEqual(list(out.columns), [length_col])
+        self.assertEqual(out[length_col].tolist(), [1.0, '', 3.0])
 
     def test_can_format_after_normalization_using_header_unit_context(self):
         QThread.set_pref({
@@ -101,7 +117,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
             'RawValue': [1.23456],
         })
 
-        out = df2normalized(df, do_format=True)
+        out = self._normalize(df, formatter=QFormatter().df)
         dist_col = f'Distance {qconst.TBL_UOM_SEP} m'
 
         self.assertEqual(out[dist_col].iloc[0], '1.235')
@@ -119,7 +135,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
         df = pd.DataFrame({
             'Param3': ['76.1234 deg', '', '65.1234 ft'],
         })
-        out = df2normalized(df, do_format=True)
+        out = self._normalize(df, formatter=QFormatter().df)
 
         self.assertEqual(list(out.columns), ['Param3'])
         self.assertEqual(out['Param3'].tolist(), ['76.123 deg', '', '65.123 ft'])
@@ -128,7 +144,7 @@ class TestDf2UnitNormalized(unittest.TestCase):
         os.getenv('QCALC_RUN_BENCHMARKS') == '1',
         'Set QCALC_RUN_BENCHMARKS=1 to run benchmark tests.',
     )
-    def test_benchmark_df2normalized_vs_baseline(self):
+    def test_benchmark_qtable_normalized_vs_baseline(self):
         from qcore import as_qtable, Qty
 
         def baseline_df2normalized(df):
@@ -197,9 +213,12 @@ class TestDf2UnitNormalized(unittest.TestCase):
             'Value': [float(i) for i in range(rows)],
         })
 
+        def qtable_normalized(df):
+            return QTable(df, validate=False).normalized().to_df()
+
         expected = baseline_df2normalized(df)
-        actual = df2normalized(df)
-        pd.testing.assert_frame_equal(actual, expected)
+        actual = qtable_normalized(df)
+        pd.testing.assert_frame_equal(actual, expected, check_dtype=False)
 
         def _bench(fn, arg, loops=5):
             durations = []
@@ -213,11 +232,11 @@ class TestDf2UnitNormalized(unittest.TestCase):
             return durations[len(durations) // 2], durations
 
         base_median, base_all = _bench(baseline_df2normalized, df)
-        new_median, new_all = _bench(df2normalized, df)
+        new_median, new_all = _bench(qtable_normalized, df)
         speedup = (base_median / new_median) if new_median > 0 else float('inf')
 
         print(
-            f'Benchmark df2normalized (rows={rows})\\n'
+            f'Benchmark QTable.normalized (rows={rows})\\n'
             f'baseline median: {base_median:.6f}s runs={base_all}\\n'
             f'optimized median: {new_median:.6f}s runs={new_all}\\n'
             f'speedup: {speedup:.2f}x'

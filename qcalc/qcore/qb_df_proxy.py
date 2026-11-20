@@ -141,18 +141,18 @@ for _name in _DF_METHODS:
 del _name
 
 
-def qdf_demo_data():
+def demo_table():
     """Return a small sample table for trying ``qdf()`` operations.
 
     The result is a dictionary with ``Name``, ``Salary``, ``Dob`` and
     ``Height`` columns and four example rows.
     """
-    return {'columns': ['Name', 'Salary', 'Dob', 'Height'],
+    return {'columns': ['Name', 'Salary', 'Dob', 'Height', 'Bonus'],
             'data': [
-                ['Dave', 50000, '1985-07-15', '5.5 ft'],
-                ['Mia', 62000, '1990-11-03', '5.4 ft'],
-                ['Liam', 71000, '1988-02-21', '6.0 ft'],
-                ['Zara', 54000, '1993-09-12', '5.7 ft'],
+                ['Dave', 50000, '1985-07-15', '5.5 ft', '25 pct'],
+                ['Mia', 62000, '1990-11-03', '5.4 ft', '20 pct'],
+                ['Liam', 71000, '1988-02-21', '6.0 ft', '12.5 pct'],
+                ['Zara', 54000, '1993-09-12', '5.7 ft', '12.5 pct'],
             ]}
 
 
@@ -167,7 +167,7 @@ def qdf(tbl):
     invalid table shape or duplicate column names.
 
     Example:
-        ``table = qdf(qdf_demo_data())``
+        ``table = qdf(demo_table())``
     """
     if not isinstance(tbl, dict):
         raise TypeError("qdf() expects a qtbl dictionary")

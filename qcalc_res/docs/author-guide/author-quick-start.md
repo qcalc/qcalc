@@ -28,7 +28,7 @@ you can also run and test your calculator.
 ![Create calculator](../static/images/hello-world.png)
 <br>_`mycal` calculator creation user interface_<br>
 
-When you open `mycal` it may have some default code or code remembered from previous run in it .
+When you open `mycal` it may have some default code or code remembered from previous run in it.
 Click on the red **blank page** icon to clear the code window and start writing new code.
 
 ## 2. Hello World
@@ -46,9 +46,7 @@ Click on **[Open hello]** button (it will appear only after saving) to run your 
 
 ```python
 def hello(name='World'):
-    return {
-        f'Hello {name}'
-    }
+    return {'Greeting': f'Hello {name}'}
 
 def hello__info():
     return {
@@ -170,7 +168,7 @@ to another length.
 ![conv2 calculator converts length](../static/images/conv2-convert-length.png)
 <br>_Clicking on Scale icon opens up the unit converter_<br>
 
->For more information and examples on `Qty()`, see the 
+> For more information and examples on `Qty()`, see the 
 [Quantity Reference](related-topics/quantity-reference.md). For further details about authoring qCalc calculator, see 
 [qCalc Author's Guide](qcalc-author-guide.md)
 

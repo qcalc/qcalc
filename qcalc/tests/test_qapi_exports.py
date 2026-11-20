@@ -15,7 +15,7 @@ from qutil.mod_code_security import dangerous_keywords, UnsafeCodeError
 NEVER_EXPORT = [
     'QThread', 'fetch_url', 'url2text', 'url2html', 'soup2text', 'qaddr', 'qdomain', 'is_loggedin',
     'local_ip', 'user_process',
-    'validate_schema_if_needed', 'list2table', 'df2normalized', 'as_qtable', 'qtable', 'csv2df', 'np2df',
+    'validate_schema_if_needed', 'list2table', 'as_qtable', 'qtable', 'csv2df', 'np2df',
 ]
 
 

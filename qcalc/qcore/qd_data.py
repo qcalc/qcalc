@@ -2,6 +2,8 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import json
+import math
+import numbers
 import re
 from datetime import date, datetime, time as dt_time
 from .qd_datetime import QDateTime
@@ -90,6 +92,68 @@ def to_cast(value, field_name="value", cast=float, required=False) -> None | flo
         raise Exception(f"Invalid numeric value for {field_name}: {value}")
 
 
+def to_number(
+    value,
+    default: float | None = None,
+    field_name: str = "value",
+    required: bool = False,
+    allow_qty: bool = True,
+    strip_commas: bool = False,
+) -> None | float:
+    """Coerce a given ``value`` to ``float``.
+
+    Returns ``default`` for blank, boolean, or non-numeric input. When
+    ``required=True`` and the input is missing or invalid, raises an error
+    naming ``field_name``.
+
+    Args:
+        value: Anything to coerce — number, numeric text, ``Qty``, etc.
+        default: Value returned for blank/invalid input when ``required`` is
+            False (default ``None``).
+        field_name: Name used in the error raised when ``required=True``.
+        required: Raise instead of returning ``default`` for bad input.
+        allow_qty: When True, a ``Qty`` yields ``float(value.val)``.
+        strip_commas: When True, commas are removed from text before parsing.
+
+    Examples:
+        ``to_number('12.5')``            -> ``12.5``
+        ``to_number(None, default=0.0)`` -> ``0.0``
+        ``to_number('not available')``   -> ``None``
+        ``to_number('', required=True)`` -> raises ``"value must be numeric"``
+    """
+    if allow_qty:
+        from .qc_qty import Qty  # lazy: qc_qty imports qd_data via qd_basic
+
+    number = None
+    if isinstance(value, bool):
+        pass
+    elif allow_qty and isinstance(value, Qty):
+        number = float(value.val)
+    elif isinstance(value, numbers.Real):
+        number = None if (isinstance(value, float) and math.isnan(value)) else float(value)
+    elif value is None:
+        pass
+    elif isinstance(value, str):
+        text = value.strip()
+        if text == "":
+            pass
+        else:
+            if strip_commas:
+                text = text.replace(",", "")
+            try:
+                number = float(text)
+            except Exception:
+                pass
+    else:
+        pass
+
+    if number is None:
+        if required:
+            raise Exception(f"{field_name} must be numeric")
+        return default
+    return number
+
+
 def as_float(value, field_name='value', required=False) -> None | float:
     """Convert a number or numeric text to ``float`` when possible.
 
@@ -100,31 +164,8 @@ def as_float(value, field_name='value', required=False) -> None | float:
     Examples: ``as_float('12.5')`` returns ``12.5`` and
     ``as_float('not available')`` returns ``None``.
     """
-
-    def _as_float_or_none(value, field_name="value"):
-        if isinstance(value, bool):
-            return None
-        if isinstance(value, (int, float)):
-            return float(value)
-        if value in ('', None):
-            return None
-        if isinstance(value, str):
-            text = value.strip()
-            if text == '':
-                return None
-            try:
-                return float(text)
-            except Exception:
-                return None
-        return None
-
-    number = _as_float_or_none(value)
-    if number is None:
-        if required:
-            raise Exception(f"{field_name} must be numeric")
-        else:
-            return None
-    return number
+    return to_number(value, default=None, field_name=field_name,
+                     required=required, allow_qty=True)
 
 
 def pct2fraction(value, field_name="value", required=True):

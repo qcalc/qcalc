@@ -2,7 +2,6 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pulp
-import qconst
 
 from qcore import Qty, qtbl, QTable
 from qutil import is_debug
@@ -63,15 +62,8 @@ def production_mix_profit(
         'Max Ramp Change': 'unit/mo',
     }
 
-    def _split_header_uom(title):
-        text = str(title).strip()
-        if qconst.TBL_UOM_SEP not in text:
-            return text, None
-        base, uom = text.split(qconst.TBL_UOM_SEP, 1)
-        return base.strip(), uom.strip()
-
     def _qty_cell_value(raw_value, header_title, target_uom):
-        _, header_uom = _split_header_uom(header_title)
+        _, header_uom = QTable.split_column_title_uom(header_title)
         if header_uom:
             try:
                 scalar_value = float(raw_value)
@@ -106,7 +98,7 @@ def production_mix_profit(
 
     # Use first product currency as reporting currency.
     selling_price_col = resolved_cols['Selling Price']
-    _, price_header_uom = _split_header_uom(selling_price_col)
+    _, price_header_uom = QTable.split_column_title_uom(selling_price_col)
     if price_header_uom:
         to_cur = price_header_uom.split('/')[0].strip()
     else:

@@ -4,13 +4,11 @@
 from math import pi
 
 
+from qcore import to_number
+
+
 def _number_or_none(value):
-    if value in (None, ''):
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+    return to_number(value)
 
 
 def demo_anyof_tabbed__info():

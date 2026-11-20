@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pandas as pd
-from qcore import qtable, QFormatter, as_qtable
+from qcore import qtable, QFormatter, QTable
 from calculators.all.finance import circ, npv, irrn
 
 
@@ -21,7 +21,7 @@ def prjrank(
         'Project2': [-25000, 3000, 5000, 25000, ''],
         'Project3': [-10000, 2000, 6000, 7000, ''],
     })):
-    cashflows = as_qtable(cashflows)
+    cashflows = QTable(cashflows).to_df()
     counts = []
     end_periods = []
     npvs = []

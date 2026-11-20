@@ -3,9 +3,8 @@
 
 import pandas as pd
 from .mod_result import result_values
-from qcore import Qty, QChart, QDateTime
+from qcore import Qty, QChart, QDateTime, QTable
 from qutil import css2strs, variable_to_title, title_to_variable, specified_args
-import qconst
 
 
 class QResults:
@@ -316,8 +315,7 @@ class QResults:
                 data_columns.append(rkey)
                 y = variable_to_title(rkey, self._proper_words)
                 if rkey in ruoms:
-                    suffix = f'{qconst.TBL_UOM_SEP} {ruoms[rkey]}'
-                    y = f'{y} {suffix}'  # + ')'
+                    y = QTable.join_column_title_uom(y, ruoms[rkey])
                 data_changed_titles.append(y)
 
                 if chart_ok:

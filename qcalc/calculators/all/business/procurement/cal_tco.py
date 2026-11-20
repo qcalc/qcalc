@@ -39,8 +39,11 @@ def _row_index(labels, keyword):
     return None
 
 
+from qcore import to_number
+
+
 def _num(v):
-    return float(v) if v not in (None, '') else 0.0
+    return to_number(v, default=0.0)
 
 
 def _growing_annuity_pv(cashflow1, rate, growth, periods):

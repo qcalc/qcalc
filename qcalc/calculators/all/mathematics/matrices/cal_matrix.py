@@ -4,7 +4,7 @@
 import numpy
 import pandas as pd
 import random
-from qcore import qtable, as_qtable
+from qcore import qtable, QTable
 from calc import CalcSandbox
 from qcore import np2df
 
@@ -49,8 +49,8 @@ def bmatrix__info():
 
 
 def bmatrix(x: qtable, y: qtable, operation='Add', expression: str = 'x*y-5*x+17'):
-    x = as_qtable(x)
-    y = as_qtable(y)
+    x = QTable(x).to_df()
+    y = QTable(y).to_df()
 
     x = x.to_numpy()
     y = y.to_numpy()
@@ -90,9 +90,6 @@ def umatrix__info():
     }
 
 
-from qcore import as_qtable
-
-
 def umatrix(x: qtable, operation='Sum', expression: str = 'x^2-5*x+17'):
     """
     You can use the follwoing matrix opeartor functions in the expression:
@@ -105,7 +102,7 @@ def umatrix(x: qtable, operation='Sum', expression: str = 'x^2-5*x+17'):
     |
     |In addition to the above you can use other usual mathmatical operators and functions
      """
-    x = as_qtable(x)
+    x = QTable(x).to_df()
 
     x = x.to_numpy()
     x = x.astype(float)

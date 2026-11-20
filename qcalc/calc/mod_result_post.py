@@ -2,8 +2,8 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pandas as pd
-import qconst
 from qcore import as_qtable, Qty, as_float
+from qcore.qb_qtable import QTable
 from qutil import css2strs, specified_args
 from .mod_result_chart import QResults
 
@@ -12,14 +12,6 @@ def _as_qfloat(value, field_name='value', required=False):
     if isinstance(value, Qty):
         return float(value.val)
     return as_float(value, field_name, required=required)
-
-
-def _split_title_unit(title: str):
-    text = str(title).strip()
-    if qconst.TBL_UOM_SEP not in text:
-        return text, ''
-    name, unit = text.split(qconst.TBL_UOM_SEP, 1)
-    return name.strip(), unit.strip()
 
 
 def _select_metric_columns(df, metric_columns: str, metric_units: str,
@@ -34,7 +26,7 @@ def _select_metric_columns(df, metric_columns: str, metric_units: str,
     by_unit = []
     if unit_keys:
         for column in base_columns:
-            _, unit = _split_title_unit(column)
+            _, unit = QTable.split_column_title_uom(column)
             if unit and unit.lower() in unit_keys:
                 by_unit.append(column)
 
@@ -51,9 +43,9 @@ def _select_metric_columns(df, metric_columns: str, metric_units: str,
 
 
 def _delta_column_name(column, delta_type):
-    title, unit = _split_title_unit(column)
+    title, unit = QTable.split_column_title_uom(column)
     if delta_type == 'absolute':
-        return f'{title} Delta {qconst.TBL_UOM_SEP} {unit}' if unit else f'{title} Delta'
+        return QTable.join_column_title_uom(f'{title} Delta', unit) if unit else f'{title} Delta'
     if delta_type == 'percent':
         return f'{title} Delta (%)'
     return f'{title} Index'
@@ -90,7 +82,7 @@ def _resolve_metric(metric_columns: list[str], metric_name: str, field_name='met
     selector_low = selector.lower()
 
     for metric in metric_columns:
-        title, _ = _split_title_unit(metric)
+        title, _ = QTable.split_column_title_uom(metric)
         if selector_low == str(metric).strip().lower() or selector_low == title.lower():
             return metric
 
@@ -296,7 +288,7 @@ def _resolve_metric_map(metric_columns: list[str], raw_map: dict):
         selector_low = selector.lower()
         keys = []
         for metric in metric_columns:
-            title, _ = _split_title_unit(metric)
+            title, _ = QTable.split_column_title_uom(metric)
             if selector_low == str(metric).strip().lower() or selector_low == title.lower():
                 keys.append(metric)
 

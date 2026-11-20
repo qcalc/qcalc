@@ -3,7 +3,7 @@
 
 from bs4 import BeautifulSoup
 from qcore.qf_anno import qtexta
-from qutil import qaddr, fetch_url
+from qutil import qaddr, fetch_url, measure_url
 from urllib.parse import urljoin, urlparse
 import re
 
@@ -142,3 +142,14 @@ def broken_links(url: qtexta = qaddr(),
         "Broken Links": broken_links,
         "Good Links": active_links
     }
+
+
+def url_speed__info():
+    return {
+        'title': 'Measure Url Request Speed',
+        'schema': {'repeat': {'attrs': {'max': '100', 'min': '1'}}}
+    }
+
+
+def url_speed(url: qtexta = qaddr(), repeat=30):
+    return measure_url(url, repeat)

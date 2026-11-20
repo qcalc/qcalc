@@ -20,7 +20,7 @@ from qcore import (
 )
 from .mod_cache import QMem
 from .mod_cutil import keep_format
-from qcore import df2normalized, numeric_columns
+from qcore import QTable, numeric_columns
 from .views_info_meta import _normalize_layout_blocks, resolve_static_side
 
 logger = logging.getLogger(__name__)
@@ -109,7 +109,12 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
             request.json_doc['info']['loop'] = True
             table_id = f"{cid}_{name}"
             numeric = numeric_columns(value)
-            value = df2normalized(value, do_format=True)
+            try:
+                value = QTable(value, validate=False).normalized(formatter=fmt.df).to_df()
+            except (TypeError, ValueError):
+                # exotic result frame (non-string or duplicate column labels);
+                # QTable needs unique string headers, so format the cells as they are
+                value = value.apply(lambda col: col.map(fmt.df))
             table_html = value.to_html(
                 table_id=table_id,
                 classes=f'table table-responsive table-out {cid}',

@@ -18,7 +18,6 @@ import pandas as pd
 
 __all__ = ['QTable']
 
-
 _TYPE_NAMES = {'integer': int, 'number': float, 'string': str, 'boolean': bool}
 _TYPE_LABELS = {int: 'integer', float: 'number', str: 'string', bool: 'boolean'}
 
@@ -96,8 +95,13 @@ class QTable:
     """
 
     def __init__(self, data=None, columns=None, schema=None, primary_key=None,
-                 unique=None, name=None, validate=True, case_sensitive=False):
-        """Initialize a QTable instance with the given data, columns, schema, and constraints."""
+                 unique=None, name=None, validate=True, case_sensitive=False, deep=False):
+        """Initialize a QTable instance with the given data, columns, schema, and constraints.
+
+        ``deep=True`` deep-copies the input's cell values. The default ``deep=False``
+        shares cell objects with the input (the row structure always becomes private);
+        pass ``deep=True`` when the caller may mutate mutable cell objects afterwards.
+        """
         if isinstance(data, dict):
             # If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
             if not is_qtbl(data):
@@ -134,7 +138,10 @@ class QTable:
         self.primary_key = _fields(primary_key) if primary_key is not None else []
         self.unique = _unique_specs(unique)
         self._columns = list(columns or self.schema.keys())
-        self._data = deepcopy(list(data or []))
+        # deep=False shares cell objects with the input; _check_structure re-lists
+        # every row, so only cells are shared, never the row structure. QTable
+        # methods must replace cells wholesale and never mutate them in place.
+        self._data = deepcopy(list(data or [])) if deep else list(data or [])
         if validate:
             self.validate(raise_exception=True)
         else:
@@ -180,27 +187,27 @@ class QTable:
             raise KeyError(f'{self.name}: Unknown column: {col}') from None
 
     @property
-    def columns(self):
+    def columns(self) -> list[str]:
         """Return the list of column names in the table."""
         return list(self._columns)
 
     @property
-    def data(self):
+    def data(self) -> list[list]:
         """Return a deep copy of the table's data as a list of rows."""
         return deepcopy(self._data)
 
     @property
-    def shape(self):
+    def shape(self) -> tuple[int, int]:
         """Return a tuple (nrows, ncols) representing the table's dimensions."""
         return len(self._data), len(self._columns)
 
     @property
-    def nrows(self):
+    def nrows(self) -> int:
         """Return the number of rows in the table."""
         return len(self._data)
 
     @property
-    def ncols(self):
+    def ncols(self) -> int:
         """Return the number of columns in the table."""
         return len(self._columns)
 
@@ -216,7 +223,7 @@ class QTable:
         """Return a string representation of the table."""
         return f'QTable(name={self.name!r}, shape={self.shape})'
 
-    def to_dict(self, full=False):
+    def to_dict(self, full=False) -> dict:
         """Return a detached qtbl-compatible ``{columns, data}`` payload.
 
         ``full=True`` also includes the JSON-friendly schema, primary key and
@@ -229,7 +236,7 @@ class QTable:
                        unique=[list(spec) for spec in self.unique])
         return out
 
-    def schema_dict(self):
+    def schema_dict(self) -> dict:
         """Return JSON-friendly schema metadata for a frontend editor."""
         out = {}
         for col, raw in self.schema.items():
@@ -242,17 +249,17 @@ class QTable:
             out[col] = spec
         return out
 
-    def row(self, index):
+    def row(self, index) -> list:
         """Return the row at the given index as a list."""
         return list(self._data[index])
 
-    def column(self, name):
+    def column(self, name) -> list:
         """Return the column with the given name as a list."""
         idx = self._index(name)
         return [row[idx] for row in self._data]
 
-    def select(self, cols=None, where=None, *, skip_blank=True, skip_header=True,
-               strip=True, **criteria):
+    def select(self, cols: None | list = None, where=None, *, skip_blank=True, skip_header=True,
+               strip=True, **criteria) -> list:
         """Return records with a subset of columns and filtered rows (SQL SELECT ... WHERE).
 
         Args:
@@ -285,7 +292,7 @@ class QTable:
                 result.append(picked)
         return result
 
-    def to_map(self, key, value, unique=True):
+    def to_map(self, key, value, unique=True) -> dict:
         """Return ``{key: value}`` built from the table rows (multiple fields form tuples).
 
         Rows are read like ``select`` (blank and repeated header rows skipped). A blank
@@ -310,7 +317,7 @@ class QTable:
         if any(_blank(rec[c]) for c in key_fields):
             raise ValueError(f'{self.name}: blank key {key_fields} in row {rec}')
 
-    def sum_by(self, key, value):
+    def sum_by(self, key, value) -> dict:
         """Return ``{key: total}`` summing a column per key (SQL ``SUM ... GROUP BY``).
 
         Rows are read like ``select``; multiple key fields form tuple keys. A blank key
@@ -327,7 +334,7 @@ class QTable:
             out[k] = out.get(k, 0) + (0 if _blank(rec[value]) else rec[value])
         return out
 
-    def get(self, key):
+    def get(self, key) -> dict | None:
         """Return the record matching the given primary key, or None if not found."""
         if not self.primary_key:
             raise ValueError(f'{self.name}: no primary key is defined')
@@ -339,7 +346,7 @@ class QTable:
                 return rec
         return None
 
-    def find(self, **criteria):
+    def find(self, **criteria) -> dict | None:
         """Return the first raw record matching the given criteria, or None if not found."""
         rows = self.select(skip_blank=False, skip_header=False, strip=False, **criteria)
         return rows[0] if rows else None
@@ -413,7 +420,7 @@ class QTable:
                     raise ValueError(f'{self.name}: duplicate key {k!r} for {spec}')
                 seen.add(k)
 
-    def validate(self, coerce=True, raise_exception=False):
+    def validate(self, coerce=True, raise_exception=False) -> dict:
         """Validate the table's structure, schema, and keys; return ``{'valid', 'errors'}``.
 
         Schema columns are required headers (unless the column is declared
@@ -448,7 +455,7 @@ class QTable:
 
     @staticmethod
     def _normalize_token(value):
-        return str(value).strip().casefold()
+        return QTable.base_name(value).strip().casefold()
 
     def _vkey(self, value):
         """Return the comparison key for a cell value, honouring ``case_sensitive``."""
@@ -464,12 +471,25 @@ class QTable:
             return False
 
     @staticmethod
-    def _split_column_title_uom(column_name, uom_sep=qconst.TBL_UOM_SEP):
+    def split_column_title_uom(column_name):
         text = str(column_name).strip()
-        if uom_sep not in text:
+        if qconst.TBL_UOM_SEP not in text:
             return text, None
-        base_name, header_uom = text.split(uom_sep, 1)
+        base_name, header_uom = text.split(qconst.TBL_UOM_SEP, 1)
         return base_name.strip(), header_uom.strip()
+
+    @staticmethod
+    def join_column_title_uom(base_name, uom):
+        base_name = str(base_name).strip()
+        uom = str(uom).strip()
+        if not uom:
+            return base_name
+        return f'{base_name} {qconst.TBL_UOM_SEP} {uom}'
+
+    @staticmethod
+    def base_name(column_name):
+        base, _ = QTable.split_column_title_uom(column_name)
+        return base
 
     def _apply_column_renames(self, rename_map):
         """Rename columns and keep the schema and key definitions in sync."""
@@ -482,7 +502,7 @@ class QTable:
         self.unique = [rename(spec) for spec in self.unique]
 
     def assert_columns(self, required_cols, optional_cols=None,
-                        columns_can_grow=True, required_col_uoms=None):
+                       columns_can_grow=True, required_col_uoms=None) -> dict:
         """Validate table headers against a required/optional schema.
 
         Header matching is always case-insensitive.
@@ -524,8 +544,8 @@ class QTable:
         unitized_cols = []
 
         for col in actual_cols:
-            base_name, header_uom = self._split_column_title_uom(col)
-            has_uom = qconst.TBL_UOM_SEP in str(col)
+            base_name, header_uom = self.split_column_title_uom(col)
+            has_uom = QTable.split_column_title_uom(col)[1] is not None
             if has_uom:
                 unitized_cols.append(str(col))
 
@@ -638,7 +658,7 @@ class QTable:
             if actual is None:
                 continue
             actual_base = lookup_base.get(key, col)
-            _, header_uom = self._split_column_title_uom(actual)
+            _, header_uom = self.split_column_title_uom(actual)
 
             resolved[col] = actual
             if header_uom:
@@ -655,7 +675,7 @@ class QTable:
         self._apply_column_renames(rename_map)
         return resolved
 
-    def assert_unique(self, column_name, ignore_blank=False):
+    def assert_unique(self, column_name, ignore_blank=False) -> list[str]:
         """Ensure a column has unique values and return canonical values.
 
         Useful for key columns such as Project, Item, Worker, Shift, etc.
@@ -691,7 +711,7 @@ class QTable:
 
         return [seen[key] for key in ordered_keys]
 
-    def assert_unique_pairs(self, left_col, right_col):
+    def assert_unique_pairs(self, left_col, right_col) -> set:
         """Ensure each ``(left_col, right_col)`` combination appears at most once.
 
         A pair with an empty side is ignored, like a unique key containing NULL.
@@ -760,7 +780,7 @@ class QTable:
             if spelling is not None and str(row[idx]).strip() != str(spelling).strip():
                 row[idx] = spelling
 
-    def assert_in(self, column_name, allowed, label=None):
+    def assert_in(self, column_name, allowed, label=None) -> None:
         """Ensure each non-blank value of a column is one of the ``allowed`` values.
 
         Use it like SQL ``column IN (...)``. Values are compared per the table's
@@ -801,7 +821,7 @@ class QTable:
 
     def assert_complete_cross_join(self, left_col, right_col, left_values,
                                    right_values, left_label=None,
-                                   right_label=None):
+                                   right_label=None) -> None:
         """Ensure the pair table contains the full Cartesian grid.
 
         Specifically, every combination from ``left_values x right_values`` must
@@ -840,9 +860,9 @@ class QTable:
         self._use_canonical_spelling(resolved.get(right_col, right_col), right_lookup)
 
     def assert_columns_match_domain(self, master, master_value_col,
-                              matrix_reserved_cols=None,
-                              require_master_in_matrix=True,
-                              require_matrix_in_master=True):
+                                    matrix_reserved_cols=None,
+                                    require_master_in_matrix=True,
+                                    require_matrix_in_master=True) -> dict:
         """Validate matrix value-columns against a master key list.
 
         Typical use: matrix table where dynamic columns represent entities listed
@@ -943,11 +963,89 @@ class QTable:
 
         The method name is on the ``dangerous_attributes`` blocklist, so user
         calculators cannot call it; they use ``to_qdf()`` instead.
+
+        Unlike ``data`` and ``to_dict()``, the frame's cells are the table's own
+        objects (no deep copy); do not mutate cell objects of the returned frame.
         """
-        return pd.DataFrame(self.data, columns=self.columns)
+        return pd.DataFrame(self._data, columns=self._columns)
+
+    def normalized(self, formatter=None) -> 'QTable':
+        """Return a unit-normalized table: Qty columns become scalars with units in the titles.
+
+        A column converts only when every non-blank cell is a ``Qty`` or a qty
+        string such as ``'2 m'`` (parsed with ``Qty.parse``) and all its values
+        share one unit; the column is then replaced by its scalar values and
+        renamed to ``'<name> | <unit>'``. Blank cells (None, NaN, whitespace-only
+        strings) are ignored and kept as they are; other columns pass through
+        unchanged.
+
+        With ``formatter`` (a callable such as ``QFormatter().df``), every
+        non-blank cell is string-formatted for display, converted values using
+        ``formatter(value, unit_hint=<unit>, val_only=True)``.
+
+        Column rules (schema) and keys are not carried over, since normalization
+        renames columns and changes value types.
+        """
+        qty_cols = {}  # column index -> (unit, [Qty | None] per row)
+        for j in range(len(self._columns)):
+            unit = ''
+            qtys = [None] * len(self._data)
+            has_qty = False
+            for i, row in enumerate(self._data):
+                value = row[j]
+                if _blank(value):
+                    continue
+                qty = value if isinstance(value, Qty) else (
+                    Qty.parse(value.strip()) if isinstance(value, str) else None)
+                if qty is None:
+                    break
+                qtys[i] = qty
+                has_qty = True
+                uom = str(qty.uom).strip()
+                if uom:
+                    if not unit:
+                        unit = uom
+                    elif uom != unit:
+                        break
+            else:
+                if has_qty:
+                    qty_cols[j] = (unit, qtys)
+
+        if not qty_cols and formatter is None:
+            return QTable(self._data, columns=self._columns, name=self.name, validate=False)
+
+        columns = []
+        for j, col in enumerate(self._columns):
+            entry = qty_cols.get(j)
+            if entry and entry[0]:
+                unitized = QTable.join_column_title_uom(col, entry[0])
+                columns.append(col if col.strip().endswith(unitized) else unitized)
+            else:
+                columns.append(col)
+
+        rows = []
+        for i, row in enumerate(self._data):
+            out_row = []
+            for j, value in enumerate(row):
+                entry = qty_cols.get(j)
+                if entry:
+                    qty = entry[1][i]
+                    if qty is None:
+                        out_row.append(value)
+                    elif formatter is not None:
+                        out_row.append(formatter(qty.val, unit_hint=entry[0], val_only=True))
+                    else:
+                        out_row.append(qty.val)
+                elif formatter is None or _blank(value):
+                    out_row.append(value)
+                else:
+                    out_row.append(formatter(value))
+            rows.append(out_row)
+
+        return QTable(rows, columns=columns, name=self.name, validate=False)
 
     @staticmethod
-    def payload(value):
+    def payload(value) -> dict | None:
         """Return a ``{'columns', 'data', ...}`` dict from a posted JSON string, DataFrame or qtbl, else None."""
         if isinstance(value, str):
             try:

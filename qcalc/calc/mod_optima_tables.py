@@ -656,3 +656,70 @@ def table_sop_scenarios(field_name):
         'validators': [table_columns_validator(field_name, schema=SOP_SCENARIOS_SCHEMA)],
         'help_text': 'Scenario table used to rerun the same S&OP model under demand/capacity/cost multipliers.',
     }
+
+
+POULTRY_INGREDIENTS_SCHEMA = {
+    'Ingredient': str,
+    'Price': _NON_NEGATIVE,
+    'Min Qty': _optional(float, min=0, default=0.0),
+    'Max Qty': _optional(float, min=0),
+}
+POULTRY_NUTRIENT_SPECS_SCHEMA = {
+    'Nutrient': str,
+    'Min': _optional(float, min=0, default=0.0),
+    'Max': _optional(float, min=0),
+}
+
+
+def table_poultry_ingredients(field_name):
+    # Generic use: priced feed ingredients with one nutrient content column
+    # (in % or per quantity unit) per nutrient.
+    # Example use: least-cost poultry/livestock ration formulation.
+    return {
+        'initial': pd.DataFrame({
+            'Ingredient': ['Maize (Corn)', 'Soybean Meal 48%', 'Rice Bran', 'Fish Meal 60%',
+                           'Limestone', 'Dicalcium Phosphate', 'Salt', 'L-Lysine HCl',
+                           'DL-Methionine', 'Soybean Oil'],
+            'Price': [0.25, 0.45, 0.18, 1.10, 0.08, 0.50, 0.10, 2.20, 5.50, 1.20],
+            'Min Qty': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            'Max Qty': [70, 40, 20, 10, 8, 6, 3, 2, 1, 5],
+            'Crude Protein %': [9.0, 48.0, 13.0, 62.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            'ME kcal/kg': [3350, 2400, 2100, 2800, 0, 0, 0, 0, 0, 8500],
+            'Calcium %': [0.02, 0.28, 0.06, 5.50, 34.0, 22.0, 0.0, 0.0, 0.0, 0.0],
+            'Phosphorus %': [0.26, 0.65, 0.90, 3.00, 0.0, 18.5, 0.0, 0.0, 0.0, 0.0],
+            'Lysine %': [0.26, 3.00, 0.60, 5.20, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0],
+            'Methionine %': [0.19, 0.65, 0.22, 1.80, 0.0, 0.0, 0.0, 0.0, 99.0, 0.0],
+            'Crude Fiber %': [2.5, 3.5, 13.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        }),
+        'validators': [table_columns_validator(field_name, schema=POULTRY_INGREDIENTS_SCHEMA)],
+        'help_text': (
+            'Feed ingredient table with Price per quantity unit, optional Min Qty/Max Qty, and one '
+            'nutrient content column per nutrient. Columns ending in % are treated as percentages of '
+            'the ingredient (for example Crude Protein %); all other columns are absolute amounts per '
+            'quantity unit (for example ME kcal/kg). A nutrient row matches a content column when the '
+            'names are equal or one is a prefix of the other (for example nutrient "Calcium" matches '
+            'column "Calcium %"). Default prices are rough USD per kg and should be replaced with '
+            'local prices.'
+        ),
+    }
+
+
+def table_poultry_nutrients(field_name):
+    # Generic use: nutrient specification for a complete feed, expressed as minimum
+    # and optional maximum concentration (or amount per quantity unit) in the mix.
+    # Example use: poultry ration nutrient targets (broiler starter shown below).
+    return {
+        'initial': pd.DataFrame({
+            'Nutrient': ['Crude Protein', 'ME', 'Calcium', 'Phosphorus', 'Lysine',
+                         'Methionine', 'Crude Fiber'],
+            'Min': [20.0, 2850.0, 0.90, 0.60, 1.10, 0.50, 0.0],
+            'Max': [9999, 9999, 1.20, 1.00, 9999, 9999, 5.0],
+        }),
+        'validators': [table_columns_validator(field_name, schema=POULTRY_NUTRIENT_SPECS_SCHEMA)],
+        'help_text': (
+            'Nutrient specification for the complete feed. Min is the required minimum; Max is an '
+            'optional upper limit (for example maximum crude fiber). Values match the ingredient '
+            'content columns: percentages for columns ending in %, amount per quantity unit '
+            'otherwise (for example ME kcal/kg).'
+        ),
+    }

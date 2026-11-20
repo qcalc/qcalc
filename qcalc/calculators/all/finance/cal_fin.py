@@ -3,7 +3,7 @@
 
 import numpy as np
 import pandas as pd
-from qcore import Qty, qtable, qhtml, as_qtable, QTable
+from qcore import Qty, qtable, qhtml, QTable
 import numpy_financial as npf
 from math import log10
 from qutil import addcal_button, step2_spec
@@ -182,7 +182,7 @@ def npv(interest_rate='5 pct/yr',
     cashflows: qtable = pd.DataFrame({'Period': [1, 2, 3, 4, 5],
                       'Cashflow': [-40000, 5000, 8000, 12000, 30000]})
         ):
-    cashflows = as_qtable(cashflows)
+    cashflows = QTable(cashflows).to_df()
     cols = _validate_cashflow_table_columns(cashflows, 'npv')
     rate = circ(interest_rate, cashflow_interval).val / 100
     cf = pd.to_numeric(cashflows[cols['cashflow']], errors='coerce')
@@ -212,7 +212,7 @@ def nfv(interest_rate='5 pct/yr',
         cashflows: qtable = pd.DataFrame({'Period': [1, 2, 3, 4, 5],
                                           'Cashflow': [-40000, 5000, 8000, 12000, 30000]})
         ):
-    cashflows = as_qtable(cashflows)
+    cashflows = QTable(cashflows).to_df()
     cols = _validate_cashflow_table_columns(cashflows, 'nfv')
     rate = circ(interest_rate, cashflow_interval).val / 100
     cf = pd.to_numeric(cashflows[cols['cashflow']], errors='coerce')
@@ -283,7 +283,7 @@ def irrn(cashflow_interval='yr',
                 flo = fmid
         return (lo + hi) / 2
 
-    cashflows = as_qtable(cashflows)
+    cashflows = QTable(cashflows).to_df()
     cols = _validate_cashflow_table_columns(cashflows, 'irrn')
     cfiq = Qty(1, cashflow_interval)
     cf = pd.to_numeric(cashflows[cols['cashflow']], errors='coerce')
@@ -316,7 +316,7 @@ def irrm(cashflow_interval='yr',
          finance_rate='10 pct/yr',
          reinvestment_rate='12 pct/yr'
          ):
-    cashflows = as_qtable(cashflows)
+    cashflows = QTable(cashflows).to_df()
     cfiq = Qty(1, cashflow_interval)
     cols = _validate_cashflow_table_columns(cashflows, 'irrm')
     finance_rate_p = circ(finance_rate, cashflow_interval).val / 100

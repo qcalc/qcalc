@@ -7,7 +7,7 @@ import inspect
 import pandas as pd
 import pytest
 import qconst
-from qcore import to_cast, QTable
+from qcore import to_cast, QTable, Qty
 from qcore.qb_qtable import _looks_like_alias
 from qutil.mod_code_security import UnsafeCodeError, dangerous_attributes, validate_expression_security
 from calc import QThread
@@ -686,3 +686,34 @@ def test_assert_unique_pairs_ignores_pairs_with_an_empty_side():
                    name='t', validate=False)
 
     assert table.assert_unique_pairs('a', 'b') == {('x', 'y')}
+
+
+def test_default_construction_shares_cells_but_keeps_rows_private():
+    qty = Qty('1 m')
+    rows = [[qty, 'a']]
+    table = QTable(rows, columns=['QtyCol', 'Label'], validate=False)
+
+    assert table._data[0][0] is qty  # deep=False: cells are shared with the input
+    assert table._data is not rows
+    assert table._data[0] is not rows[0]  # row structure is always private
+
+
+def test_deep_true_copies_cell_objects():
+    qty = Qty('1 m')
+    table = QTable([[qty]], columns=['QtyCol'], validate=False, deep=True)
+
+    assert table._data[0][0] is not qty
+    assert str(table._data[0][0]) == str(qty)
+
+
+def test_to_df_shares_cells_but_frame_is_independent():
+    qty = Qty('2 kg')
+    table = QTable([[qty, 'x']], columns=['Mass', 'Label'], validate=False)
+
+    df = table.to_df()
+
+    assert list(df.columns) == ['Mass', 'Label']
+    assert df.iloc[0, 0] is qty  # to_df does not deep-copy cell objects
+    df.iloc[0, 1] = 'changed'
+    assert table._data[0][1] == 'x'  # frame edits do not touch the table
+

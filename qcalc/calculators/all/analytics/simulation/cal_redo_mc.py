@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from qcore import qchar, qcode, qtbl, QChart, QTable
+from qcore import qchar, qcode, qtbl, QChart, QTable, to_number
 from calc import scalar_results, QResults, FLD_SHOW_CHOICE, \
     FLD_RESULT_CELLS, result_values, ResultCellsError, \
     FLD_VARIATION_TARGET, FLD_INPUTS
@@ -306,12 +306,9 @@ def _numeric_result_map(result):
     values, _ = result_values(source)
     numeric = {}
     for key, value in values.items():
-        if isinstance(value, bool):
-            continue
-        if isinstance(value, (int, float, np.integer, np.floating)):
-            number = float(value)
-            if np.isfinite(number):
-                numeric[key] = number
+        number = to_number(value)
+        if number is not None and np.isfinite(number):
+            numeric[key] = number
     return numeric
 
 

@@ -10,7 +10,6 @@ from .mod_qfile import QFile
 from .qc_qty import Qty
 from qcore.qd_data import to_bool
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -209,10 +208,13 @@ qlist_types = {
     qlist[str]: ('char', qchar, 'inp'),
     qlist[qtexta]: ('textarea', qtexta, 'texta'),
     qlist[qchar]: ('char', qchar, 'chr'),
+    list: ('char', qchar, 'chr'),  # | ('float', float, 'val'), to allow for qcalc() receiving lib functions
+    list[float]: ('float', float, 'val'),
+    list[int]: ('integer', float, 'val'),
+    list[str]: ('char', qchar, 'inp'),
+    list[qtexta]: ('textarea', qtexta, 'texta'),
+    list[qchar]: ('char', qchar, 'chr'),
 }
-# a plain list (library functions) works like qlist, and a bare list holds text
-qlist_types.update({list: ('char', qchar, 'chr'),
-                    **{list[t]: qlist_types[qlist[t]] for t in (float, int, str, qtexta, qchar)}})
 
 
 # Fixed dictionary field whose items cannot be added or deleted.

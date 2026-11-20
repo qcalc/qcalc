@@ -5,6 +5,8 @@ import io
 import ipaddress
 import socket
 import time
+import gzip
+import statistics
 import requests
 from bs4 import BeautifulSoup
 from bs4.element import Comment
@@ -150,3 +152,27 @@ def is_relative_url(url):
     Checks if a URL is relative.
     """
     return not is_absolute_url(url)
+
+
+def measure_url(url, repeats=30):
+    # Warm template, calculation, and data caches.
+    response = fetch_url(url)
+    assert response.status_code == 200
+
+    samples = []
+    for _ in range(repeats):
+        started = time.perf_counter()
+        response = fetch_url(url)
+        body = response.content
+        samples.append(time.perf_counter() - started)
+
+    return {
+        "median_request_ms": round(
+            statistics.median(samples) * 1000, 3
+        ),
+        "raw_bytes": len(body),
+        # Nginx defaults to gzip_comp_level 1 unless configured otherwise.
+        "gzip_bytes_approx": len(
+            gzip.compress(body, compresslevel=1, mtime=0)
+        ),
+    }

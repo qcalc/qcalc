@@ -71,8 +71,11 @@ def load_rates(rate_domain: str = _DEFAULT_DOMAIN) -> pd.DataFrame | None:
     return saved if isinstance(saved, pd.DataFrame) else None
 
 
+from qcore import to_number
+
+
 def _num(value) -> float:
-    return float(str(value).replace(',', ''))
+    return to_number(value, required=True, strip_commas=True)
 
 
 def _key(name) -> str:

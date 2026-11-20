@@ -105,16 +105,20 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
             request.ojson_data[name + '_uom'] = fuom
             request.ojson_data_type.append('ouom-q')
             request.json_doc['info']['loop'] = True
-        elif isinstance(value, pd.DataFrame):
+        elif isinstance(value, (pd.DataFrame, QTable)):
             request.json_doc['info']['loop'] = True
             table_id = f"{cid}_{name}"
-            numeric = numeric_columns(value)
-            try:
-                value = QTable(value, validate=False).normalized(formatter=fmt.df).to_df()
-            except (TypeError, ValueError):
-                # exotic result frame (non-string or duplicate column labels);
-                # QTable needs unique string headers, so format the cells as they are
-                value = value.apply(lambda col: col.map(fmt.df))
+            if isinstance(value, QTable):
+                value = value.to_df()
+                numeric = numeric_columns(value)
+            else:
+                numeric = numeric_columns(value)
+                try:
+                    value = QTable(value, validate=False).normalized(formatter=fmt.df).to_df()
+                except (TypeError, ValueError):
+                    # exotic result frame (non-string or duplicate column labels);
+                    # QTable needs unique string headers, so format the cells as they are
+                    value = value.apply(lambda col: col.map(fmt.df))
             table_html = value.to_html(
                 table_id=table_id,
                 classes=f'table table-responsive table-out {cid}',

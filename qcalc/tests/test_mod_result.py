@@ -145,11 +145,8 @@ class TestQTableNormalized(unittest.TestCase):
         'Set QCALC_RUN_BENCHMARKS=1 to run benchmark tests.',
     )
     def test_benchmark_qtable_normalized_vs_baseline(self):
-        from qcore import as_qtable, Qty
-
         def baseline_df2normalized(df):
-            local_df = as_qtable(df)
-            normalized_df = local_df.copy()
+            normalized_df = df.copy()
             rename_map = {}
 
             for col in normalized_df.columns:

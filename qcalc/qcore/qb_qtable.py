@@ -41,6 +41,11 @@ def _fields(value):
     return [value] if isinstance(value, str) else list(value)
 
 
+def _trimmed(fields):
+    """Strip padding from column-name references so they match trimmed table headers."""
+    return [f.strip() if isinstance(f, str) else f for f in fields]
+
+
 _NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
 
 
@@ -81,7 +86,7 @@ def _unique_specs(unique):
     return [_fields(v) for v in values]
 
 
-class QTable:
+class QTable():
     """Create a table from rows and optional column rules.
 
     ``data`` can be a dictionary with ``'columns'`` and ``'data'`` entries, a
@@ -103,7 +108,10 @@ class QTable:
         pass ``deep=True`` when the caller may mutate mutable cell objects afterwards.
         """
         if isinstance(data, dict):
-            # If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
+            # | If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
+            # | The dictionary should have 'columns' and 'data' keys, and may optionally include 'schema', 'primary_key', and 'unique'.
+            # | If the dictionary is not a valid qtbl, raise a TypeError.
+            # | Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
             if not is_qtbl(data):
                 raise TypeError("A table dictionary must contain 'columns' and 'data'")
             if columns is not None:
@@ -113,9 +121,11 @@ class QTable:
             unique = data.get('unique') if unique is None else unique
             columns, data = data['columns'], data['data']
         elif isinstance(data, pd.DataFrame):
-            # If the data is a pandas DataFrame, ensure the specified columns (if any) exist and convert to a list of lists.
+            # | If the data is a pandas DataFrame, ensure the specified columns (if any) exist and convert to a list of lists.
+            # | If columns are not specified, use the DataFrame's columns.
+            # | If columns are specified, ensure they exist in the DataFrame.
             if columns is None:
-                columns = list(data.columns)
+                columns = list(data.columns)  # unspecified data.columns can be integers
             else:
                 columns = list(columns)
             missing_cols = [col for col in columns if col not in data.columns]
@@ -124,20 +134,35 @@ class QTable:
                 raise ValueError(
                     f"{table_name}: column(s) not found in DataFrame: {', '.join(map(str, missing_cols))}"
                 )
-            # astype(object) keeps each column's own type (an int column must not become float)
+            # | astype(object) keeps each column's own type (an int column must not become float)
             data = data[columns].astype(object).values.tolist()
         elif data and isinstance(data, (list, tuple)) and isinstance(data[0], dict):
-            # Convert a list of row dictionaries into a list of row lists, using the specified columns or inferred columns.
+            # | Convert a list of row dictionaries into a list of row lists, using the specified columns or inferred columns.
+            # | Example: [{'a': 1, 'b': 2}, {'a': 3}] with columns ['a', 'b'] becomes [[1, 2], [3, None]]
             if columns is None:
                 columns = list(dict.fromkeys(k for row in data for k in row))
             data = [[row.get(col) for col in columns] for row in data]
+        elif data and isinstance(data, (list, tuple)) and isinstance(data[0], (list, tuple)):
+            # | If the data is a list of lists or tuples, ensure all rows have the same length as the first row.
+            # | Example: [[1, 2], [3]] with columns [0, 1] becomes [[1, 2], [3, None]]
+            data = [list(row) + [None] * (len(data[0]) - len(row)) for row in data]
+            if columns is None:
+                columns = list(range(0, len(data[0])))  # columns are integers
+            else:
+                columns = list(columns)
+
+        # | if columns are integers (Dataframe/Array without columns), make them strings
+        if all(isinstance(x, int) for x in columns):
+            columns = list(map(str, columns))
 
         self.name = name or 'table'
         self.case_sensitive = bool(case_sensitive)
         self.schema = deepcopy(schema or {})
-        self.primary_key = _fields(primary_key) if primary_key is not None else []
-        self.unique = _unique_specs(unique)
-        self._columns = list(columns or self.schema.keys())
+        self.primary_key = _trimmed(_fields(primary_key)) if primary_key is not None else []
+        self.unique = [_trimmed(spec) for spec in _unique_specs(unique)]
+        # header text is normalized at the door: a padded name like ' Opening Inventory '
+        # is stored in its stripped form, matching schema/assert_columns/join lookups
+        self._columns = _trimmed(columns or self.schema.keys())
         # deep=False shares cell objects with the input; _check_structure re-lists
         # every row, so only cells are shared, never the row structure. QTable
         # methods must replace cells wholesale and never mutate them in place.
@@ -218,6 +243,9 @@ class QTable:
     def __iter__(self):
         """Return an iterator over the table's raw records as dictionaries."""
         return iter(self.select(skip_blank=False, skip_header=False, strip=False))
+
+    def __str__(self):
+        return str(self.to_dict())
 
     def __repr__(self):
         """Return a string representation of the table."""

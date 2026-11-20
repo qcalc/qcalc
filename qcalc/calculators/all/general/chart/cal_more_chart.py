@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from qutil import css2strs, to_python_expr
 from qcore import validated_col
-from qcore import qtexta, qlist, qchar, qtable, QChart, as_qtable, css2ints, css2values, css2floats
+from qcore import qtexta, qlist, qchar, qtable, QChart, QTable, css2ints, css2values, css2floats
 from calc import CalcSandbox
 import matplotlib.dates as mdates  # requires for 3D as 3D cant natively handle date axes
 from datetime import date, datetime
@@ -119,7 +119,7 @@ def surface_contour3d_chart(
     zlabel='Z-Axis',
     title='3D Surface Contour Chart',
 ):
-    zvals2d = as_qtable(zvals2d)
+    zvals2d = QTable(zvals2d).to_df()
     xvals_, xtype = css2values(xvals, time2val='hr')
     if xtype in (date, datetime): xvals_ = mdates.date2num(xvals_)
     yvals_ = css2floats(yvals)
@@ -291,7 +291,7 @@ def contour3d_chart(
     zlabel='Z-Axis',
     title='3D Contour Chart'
 ):
-    zvals = as_qtable(zvals)
+    zvals = QTable(zvals).to_df()
     xvals_, xtype = css2values(xvals, time2val='hr')
     if xtype in (date, datetime): xvals_ = mdates.date2num(xvals_)
     yvals_ = css2floats(yvals)
@@ -378,7 +378,7 @@ def gantt_chart(
     ),
     title='Gantt Chart'
 ):
-    project = as_qtable(project)
+    project = QTable(project).to_df()
     # Extract columns from the DataFrame
     tasks_ = project['Task'].tolist()
 
@@ -414,7 +414,7 @@ def mesh3d_chart(
     zlabel='Z-Axis',
     title='3D Mesh Plot'
 ):
-    zvals2d = as_qtable(zvals2d)
+    zvals2d = QTable(zvals2d).to_df()
     # xvals_ = css2floats(xvals)
     xvals_, xtype = css2values(xvals, time2val='hr')
     if xtype in (date, datetime): xvals_ = mdates.date2num(xvals_)
@@ -489,7 +489,7 @@ def dendrogram_chart(
     ylabel: str = 'Y-Axis',
     title: str = 'Dendrogram Chart'
 ):
-    data = as_qtable(data)
+    data = QTable(data).to_df()
     from scipy.cluster.hierarchy import linkage
     # Generate the linkage matrix using the selected method
     linkage_matrix = linkage(np.array(data, dtype=float), method=method)
@@ -610,7 +610,7 @@ def chord_diagram(
     labels: qtexta = 'A,B,C',
     title='Chord Diagram Example'
 ):
-    matrix = as_qtable(matrix)
+    matrix = QTable(matrix).to_df()
     labels_ = css2strs(labels)
     chart = QChart()
     chart.render_chord_diagram(matrix=matrix, labels=labels_, title=title)
@@ -633,7 +633,7 @@ def streamgraph(
     ylabel='Y-Axis',
     title='Streamgraph Example'
 ):
-    yvals = as_qtable(yvals)
+    yvals = QTable(yvals).to_df()
     xvals_, xtype = css2values(xvals, time2val='hr')
     yvals_ = yvals.to_numpy(dtype=float)
     labels_ = css2strs(labels)
@@ -667,7 +667,7 @@ def tornado_chart(
     x_label='Impact vs Baseline',
     title='Tornado Chart'
 ):
-    data = as_qtable(data)
+    data = QTable(data).to_df()
     cols = data.columns
     factor_col = validated_col(cols, 0, factor_column)
     low_col = validated_col(cols, 1, low_column)

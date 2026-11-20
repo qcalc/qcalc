@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty, qtable, QFormatter, quom2, qhtml, qfunc, as_qtable
+from qcore import Qty, qtable, QFormatter, quom2, qhtml, qfunc, QTable
 import pandas as pd
 from qcore import QChart
 from calculators.all.mathematics.geometry import triangle
@@ -51,7 +51,7 @@ def irg_land(coordinates: qtable = pd.DataFrame(
         'X': ['1 ft', '30 ft', '30 ft', '20 ft', '10 ft'],
         'Y': ['0 ft', '0 ft', '40 ft', '50 ft', '20 ft']
     }), result_area_unit: quom2 = 'decimal', result_length_unit: quom2 = 'ft'):
-    coordinates = as_qtable(coordinates)
+    coordinates = QTable(coordinates).to_df()
     p = 'Point'
     x = 'X'
     y = 'Y'
@@ -109,7 +109,7 @@ def irg_land2(triangles: qtable = pd.DataFrame(
         "Param2": ['81 ft', '20 ft', '75 ft'],
         "Param3": ['76 deg', '', '65 ft']
     }), result_area_unit: quom2 = 'decimal', result_length_unit: quom2 = 'ft'):
-    triangles = as_qtable(triangles)
+    triangles = QTable(triangles).to_df()
     # def length_or_angle(la):
     #     if la=='':
     #         return ''

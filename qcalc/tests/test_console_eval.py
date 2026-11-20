@@ -119,8 +119,14 @@ def test_help_class_shows_class_and_init_docstrings_before_members(request_):
     member_listing = "\nClass: QTable"
 
     assert f"Description:\n{class_doc}" in result
-    assert f"Constructor (__init__):\n{init_doc}" in result
+    assert f"\n{init_doc}" in result
     assert result.index(class_doc) < result.index(init_doc) < result.index(member_listing)
+
+
+def test_help_class_shows_init_signature(request_):
+    result, _ = qeval(request_, "help Qtable")
+
+    assert "Constructor: QTable(self, data=None, columns=None, schema=None," in result
 
 
 def test_find_includes_class_members_in_search(request_, monkeypatch):

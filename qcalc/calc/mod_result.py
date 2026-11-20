@@ -7,7 +7,7 @@ import datetime
 
 import qconst
 from qutil import title_to_variable, replace_variables, replace_parameter_values, css2strs, specified_args
-from qcore import as_qtable, is_qtbl, Qty, QDateTime
+from qcore import QTable, is_qtbl, Qty, QDateTime
 from qvars import qc_gpref as gs
 from .mod_input_fields import ResultCellsError
 
@@ -147,7 +147,9 @@ def flatten_tables(result, cells_spec: str):
     for token in tokens:
         table_part, row_part, column_part = (css2strs(token, ':') + ['', '', ''])[:3]
         for table_name in specified_args(names, [table_part], empty_spec='*'):
-            cells, aliases = _table_cells(table_name, as_qtable(tables[table_name]), row_part, column_part)
+            # validate=False: blank rows are kept so 1-based row specs stay aligned
+            cells, aliases = _table_cells(table_name, QTable(tables[table_name], validate=False).to_df(),
+                                          row_part, column_part)
             flat.update(cells)
             flat_aliases.update(aliases)
         if len(flat) > gs['range_limit']:

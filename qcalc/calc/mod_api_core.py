@@ -12,7 +12,7 @@ import logging
 import time
 
 from qcore import (
-    api_pack_value, api_unpack_value, QJField, qerror, qtable, qtbl, qlist, qdict, qmap, as_qmap_annotation, as_qtable, is_qtbl,
+    api_pack_value, api_unpack_value, QJField, qerror, qtable, qtbl, qlist, qdict, qmap, as_qmap_annotation, QTable, is_qtbl,
 )
 from qcore import to_bool
 from qvars import qc_gpref as gs
@@ -142,7 +142,7 @@ def _coerce(name, value, parameter):
 
     try:
         if annotation is qtable:
-            return as_qtable(value)
+            return QTable(value).to_df()
         if annotation is qtbl:
             if not is_qtbl(value):
                 raise TypeError("Expected {'columns': [...], 'data': [[...]]}")

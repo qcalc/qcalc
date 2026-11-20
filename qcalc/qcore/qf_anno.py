@@ -273,41 +273,9 @@ def qtbl_to_dict(value):
     return result
 
 
-def _trim_table_columns_inplace(table):
-    """Trim leading/trailing spaces from string column names in-place."""
-    if not hasattr(table, 'columns'):
-        return table
-
-    rename_map = {}
-    for col in list(table.columns):
-        if isinstance(col, str):
-            trimmed = col.strip()
-            if trimmed != col:
-                rename_map[col] = trimmed
-
-    if rename_map:
-        table.rename(columns=rename_map, inplace=True)
-    return table
-
-
 def is_qtbl(value):
     # Check if the given value is a safe table (qtbl) dictionary with 'columns' and 'data' keys.
     return isinstance(value, dict) and {"columns", "data"} <= value.keys()
-
-
-def as_qtable(value):
-    # Convert various table-like inputs to a dataframe based qtable instance with trimmed column names.
-    # Can be used inside backend calculator, it allows expressions to pass qtbl instead of qtable
-    # And function body can still use dataframe based qtable and related methods
-    if isinstance(value, qtable):
-        return _trim_table_columns_inplace(value)
-    if isinstance(value, pd.DataFrame):
-        return _trim_table_columns_inplace(value)
-    if is_qtbl(value):
-        cols = [col.strip() if isinstance(col, str) else col for col in value["columns"]]
-        return qtable(value["data"], columns=cols)
-
-    raise TypeError("Expected qtable or {'columns', 'data'}")
 
 
 # Display output field containing HTML markup.

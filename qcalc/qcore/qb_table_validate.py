@@ -6,7 +6,7 @@ import json
 import pandas as pd
 from django.core.exceptions import ValidationError
 
-from .qf_anno import as_qtable
+from .qb_qtable import QTable
 
 
 class QTableValidationError(ValueError):
@@ -26,7 +26,7 @@ def _coerce_table_for_validation(value, field_name):
         value = parsed
 
     try:
-        return as_qtable(value)
+        return QTable(value, validate=False).to_df()
     except Exception as e:
         raise ValidationError(f"Invalid table payload for {field_name}") from e
 
@@ -44,7 +44,6 @@ def table_columns_validator(field_name, required_cols=None, optional_cols=None, 
     def _validator(value):
         table = _coerce_table_for_validation(value, field_name)
         try:
-            from .qb_qtable import QTable
             table_qt = QTable(table, name=field_name, schema=schema, validate=bool(schema))
             if not schema:
                 table_qt.assert_columns(list(required_cols), optional_cols=list(optional_cols))

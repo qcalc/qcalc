@@ -352,9 +352,14 @@ def obj_doc(obj):
 
     init = getattr(obj, '__init__', None)
     if init is not None and init is not object.__init__:
+        try:
+            init_sig = inspect.signature(init)
+        except (TypeError, ValueError):
+            init_sig = "(...)"
+        sections.append(f"\nConstructor: {obj.__name__}{init_sig}")
         init_docstring = inspect.getdoc(init)
         if init_docstring:
-            sections.append(f"\nConstructor (__init__):\n{init_docstring}")
+            sections.append(f"\n{init_docstring}")
 
     sections.append(class_members_doc(obj))
     return "\n".join(sections)

@@ -3,7 +3,7 @@
 
 import pandas as pd
 import numpy as np
-from qcore import qchar, qtable, QChart, as_qtable, qhtml, qurl, QTable, css2ints, css2floats
+from qcore import qchar, qtable, QChart, qhtml, qurl, QTable, css2ints, css2floats
 from qutil import QThread, demo_url, action_spec, when_show
 import mplfinance as mpf
 
@@ -822,7 +822,7 @@ def _normalize_marker_symbol(symbol):
 
 
 def _parse_marker_symbol_table(marker_symbol_table):
-    df = as_qtable(marker_symbol_table).copy()
+    df = QTable(marker_symbol_table).to_df()
     required = {'chart', 'buy', 'sell'}
     cols = {str(c).strip().lower(): c for c in df.columns}
     if not required.issubset(set(cols.keys())):
@@ -938,7 +938,7 @@ def stock_chart(
     pnf_box_size: qchar = 'atr',
     pnf_reversal=3,
 ):
-    df = as_qtable(data)
+    df = QTable(data).to_df()
 
     if show_mapping:
         date_col = str(date_column_name).strip()

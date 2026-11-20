@@ -7,7 +7,7 @@ import re
 import pandas as pd
 
 from calc import QCals, mod_optima_tables
-from qcore import as_qtable, qchar, qcode, qerror, qhtml, qtable, qtexta, qtext, qwarn
+from qcore import QTable, qchar, qcode, qerror, qhtml, qtable, qtexta, qtext, qwarn
 from qutil import md2html
 from qcore.mod_info import build_info as _build_info
 
@@ -35,7 +35,7 @@ def _source_of_standard_calculator(cal_name):
 def _field_rows(fields):
     if fields is None:
         return []
-    table = as_qtable(fields)
+    table = QTable(fields).to_df()
     return [
         {col: row[col] for col in table.columns if not pd.isna(row[col])}
         for _, row in table.iterrows()

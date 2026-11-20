@@ -4,7 +4,7 @@
 import math
 from statistics import fmean, pstdev
 import pandas as pd
-from qcore import qtable, as_qtable, QChart
+from qcore import qtable, QTable, QChart
 import numpy as np
 from qutil import step2_spec
 
@@ -32,7 +32,7 @@ def volatility__info():
 def volatility(historical_values: qtable = pd.DataFrame(
     {'Values': [100.8, 97.8, 102.0, 101.3, 98, 101.1, 103.5, 104.2, 101, 99, 99.5]})
 ):
-    historical_values = as_qtable(historical_values)
+    historical_values = QTable(historical_values).to_df()
     # https://quant.stackexchange.com/questions/35194/estimating-the-historical-drift-and-volatility
     values = historical_values['Values'].astype(float)
     changes = [math.log(values[i] / values[i - 1]) for i in range(1, len(values))]

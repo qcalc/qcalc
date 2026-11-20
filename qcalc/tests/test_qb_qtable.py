@@ -717,3 +717,24 @@ def test_to_df_shares_cells_but_frame_is_independent():
     df.iloc[0, 1] = 'changed'
     assert table._data[0][1] == 'x'  # frame edits do not touch the table
 
+
+
+def test_init_trims_dataframe_column_edges():
+    df = pd.DataFrame({
+        ' Opening Inventory   ': [10],
+        'Product  ': ['A'],
+    })
+
+    out = QTable(df).to_df()
+
+    assert list(out.columns) == ['Opening Inventory', 'Product']
+
+
+def test_init_trims_qtbl_dict_column_edges():
+    table = {
+        'columns': [' Product ', ' Opening Inventory   '],
+        'data': [['A', 10]],
+    }
+
+    assert QTable(table).columns == ['Product', 'Opening Inventory']
+

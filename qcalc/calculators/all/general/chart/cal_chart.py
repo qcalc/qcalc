@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from qutil import css2strs
 from qcore import validated_col
-from qcore import qtexta, qchar, qtable, QChart, legend_locations, qlist, as_qtable, css2values, css2floats
+from qcore import qtexta, qchar, qtable, QChart, legend_locations, qlist, QTable, css2values, css2floats
 from calc import CalcSandbox
 import matplotlib.dates as mdates  # requires for 3D as 3D cant natively handle date axes
 from datetime import date, datetime
@@ -305,7 +305,7 @@ def pie2_chart(
     label_column: qchar = 'label',
     value_column: qchar = 'value'
 ):
-    data = as_qtable(data)
+    data = QTable(data).to_df()
     cols = data.columns
     lbl = validated_col(cols, 0, label_column)
     val = validated_col(cols, 1, value_column)
@@ -442,8 +442,8 @@ def mesh(
     title='Network Diagram',
     edge_label=True
 ):
-    nodes = as_qtable(nodes)
-    edges = as_qtable(edges)
+    nodes = QTable(nodes).to_df()
+    edges = QTable(edges).to_df()
     chart = QChart()
     chart.render_network(
         nodes,
@@ -475,9 +475,9 @@ def quadrant_chart(
     y_column: qchar = '',
     title='Quardant Chart'
 ):
-    category_x = as_qtable(category_x)
-    category_y = as_qtable(category_y)
-    data = as_qtable(data)
+    category_x = QTable(category_x).to_df()
+    category_y = QTable(category_y).to_df()
+    data = QTable(data).to_df()
     cols = data.columns
     item = validated_col(cols, 0, item_column)
     x = validated_col(cols, 1, x_column)

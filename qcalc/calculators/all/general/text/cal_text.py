@@ -3,7 +3,7 @@
 
 import pandas as pd
 from titlecase import titlecase
-from qcore import qtexta, QScreen, qchar, qtable, as_qtable, qfile, qurl, qhtml, validated_col
+from qcore import qtexta, QScreen, qchar, qtable, QTable, qfile, qurl, qhtml, validated_col
 from functools import partial
 import math
 import re
@@ -167,7 +167,7 @@ def list2string__info():
 def list2string(table: qtable = pd.DataFrame(
     {'Value': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}),
     separator: qchar = ',_', column: qchar = ''):
-    table = as_qtable(table)
+    table = QTable(table).to_df()
     cols = table.columns
     col = validated_col(cols, 0, column)
     sep = separator.replace('_', ' ')

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import qtbl, as_qtable
+from qcore import qtbl, QTable
 from calc import QCals, QCalAlias
 import pandas as pd
 import re
@@ -37,7 +37,7 @@ def _norm_target(target_value):
 
 
 def _table_to_pairs(aliases):
-    table = as_qtable(aliases)
+    table = QTable(aliases).to_df()
     if 'Alias' not in table.columns or 'Calculator' not in table.columns:
         raise ValueError("Input table must include columns 'Alias' and 'Calculator'.")
     rows = []

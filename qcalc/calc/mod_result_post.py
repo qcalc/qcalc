@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pandas as pd
-from qcore import as_qtable, Qty, as_float
+from qcore import Qty, as_float
 from qcore.qb_qtable import QTable
 from qutil import css2strs, specified_args
 from .mod_result_chart import QResults
@@ -479,7 +479,7 @@ def postprocess_scenarios(
     chart_title='Scenario Analysis',
     chart_type='bars',
 ):
-    df = as_qtable(scenario_table)
+    df = QTable(scenario_table, validate=False).to_df()
     id_cols = css2strs(id_columns)
     if not id_cols:
         id_cols = ['Variation']

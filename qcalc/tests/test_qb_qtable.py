@@ -53,7 +53,7 @@ def test_assert_columns_is_always_case_insensitive_even_when_values_are_case_sen
 def test_assert_columns_rejects_headers_differing_only_by_case():
     df = pd.DataFrame({'ID': [1], 'id': [2]})
 
-    with pytest.raises(Exception, match='Ambiguous column names'):
+    with pytest.raises(Exception, match='column names must be unique'):
         QTable(df, name='t', case_sensitive=True).assert_columns(['id'])
 
 
@@ -397,7 +397,6 @@ def test_select_where_does_not_modify_table():
     assert table.columns == ['Name', 'Dept', 'Salary']
 
 
-
 @pytest.mark.parametrize('candidate, expected, result', [
     ('Minimum Quantity', 'Min Qty', True),
     ('Max Order Qty', 'Max Qty', True),
@@ -718,7 +717,6 @@ def test_to_df_shares_cells_but_frame_is_independent():
     assert table._data[0][1] == 'x'  # frame edits do not touch the table
 
 
-
 def test_init_trims_dataframe_column_edges():
     df = pd.DataFrame({
         ' Opening Inventory   ': [10],
@@ -737,4 +735,3 @@ def test_init_trims_qtbl_dict_column_edges():
     }
 
     assert QTable(table).columns == ['Product', 'Opening Inventory']
-

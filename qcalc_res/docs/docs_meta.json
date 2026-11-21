@@ -62,6 +62,11 @@
     "desc": "Worked examples for learning and building qCalc calculators.",
     "order": "2.30"
   },
+  "author-guide/qcalc-qtable-guide.md": {
+    "title": "qCalc QTable guide",
+    "desc": "How to manage tabular data for input, processing and output",
+    "order": "2.40."
+  },
   "author-guide/related-topics/qcalc-field-types.md": {
     "title": "qCalc field types (annotations)",
     "desc": "Alphabetical list of qCalc field types or annotations",

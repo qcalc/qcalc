@@ -100,9 +100,10 @@ def test_unknown_columns_are_reported():
         table.select(missing=1)
 
 
-def test_qtable_rejects_dict_without_columns_and_data():
-    with pytest.raises(TypeError, match="columns"):
-        QTable({"x": [1]})
+def test_qtable_accepts_dict_without_columns_and_data():
+    table = QTable({"x": [1]})
+    assert table.columns == ["x"]
+    assert table.select() == [{"x": 1}]
 
 
 # QTable: schema and validation

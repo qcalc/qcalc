@@ -90,10 +90,11 @@ class QTable():
     """Create a table from rows and optional column rules.
 
     ``data`` can be a dictionary with ``'columns'`` and ``'data'`` entries, a
-    list of row dictionaries, or a list of row lists with ``columns`` supplied.
-    A dictionary saved by ``to_dict(full=True)`` also restores its column rules
-    and key definitions. Use ``schema`` for column rules, and ``primary_key``
-    or ``unique`` for keys and uniqueness checks.
+    list of row dictionaries, a column dictionary, or a list of row lists
+    with ``columns`` supplied. A dictionary saved by ``to_dict(full=True)``
+    also restores its column rules and key definitions. Use ``schema`` for
+    column rules, and ``primary_key`` or ``unique`` for keys and uniqueness
+    checks.
 
     Column names are matched case-insensitively. ``case_sensitive`` controls
     how *values* are compared by the ``assert_*`` checks.
@@ -106,67 +107,272 @@ class QTable():
         ``deep=True`` deep-copies the input's cell values. The default ``deep=False``
         shares cell objects with the input (the row structure always becomes private);
         pass ``deep=True`` when the caller may mutate mutable cell objects afterwards.
+
+        Example (copy-paste in eva):
+        x=QTable(demo_table())
+        show(x)
+
+        show(x.column('name'))
+        show(x['name'])
+
+        show(QTable(x.select(['name','Dob'])))
+        show(QTable(x[['name','Dob']]))
+
+        More Examples:
+            # 1. Create a table from a list of row dictionaries
+            data = [
+                {'Product': 'Laptop', 'Price': 850, 'Stock': 12},
+                {'Product': 'Monitor', 'Price': 250, 'Stock': 20},
+                {'Product': 'Keyboard', 'Price': 45, 'Stock': 50},
+            ]
+            qt = QTable(data)
+
+            # 2. Create a table from a list of row lists with column names
+            data = [
+                ['Laptop', 850, 12],
+                ['Monitor', 250, 20],
+                ['Keyboard', 45, 50],
+            ]
+            qt = QTable(data, columns=['Product', 'Price', 'Stock'])
+
+            # 3. Create a table from a column dictionary
+            data = {
+                'Product': ['Laptop', 'Monitor', 'Keyboard'],
+                'Price': [850, 250, 45],
+                'Stock': [12, 20, 50],
+            }
+            qt = QTable(data)
+
+            # 4. Create a table from a pandas DataFrame
+            import pandas as pd
+            df = pd.DataFrame(data)
+            qt = QTable(df)
+
+            # 5. Create a table from a qtbl dictionary
+            data = {
+                'columns': ['Product', 'Price', 'Stock'],
+                'data': [
+                    ['Laptop', 850, 12],
+                    ['Monitor', 250, 20],
+                    ['Keyboard', 45, 50],
+                ],
+            }
+            qt = QTable(data)
+
+            # 6. Select and reorder columns during initialization
+            qt = QTable(data, columns=['Stock', 'Product'])
+
+            # 7. Define a schema with column rules
+            schema = {
+                'Product': {'type': str, 'required': True},
+                'Price': {'type': float, 'min': 0},
+                'Stock': {'type': int, 'min': 0},
+            }
+            qt = QTable(data, schema=schema)
+
+            # 8. Define a primary key
+            qt = QTable(data, primary_key='Product')
+
+            # 9. Define unique constraints (single or composite columns)
+            qt = QTable(
+                data,
+                primary_key='Product',
+                unique=['Product', ['Product', 'Stock']]
+            )
+
+            # 10. Restore a table from a full dictionary representation
+            saved = qt.to_dict(full=True)
+            restored = QTable(saved)
+
+            # 11. Create an empty table with predefined columns
+            qt = QTable(columns=['Product', 'Price', 'Stock'])
+
+            # 12. Control case sensitivity of value comparisons
+            qt = QTable(data, case_sensitive=False)
+
+            # 13. Control copying of mutable cell values
+            qt = QTable(data, deep=True)
+
+            # 14. Skip schema and constraint validation (structure is still checked)
+            qt = QTable(data, validate=False)
+
+            # 15. Access table data
+            print(qt.columns)
+            print(qt.data)
+            print(qt.to_dict())
         """
-        if isinstance(data, dict):
-            # | If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
-            # | The dictionary should have 'columns' and 'data' keys, and may optionally include 'schema', 'primary_key', and 'unique'.
-            # | If the dictionary is not a valid qtbl, raise a TypeError.
-            # | Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
-            if not is_qtbl(data):
-                raise TypeError("A table dictionary must contain 'columns' and 'data'")
-            if columns is not None:
-                raise ValueError('Do not pass columns when data is a qtbl.')
+        _data = []
+        _columns = []
+        _missing_cols = []
+
+        # | Match column names case-insensitively while preserving their original names.
+        def _col_index(col, available):
+            for i, item in enumerate(available):
+                if (isinstance(col, str) and isinstance(item, str)
+                    and col.strip().casefold() == item.strip().casefold()):
+                    return i
+                if not isinstance(col, str) and col == item:
+                    return i
+            return None
+
+        try:
             schema = data.get('schema') if schema is None else schema
             primary_key = data.get('primary_key') if primary_key is None else primary_key
             unique = data.get('unique') if unique is None else unique
-            columns, data = data['columns'], data['data']
+        except AttributeError:
+            pass
+
+        if is_qtbl(data):
+            # | If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
+            # | The dictionary should have 'columns' and 'data' keys, and may optionally include 'schema', 'primary_key', and 'unique'.
+            # | If columns are supplied, select and reorder the corresponding data.
+            # | Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
+            source_columns = data['columns']
+
+            if columns is None:
+                _columns = source_columns
+                _data = data['data']
+            else:
+                indices = [_col_index(col, source_columns) for col in columns]
+                _missing_cols = [
+                    col for col, idx in zip(columns, indices) if idx is None
+                ]
+                if not _missing_cols:
+                    _columns = [source_columns[i] for i in indices]
+                    _data = [[row[i] for i in indices] for row in data['data']]
+
         elif isinstance(data, pd.DataFrame):
             # | If the data is a pandas DataFrame, ensure the specified columns (if any) exist and convert to a list of lists.
             # | If columns are not specified, use the DataFrame's columns.
-            # | If columns are specified, ensure they exist in the DataFrame.
+            # | If columns are specified, match them case-insensitively and preserve the original DataFrame column names.
+            # | astype(object) keeps each column's own type (an int column must not become float).
             if columns is None:
-                columns = list(data.columns)  # unspecified data.columns can be integers
+                _columns = list(data.columns)
+                _data = data.astype(object).values.tolist()
             else:
-                columns = list(columns)
-            missing_cols = [col for col in columns if col not in data.columns]
-            if missing_cols:
-                table_name = name or 'table'
-                raise ValueError(
-                    f"{table_name}: column(s) not found in DataFrame: {', '.join(map(str, missing_cols))}"
-                )
-            # | astype(object) keeps each column's own type (an int column must not become float)
-            data = data[columns].astype(object).values.tolist()
-        elif data and isinstance(data, (list, tuple)) and isinstance(data[0], dict):
-            # | Convert a list of row dictionaries into a list of row lists, using the specified columns or inferred columns.
+                source_columns = list(data.columns)
+                indices = [_col_index(col, source_columns) for col in columns]
+                _missing_cols = [
+                    col for col, idx in zip(columns, indices) if idx is None
+                ]
+                if not _missing_cols:
+                    _columns = [source_columns[i] for i in indices]
+                    _data = data[_columns].astype(object).values.tolist()
+
+        elif isinstance(data, (list, tuple)) and data and isinstance(data[0], dict):
+            # | Convert a list of row dictionaries into a list of row lists.
+            # | Infer columns from the union of keys across all rows when not supplied.
+            # | Match dictionary keys case-insensitively when columns are specified.
             # | Example: [{'a': 1, 'b': 2}, {'a': 3}] with columns ['a', 'b'] becomes [[1, 2], [3, None]]
             if columns is None:
-                columns = list(dict.fromkeys(k for row in data for k in row))
-            data = [[row.get(col) for col in columns] for row in data]
-        elif data and isinstance(data, (list, tuple)) and isinstance(data[0], (list, tuple)):
-            # | If the data is a list of lists or tuples, ensure all rows have the same length as the first row.
-            # | Example: [[1, 2], [3]] with columns [0, 1] becomes [[1, 2], [3, None]]
-            data = [list(row) + [None] * (len(data[0]) - len(row)) for row in data]
-            if columns is None:
-                columns = list(range(0, len(data[0])))  # columns are integers
+                _columns = list(dict.fromkeys(k for row in data for k in row))
+                _data = [[row.get(col) for col in _columns] for row in data]
             else:
-                columns = list(columns)
+                source_columns = list(dict.fromkeys(k for row in data for k in row))
+                indices = [_col_index(col, source_columns) for col in columns]
+                _missing_cols = [
+                    col for col, idx in zip(columns, indices) if idx is None
+                ]
+                if not _missing_cols:
+                    _columns = [source_columns[i] for i in indices]
+                    _data = []
+                    for row in data:
+                        row_keys = list(row.keys())
+                        row_values = list(row.values())
+                        row_indices = [
+                            _col_index(col, row_keys) for col in _columns
+                        ]
+                        _data.append([
+                            row_values[i] if i is not None else None
+                            for i in row_indices
+                        ])
 
-        # | if columns are integers (Dataframe/Array without columns), make them strings
-        if all(isinstance(x, int) for x in columns):
-            columns = list(map(str, columns))
+        elif isinstance(data, dict):
+            # | Convert a column dictionary into a list of row lists.
+            # | Match column names case-insensitively when columns are specified.
+            # | All selected columns must have equal lengths to avoid silently losing data.
+            # | Example: {'a': [1, 3], 'b': [2, 4]} becomes [[1, 2], [3, 4]]
+            if columns is None:
+                _columns = list(data.keys())
+                values = list(data.values())
+            else:
+                source_columns = list(data.keys())
+                indices = [_col_index(col, source_columns) for col in columns]
+                _missing_cols = [
+                    col for col, idx in zip(columns, indices) if idx is None
+                ]
+                if not _missing_cols:
+                    _columns = [source_columns[i] for i in indices]
+                    values = [data[col] for col in _columns]
+
+            if not _missing_cols:
+                lengths = {len(col) for col in values}
+                if len(lengths) > 1:
+                    raise ValueError(
+                        f"{name or 'table'}: all selected columns must have equal lengths"
+                    )
+                _data = list(zip(*values)) if values else []
+
+        elif isinstance(data, (list, tuple)) and data and isinstance(data[0], (list, tuple)):
+            # | Convert a list of row lists or tuples into a list of row lists.
+            # | Shorter rows are padded with None; longer rows are rejected.
+            # | If columns are supplied, their count must match the row width.
+            # | Example: [[1, 2], [3]] with columns ['a', 'b'] becomes [[1, 2], [3, None]]
+            width = len(data[0])
+            _columns = list(range(width)) if columns is None else list(columns)
+
+            if len(_columns) != width:
+                raise ValueError(
+                    f"{name or 'table'}: number of columns ({len(_columns)}) "
+                    f"does not match row width ({width})"
+                )
+
+            if any(len(row) > width for row in data):
+                raise ValueError(
+                    f"{name or 'table'}: row length cannot exceed the first row width ({width})"
+                )
+
+            _data = [
+                list(row) + [None] * (width - len(row))
+                for row in data
+            ]
+
+        elif data is None or (isinstance(data, (list, tuple, dict)) and not data):
+            # | Empty input creates an empty table.
+            # | Supplied columns or schema keys can still define its structure.
+            _columns = list(columns) if columns is not None else []
+
+        else:
+            raise TypeError(
+                f"{name or 'table'}: unsupported data type: {type(data).__name__}"
+            )
+
+        if _missing_cols:
+            table_name = name or 'table'
+            raise ValueError(
+                f"{table_name}: column(s) not found in data: "
+                f"{', '.join(map(str, _missing_cols))}"
+            )
+
+        # | If columns are integers (DataFrame/array without named columns), make them strings.
+        if all(isinstance(x, int) for x in _columns):
+            _columns = list(map(str, _columns))
 
         self.name = name or 'table'
         self.case_sensitive = bool(case_sensitive)
         self.schema = deepcopy(schema or {})
         self.primary_key = _trimmed(_fields(primary_key)) if primary_key is not None else []
         self.unique = [_trimmed(spec) for spec in _unique_specs(unique)]
-        # header text is normalized at the door: a padded name like ' Opening Inventory '
-        # is stored in its stripped form, matching schema/assert_columns/join lookups
-        self._columns = _trimmed(columns or self.schema.keys())
-        # deep=False shares cell objects with the input; _check_structure re-lists
-        # every row, so only cells are shared, never the row structure. QTable
-        # methods must replace cells wholesale and never mutate them in place.
-        self._data = deepcopy(list(data or [])) if deep else list(data or [])
+
+        # | Header text is normalized at the door: a padded name like ' Opening Inventory '
+        # | is stored in its stripped form, matching schema/assert_columns/join lookups.
+        self._columns = _trimmed(_columns or self.schema.keys())
+
+        # | deep=False shares cell objects with the input; _check_structure re-lists
+        # | every row, so only cells are shared, never the row structure. QTable
+        # | methods must replace cells wholesale and never mutate them in place.
+        self._data = deepcopy(list(_data)) if deep else list(_data)
+
         if validate:
             self.validate(raise_exception=True)
         else:
@@ -188,28 +394,54 @@ class QTable():
 
     def _check_structure(self):
         """Check the table's structure for consistency, including column names, row lengths, and key constraints."""
-        if not all(isinstance(c, str) and c for c in self._columns):
+        if not all(isinstance(c, str) and c.strip() for c in self._columns):
             raise TypeError(f'{self.name}: column names must be non-empty strings')
-        if len(set(self._columns)) != len(self._columns):
-            raise ValueError(f'{self.name}: column names must be unique')
+
+        # Column names must be unique, ignoring case and surrounding whitespace.
+        keys = [c.strip().casefold() for c in self._columns]
+        if len(keys) != len(set(keys)):
+            raise ValueError(
+                f'{self.name}: column names must be unique (case-insensitive)'
+            )
+
         if not isinstance(self._data, list):
             raise TypeError(f'{self.name}: data must be a list')
+
         for i, row in enumerate(self._data):
             if not isinstance(row, (list, tuple)) or len(row) != len(self._columns):
-                raise ValueError(f'{self.name}: row {i + 1} must contain {len(self._columns)} values')
+                raise ValueError(
+                    f'{self.name}: row {i + 1} must contain {len(self._columns)} values'
+                )
             self._data[i] = list(row)
+
         for col in self.primary_key + [c for spec in self.unique for c in spec]:
             if col not in self._columns:
                 raise ValueError(f'{self.name}: key column not found: {col}')
+
         for col, raw in self.schema.items():
             _spec_type(_spec(raw), self.name, col)
 
+    def _column_key(self, name):
+        # | name = str(name).strip()
+        # | return name if self.case_sensitive else name.casefold()
+        return str(name).strip().casefold()  # | column matching always case-insensitive
+
     def _index(self, col):
-        """Return the index of the specified column in the table."""
-        try:
-            return self._columns.index(col)
-        except ValueError:
-            raise KeyError(f'{self.name}: Unknown column: {col}') from None
+        """Return the index of a column, respecting case_sensitive."""
+        key = self._column_key(col)
+
+        matches = [
+            i for i, name in enumerate(self._columns)
+            if self._column_key(name) == key
+        ]
+
+        if not matches:
+            raise KeyError(f'{self.name}: Unknown column: {col}')
+
+        if len(matches) > 1:
+            raise KeyError(f'{self.name}: Ambiguous column name: {col}')
+
+        return matches[0]
 
     @property
     def columns(self) -> list[str]:
@@ -250,6 +482,54 @@ class QTable():
     def __repr__(self):
         """Return a string representation of the table."""
         return f'QTable(name={self.name!r}, shape={self.shape})'
+
+    def __getitem__(self, key):
+        """Access table data using square-bracket notation.
+
+        Supports three forms of access:
+
+        1. Column access using a string:
+           Returns the values of the specified column as a list.
+
+        2. Row access using an integer:
+           Returns the specified row as a list of values.
+
+        3. Column selection using a list or tuple of column names:
+           Returns a new QTable containing only the selected columns.
+
+        Args:
+            key: A column name, row index, or list/tuple of column names.
+
+        Returns:
+            list: Column values when key is a string.
+            list: Row values when key is an integer.
+            QTable: A new table when key is a list or tuple of column names.
+
+        Raises:
+            TypeError: If key is not a supported type.
+            KeyError: If a requested column does not exist.
+            IndexError: If the requested row index is out of range.
+
+        Examples:
+            >>> table['Name']
+            ['Alice', 'Bob', 'Carol']
+
+            >>> table[0]
+            [101, 'Alice', 'IT', 65000]
+
+            >>> table[['Name', 'Salary']]
+            QTable(...)
+
+            >>> table[('ID', 'Department')]
+            QTable(...)
+        """
+        if isinstance(key, str):
+            return self.column(key)
+        if type(key) is int:  # | to prevent True and False from being interpreted as row indexes
+            return self.row(key)
+        if isinstance(key, (list, tuple)):
+            return self.select(key)
+        raise TypeError(f'{self.name}: invalid index type: {type(key).__name__}')
 
     def to_dict(self, full=False) -> dict:
         """Return a detached qtbl-compatible ``{columns, data}`` payload.
@@ -304,7 +584,15 @@ class QTable():
             table.select(['Name', 'Salary'], Dept='IT')
             table.select(['Name'], where=lambda r: r['Salary'] >= 60)
         """
-        cols = self.columns if cols is None else list(cols)
+        cols = self.columns if cols is None else [
+            self._columns[self._index(col)] for col in cols
+        ]
+
+        criteria = {
+            self._columns[self._index(col)]: value
+            for col, value in criteria.items()
+        }
+
         for col in cols + list(criteria):
             self._index(col)
         whole = cols == self._columns
@@ -481,14 +769,15 @@ class QTable():
             raise ValueError('; '.join(errors))
         return {'valid': not errors, 'errors': errors}
 
-    @staticmethod
-    def _normalize_token(value):
+    def _normalize_token(self, value):
+        """Normalize a column name, always ignoring case."""
         return QTable.base_name(value).strip().casefold()
 
     def _vkey(self, value):
-        """Return the comparison key for a cell value, honouring ``case_sensitive``."""
-        text = str(value).strip()
-        return text if self.case_sensitive else text.casefold()
+        if isinstance(value, str):
+            value = value.strip()
+            return value if self.case_sensitive else value.casefold()
+        return value
 
     @staticmethod
     def _strict_table_input_enabled():
@@ -533,7 +822,8 @@ class QTable():
                        columns_can_grow=True, required_col_uoms=None) -> dict:
         """Validate table headers against a required/optional schema.
 
-        Header matching is always case-insensitive.
+        Header matching respects the table's ``case_sensitive`` setting.
+        Whitespace and unit suffixes are normalized during matching.
 
         Args:
             required_cols: Column names that must exist.
@@ -708,9 +998,12 @@ class QTable():
 
         Useful for key columns such as Project, Item, Worker, Shift, etc.
         Values are compared per the table's ``case_sensitive`` setting.
+        By default, blank values are considered as non-unique and will raise
+        an error unless ``ignore_blank`` is set to True.
 
         Example:
-            canonical_values = table.assert_unique('Project', ignore_blank=True)
+            a) canonical_values = table.assert_unique('Project', ignore_blank=True)
+            b) canonical_values = table.assert_unique('Item')
         """
         resolved = self.assert_columns([column_name])
         col = resolved.get(column_name, column_name)

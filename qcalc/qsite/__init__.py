@@ -7,7 +7,7 @@ __version_info__ = tuple(
     ]
 )
 
-STATIC_VERSION = '1.6.22.01'
+STATIC_VERSION = '1.6.22.11'
 sitemap_lastmod = {
     "page": "2024-11-13",
     "doc": "2026-11-13",

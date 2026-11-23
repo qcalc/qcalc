@@ -72,3 +72,8 @@
 
 .tree li span.mark1 { color: var(--q-mark1-fg); background-color: var(--q-bg-mark);}
 
+.toc_tree {
+    max-height: 70vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+}

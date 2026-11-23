@@ -9,7 +9,7 @@
 {% block _content %}
 <link href="{% static_ver 'css/tree.css' %}" rel="stylesheet" type="text/css">
 <script src="{% static_ver 'qsite/js/qtree.js' %}" onload="initTreed()" defer></script>
-<div id="toc_tree" class="hidden">
+<div id="toc_tree" class="hidden toc_tree">
   <ul>
       {% include 'include-tree-node-docs.html'%}
   </ul>

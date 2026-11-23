@@ -11,7 +11,7 @@
 <script src="{% static_ver 'qsite/js/qtree.js' %}" onload="initTreed()" defer></script>
 {% include 'tree-links.html'%}
 <br><br>
-<div id="toc_tree" class="hidden">
+<div id="toc_tree" class="hidden toc_tree">
   <ul>
       {% if tree_html is not None %}{{ tree_html }}{% else %}{% include 'include-tree-node-calc.html'%}{% endif %}
   </ul>

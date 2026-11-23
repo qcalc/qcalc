@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from qcore import qchar, qcode, qtbl, QChart, QTable, to_number
+from qcore import qchar, qcode, qtbl, QChart, QTable, as_float
 from calc import scalar_results, QResults, FLD_SHOW_CHOICE, \
     FLD_RESULT_CELLS, result_values, ResultCellsError, \
     FLD_VARIATION_TARGET, FLD_INPUTS
@@ -306,7 +306,7 @@ def _numeric_result_map(result):
     values, _ = result_values(source)
     numeric = {}
     for key, value in values.items():
-        number = to_number(value)
+        number = as_float(value)
         if number is not None and np.isfinite(number):
             numeric[key] = number
     return numeric
@@ -516,7 +516,8 @@ def sensitivity(
         trial_value = {name: str(float(samples[name][trial])) for name in names}
         try:
             row_results, _ = scalar_results(
-                xpr=xpr, variable=variable_expr, var_vals=[trial_value], variation_target=variation_target, cells=result_cells
+                xpr=xpr, variable=variable_expr, var_vals=[trial_value], variation_target=variation_target,
+                cells=result_cells
             )
         except ResultCellsError:
             raise
@@ -615,4 +616,3 @@ def sensitivity(
     if show in ('both', 'chart'):
         output['chart'] = chart
     return output
-

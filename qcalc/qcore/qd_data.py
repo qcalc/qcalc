@@ -9,163 +9,189 @@ from datetime import date, datetime, time as dt_time
 from .qd_datetime import QDateTime
 
 
-def to_bool(value) -> bool:
-    """Convert common truthy/falsey forms into ``bool``.
+def to_bool(value, *,
+            true_tokens={'1', 'true', 'yes', 'y', 'on'},
+            false_tokens={'0', 'false', 'no', 'n', 'off', ''},
+            default=None) -> bool:
+    """Convert common truthy/falsey forms into bool.
 
-    Supports bool, numbers, and strings like ``yes/no``, ``true/false``,
-    ``on/off``, ``1/0``.
+    Supports bool, numbers and configurable string tokens.
+    Returns `default` for unrecognized values.
     """
     if isinstance(value, bool):
         return value
+
     if value is None:
-        return False
+        return False if default is None else default
+
     if isinstance(value, (int, float)):
         return value != 0
-    text = str(value).strip().lower()
-    if text in ('1', 'true', 'yes', 'y', 'on'):
+
+    text = str(value).strip().casefold()
+
+    if text in {t.casefold() for t in true_tokens}:
         return True
-    if text in ('0', 'false', 'no', 'n', 'off', ''):
+
+    if text in {t.casefold() for t in false_tokens}:
         return False
-    return bool(value)
+
+    return bool(value) if default is None else default
 
 
-def is_blank(value) -> bool:
-    """Return ``True`` for blank-like values e.g. (None, '', 'none', 'null', 'nan', 'na')."""
+def is_blank(value, *, null_tokens={'none', 'null', 'nan', 'na', 'n/a'},
+             exclude_tokens=()) -> bool:
+    """Return True for None, NaN, empty strings and null-like tokens."""
     if value is None:
         return True
-    text = str(value).strip().lower()
-    return text in {'', 'none', 'null', 'nan', 'na'}
+
+    if isinstance(value, float) and value != value:
+        return True
+
+    if isinstance(value, str):
+        text = value.strip().casefold()
+        tokens = {t.casefold() for t in null_tokens}
+        tokens -= {t.casefold() for t in exclude_tokens}
+        return not text or text in tokens
+
+    return False
 
 
-def is_empty_cell(value) -> bool:
-    """Return ``True`` for an empty table cell: None, NaN or an empty/whitespace-only string.
-
-    Unlike ``is_blank`` this does not treat the text 'NA', 'null' or 'none' as empty, so a
-    code such as a location called 'NA' is kept.
-    """
-    return (value is None or (isinstance(value, float) and value != value)
-            or (isinstance(value, str) and not value.strip()))
-
-
-def to_float(value, field_name="value", required=True) -> None | float:
-    """Parse a numeric string input to float.
-
-    Accepts commas/percent symbols and extracts the first numeric token from
-    text. Raises a descriptive error when parsing fails or when required input
-    is blank.
-    """
-    if is_blank(value):
-        if required:
-            raise Exception(f"{field_name} cannot be blank")
-        else:
-            return None
-
-    if isinstance(value, (int, float)):
-        return float(value)
-
-    text = str(value).strip()
-    text = text.replace(',', '')
-    text = text.replace('%', '')
-    match = re.search(r'[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?', text)
-    if not match:
-        raise Exception(f"Invalid numeric value for {field_name}: {value}")
-    return float(match.group(0))
+# Numeric conversion API
+#
+# Migration from the previous API:
+#   to_float(value, field_name, required=True)
+#       -> to_float(value, field_name=field_name)
+#   to_float(value, field_name, required=False)
+#       -> as_float(value, field_name=field_name)
+#   as_float(value, field_name, required=False)
+#       -> as_float(value, field_name=field_name)
+#   as_float(value, field_name, required=True)
+#       -> to_float(value, field_name=field_name)
+#   to_number(value, default=..., field_name=..., required=False,
+#             allow_qty=..., strip_commas=...)
+#       -> as_float(value, default=..., field_name=...,
+#                   allow_qty=..., strip_commas=...)
+#   to_number(..., required=True)
+#       -> to_float(value, field_name=..., allow_qty=...,
+#                   strip_commas=...)
+#   to_cast(value, field_name, cast=float, required=False)
+#       -> as_float(value, field_name=field_name)
+#   to_cast(value, field_name, cast=float, required=True)
+#       -> to_float(value, field_name=field_name)
+#   to_cast(..., cast=int)
+#       -> int(to_float(...)) or int(as_float(...)) as appropriate.
+#
+# Parsing behavior changes intentionally:
+#   * to_float() is strict by default: "12.5 kg" is invalid.
+#   * Use extract=True to retain first-number extraction behavior.
+#   * Use strip_commas=True to accept thousands separators.
+#   * Both functions reject bool and treat blank/null-like values as missing.
 
 
-def to_cast(value, field_name="value", cast=float, required=False) -> None | float:
-    """Parse optional scalar number, returning None for blank input.
+def _coerce_float(value, *, allow_qty=True, strip_commas=False,
+                  extract=False, finite=False):
+    """Return a float, or None when the value cannot be converted."""
+    if is_blank(value) or isinstance(value, bool):
+        return None
 
-    `cast` can be `float`, `int`, or any callable that accepts one value.
-
-    Example:
-        to_cast("123.45", "amount", cast=float, required=True)  # returns 123.45
-        to_cast("", "amount", cast=float, required=False)       # returns None
-    """
-    if is_blank(value):
-        if required:
-            raise Exception(f"{field_name} cannot be blank")
-        else:
-            return None
-    try:
-        return cast(value)
-    except Exception as e:
-        raise Exception(f"Invalid numeric value for {field_name}: {value}")
-
-
-def to_number(
-    value,
-    default: float | None = None,
-    field_name: str = "value",
-    required: bool = False,
-    allow_qty: bool = True,
-    strip_commas: bool = False,
-) -> None | float:
-    """Coerce a given ``value`` to ``float``.
-
-    Returns ``default`` for blank, boolean, or non-numeric input. When
-    ``required=True`` and the input is missing or invalid, raises an error
-    naming ``field_name``.
-
-    Args:
-        value: Anything to coerce — number, numeric text, ``Qty``, etc.
-        default: Value returned for blank/invalid input when ``required`` is
-            False (default ``None``).
-        field_name: Name used in the error raised when ``required=True``.
-        required: Raise instead of returning ``default`` for bad input.
-        allow_qty: When True, a ``Qty`` yields ``float(value.val)``.
-        strip_commas: When True, commas are removed from text before parsing.
-
-    Examples:
-        ``to_number('12.5')``            -> ``12.5``
-        ``to_number(None, default=0.0)`` -> ``0.0``
-        ``to_number('not available')``   -> ``None``
-        ``to_number('', required=True)`` -> raises ``"value must be numeric"``
-    """
     if allow_qty:
         from .qc_qty import Qty  # lazy: qc_qty imports qd_data via qd_basic
-
-    number = None
-    if isinstance(value, bool):
-        pass
-    elif allow_qty and isinstance(value, Qty):
-        number = float(value.val)
-    elif isinstance(value, numbers.Real):
-        number = None if (isinstance(value, float) and math.isnan(value)) else float(value)
-    elif value is None:
-        pass
-    elif isinstance(value, str):
-        text = value.strip()
-        if text == "":
-            pass
-        else:
-            if strip_commas:
-                text = text.replace(",", "")
+        if isinstance(value, Qty):
             try:
-                number = float(text)
-            except Exception:
-                pass
-    else:
-        pass
+                number = float(value.val)
+            except (TypeError, ValueError, OverflowError):
+                return None
+            return None if math.isnan(number) else number
 
-    if number is None:
-        if required:
-            raise Exception(f"{field_name} must be numeric")
-        return default
+    if isinstance(value, numbers.Real):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return None if math.isnan(number) else number
+
+    if not isinstance(value, str):
+        return None
+
+    text = value.strip()
+    if strip_commas:
+        text = text.replace(",", "")
+
+    if extract:
+        match = re.search(
+            r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?",
+            text,
+        )
+        if match is None:
+            return None
+        text = match.group(0)
+
+    try:
+        number = float(text)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+    if math.isnan(number) or (finite and not math.isfinite(number)):
+        return None
     return number
 
 
-def as_float(value, field_name='value', required=False) -> None | float:
-    """Convert a number or numeric text to ``float`` when possible.
+def to_float(value, field_name="value", *, allow_qty=True,
+             strip_commas=False, extract=False, finite=False) -> float:
+    """Strictly convert a value to float; raise ValueError on blank or invalid input.
 
-    Return ``None`` for blank, non-numeric, boolean, or unsupported values.
-    With ``required=True``, raise an error instead; ``field_name`` is used in
-    that error to identify the input.
+    Args:
+        value: Number, numeric string, or (when enabled) a qCalc Qty.
+        field_name: Name included in the conversion error.
+        allow_qty: Accept Qty values by converting their ``.val``.
+        strip_commas: Remove commas before parsing (e.g. ``"1,250.5"``).
+        extract: Extract the first numeric token from surrounding text.
 
-    Examples: ``as_float('12.5')`` returns ``12.5`` and
-    ``as_float('not available')`` returns ``None``.
+    Examples:
+        to_float("12.5")                         -> 12.5
+        to_float("1,250.5", strip_commas=True)  -> 1250.5
+        to_float("12.5 kg", extract=True)       -> 12.5
+        to_float("not available")               -> raises ValueError
     """
-    return to_number(value, default=None, field_name=field_name,
-                     required=required, allow_qty=True)
+    number = _coerce_float(
+        value, allow_qty=allow_qty, strip_commas=strip_commas,
+        extract=extract, finite=finite,
+    )
+    if finite:
+        try:
+            if not math.isfinite(float(value)):
+                raise ValueError(f"{field_name} must be finite")
+        except (TypeError, ValueError, OverflowError):
+            pass
+    if number is None:
+        if is_blank(value):
+            raise ValueError(f"{field_name} cannot be blank")
+        raise ValueError(f"Invalid numeric value for {field_name}: {value}")
+    return number
+
+
+def as_float(value, field_name="value", *, default=None, allow_qty=True,
+             strip_commas=False, extract=False, finite=False) -> float | None:
+    """Forgivingly convert a value to float; return ``default`` on failure.
+
+    Args:
+        value: Number, numeric string, or (when enabled) a qCalc Qty.
+        default: Value returned for blank or invalid input.
+        field_name: Retained for API symmetry; errors are not raised.
+        allow_qty: Accept Qty values by converting their ``.val``.
+        strip_commas: Remove commas before parsing.
+        extract: Extract the first numeric token from surrounding text.
+
+    Examples:
+        as_float("12.5")                       -> 12.5
+        as_float("not available")              -> None
+        as_float("not available", default=0)   -> 0
+    """
+    number = _coerce_float(
+        value, allow_qty=allow_qty, strip_commas=strip_commas,
+        extract=extract, finite=finite,
+    )
+    return default if number is None else number
 
 
 def pct2fraction(value, field_name="value", required=True):
@@ -184,9 +210,11 @@ def pct2fraction(value, field_name="value", required=True):
         if trimmed.endswith('%'):
             has_percent_suffix = True
             parse_value = trimmed[:-1].strip()
-    raw = to_float(parse_value, field_name, required=required)
-    if raw is None:
+    if is_blank(parse_value):
+        if required:
+            raise ValueError(f"{field_name} cannot be blank")
         return None
+    raw = to_float(parse_value, field_name=field_name)
     if has_percent_suffix:
         return raw / 100.0
     return raw
@@ -194,9 +222,17 @@ def pct2fraction(value, field_name="value", required=True):
 
 def val2fraction(value, field_name="value", required=True):
     """Parse numeric input and return fractional form (value / 100)."""
-    raw = to_float(value, field_name, required=required)
-    if raw is None:
+    if is_blank(value):
+        if required:
+            raise ValueError(f"{field_name} cannot be blank")
         return None
+    # Preserve legacy acceptance of a trailing percent sign.
+    parse_value = (
+        value.strip()[:-1].strip()
+        if isinstance(value, str) and value.strip().endswith('%')
+        else value
+    )
+    raw = to_float(parse_value, field_name=field_name)
     return raw / 100.0
 
 

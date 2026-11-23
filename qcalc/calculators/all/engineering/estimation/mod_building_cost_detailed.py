@@ -190,7 +190,7 @@ def _read_table(materials_table):
     })
     qt.assert_columns(['Group', 'Key', 'Value'], optional_cols=['Label', 'Default'])
     qt.assert_unique_pairs('Group', 'Key')
-    qt.assert_in('Group', list(_ROWS))
+    qt.assert_allowed_values('Group', list(_ROWS))
     values = qt.to_map(['Group', 'Key'], 'Value')
     missing = [f'{g}/{k}' for g, keys in _ROWS.items() for k in keys if (g, k) not in values]
     if missing:

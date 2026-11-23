@@ -2,8 +2,8 @@
 # Copyright (c) 2026
 """Relationships and grouped table orchestration for qCalc."""
 
-from .qb_qtable import QTable, _blank, _fields, _key
-
+from .qb_qtable import QTable, _fields, _key
+from .qd_data import is_blank
 
 __all__ = ['QRelation', 'QBase']
 
@@ -54,7 +54,7 @@ class QRelation:
         parent = set()
         for i, row in enumerate(master, 1):
             vals = [row[c] for c in self.master_key]
-            if any(_blank(v) for v in vals):
+            if any(is_blank(v) for v in vals):
                 raise ValueError(f'{master.name}: blank master key at row {i}')
             k = _key(vals)
             if k in parent:
@@ -63,9 +63,9 @@ class QRelation:
         seen = set()
         for i, row in enumerate(detail):
             vals = [row[c] for c in self.detail_key]
-            if all(_blank(v) for v in vals) and self.nullable:
+            if all(is_blank(v) for v in vals) and self.nullable:
                 continue
-            if any(_blank(v) for v in vals):
+            if any(is_blank(v) for v in vals):
                 raise ValueError(f'{detail.name}: incomplete/blank foreign key at row {i + 1}')
             k = _key(vals)
             if k not in parent:

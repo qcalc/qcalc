@@ -2,16 +2,10 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pandas as pd
-from qcore import Qty, as_float
+from qcore import as_float, to_float
 from qcore.qb_qtable import QTable
 from qutil import css2strs, specified_args
 from .mod_result_chart import QResults
-
-
-def _as_qfloat(value, field_name='value', required=False):
-    if isinstance(value, Qty):
-        return float(value.val)
-    return as_float(value, field_name, required=required)
 
 
 def _select_metric_columns(df, metric_columns: str, metric_units: str,
@@ -54,7 +48,7 @@ def _delta_column_name(column, delta_type):
 def _delta_values(values: list, base_value, delta_type):
     output = []
     for value in values:
-        number = _as_qfloat(value)
+        number = as_float(value)
         if number is None or base_value is None:
             output.append(None)
             continue
@@ -97,7 +91,7 @@ def _default_numeric_metric(df, metric_columns):
     for column in metric_columns:
         if column not in df.columns:
             continue
-        if df[column].apply(_as_qfloat).notna().any():
+        if df[column].apply(as_float).notna().any():
             return column
     return metric_columns[0] if metric_columns else ''
 
@@ -112,7 +106,7 @@ def _safe_df2chart(df, x_column, y_columns, ylabel, chart_title, chart_type):
 
     numeric_columns = []
     for column, series in zip(chart_data['ylabels'], chart_data['yvalsm']):
-        if any(_as_qfloat(value) is not None for value in series):
+        if any(as_float(value) is not None for value in series):
             numeric_columns.append(column)
 
     if not numeric_columns:
@@ -154,7 +148,7 @@ def _mode_rank(df, metric_columns, id_columns, variable_columns,
         rank_metric = _default_numeric_metric(output_df, metric_columns)
     ascending = str(rank_order).lower() in ('asc', 'ascending', 'low')
 
-    output_df['_rank_value'] = output_df[rank_metric].apply(_as_qfloat)
+    output_df['_rank_value'] = output_df[rank_metric].apply(as_float)
     output_df = output_df.sort_values(by='_rank_value', ascending=ascending, na_position='last').reset_index(drop=True)
     output_df['Rank'] = list(range(1, len(output_df) + 1))
     output_df = output_df.drop(columns=['_rank_value'])
@@ -165,7 +159,7 @@ def _mode_rank(df, metric_columns, id_columns, variable_columns,
     chart = None
     if show in ('both', 'chart') and len(output_df) > 0:
         chart_df = output_df[[variation_column, rank_metric]].copy()
-        chart_df[rank_metric] = chart_df[rank_metric].apply(_as_qfloat)
+        chart_df[rank_metric] = chart_df[rank_metric].apply(as_float)
         chart = _safe_df2chart(
             chart_df,
             x_column=variation_column,
@@ -191,8 +185,8 @@ def _build_filter_mask(series, operator_name, filter_value, filter_value2=''):
         needle = str(filter_value).strip().lower()
         return series.apply(lambda value: needle in str(value).lower())
 
-    numbers = series.apply(_as_qfloat)
-    left = _as_qfloat(filter_value, field_name='filter_value', required=True)
+    numbers = series.apply(as_float)
+    left = to_float(filter_value, field_name='filter_value')
     if operator_name in ('>', 'gt'):
         return numbers.apply(lambda value: value is not None and value > left)
     if operator_name in ('>=', 'ge'):
@@ -202,7 +196,7 @@ def _build_filter_mask(series, operator_name, filter_value, filter_value2=''):
     if operator_name in ('<=', 'le'):
         return numbers.apply(lambda value: value is not None and value <= left)
     if operator_name in ('between',):
-        right = _as_qfloat(filter_value2, field_name='filter_value2', required=True)
+        right = to_float(filter_value2, field_name='filter_value2')
         low = min(left, right)
         high = max(left, right)
         return numbers.apply(lambda value: value is not None and low <= value <= high)
@@ -241,7 +235,7 @@ def _mode_filter(df, metric_columns, id_columns, variable_columns,
     if show in ('both', 'chart') and len(filtered) > 0:
         chart_df = filtered[[variation_column] + metric_columns].copy()
         for column in metric_columns:
-            chart_df[column] = chart_df[column].apply(_as_qfloat)
+            chart_df[column] = chart_df[column].apply(as_float)
         chart = _safe_df2chart(
             chart_df,
             x_column=variation_column,
@@ -336,7 +330,7 @@ def _mode_score(df, metric_columns, id_columns, variable_columns,
 
     normalized = {metric: [] for metric in metric_columns}
     for metric in metric_columns:
-        vals = [_as_qfloat(value) for value in output_df[metric].tolist()]
+        vals = [as_float(value) for value in output_df[metric].tolist()]
         valid_vals = [value for value in vals if value is not None]
         if not valid_vals:
             normalized[metric] = [None] * len(vals)
@@ -428,7 +422,7 @@ def _mode_delta(df, metric_columns, id_columns, variable_columns,
     delta_columns = []
     for column in metric_columns:
         values = output_df[column].tolist()
-        base_value = _as_qfloat(values[baseline_index])
+        base_value = as_float(values[baseline_index])
         dcol = _delta_column_name(column, delta_type)
         output_df[dcol] = _delta_values(values, base_value, delta_type)
         delta_columns.append(dcol)

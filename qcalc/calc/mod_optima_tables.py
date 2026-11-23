@@ -683,23 +683,18 @@ def table_poultry_ingredients(field_name):
             'Price': [0.25, 0.45, 0.18, 1.10, 0.08, 0.50, 0.10, 2.20, 5.50, 1.20],
             'Min Qty': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             'Max Qty': [70, 40, 20, 10, 8, 6, 3, 2, 1, 5],
-            'Crude Protein %': [9.0, 48.0, 13.0, 62.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            'ME kcal/kg': [3350, 2400, 2100, 2800, 0, 0, 0, 0, 0, 8500],
-            'Calcium %': [0.02, 0.28, 0.06, 5.50, 34.0, 22.0, 0.0, 0.0, 0.0, 0.0],
-            'Phosphorus %': [0.26, 0.65, 0.90, 3.00, 0.0, 18.5, 0.0, 0.0, 0.0, 0.0],
-            'Lysine %': [0.26, 3.00, 0.60, 5.20, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0],
-            'Methionine %': [0.19, 0.65, 0.22, 1.80, 0.0, 0.0, 0.0, 0.0, 99.0, 0.0],
-            'Crude Fiber %': [2.5, 3.5, 13.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            'Crude Protein | pct': [9.0, 48.0, 13.0, 62.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            'ME | kcal/kg': [3350, 2400, 2100, 2800, 0, 0, 0, 0, 0, 8500],
+            'Calcium | pct': [0.02, 0.28, 0.06, 5.50, 34.0, 22.0, 0.0, 0.0, 0.0, 0.0],
+            'Phosphorus | pct': [0.26, 0.65, 0.90, 3.00, 0.0, 18.5, 0.0, 0.0, 0.0, 0.0],
+            'Lysine | pct': [0.26, 3.00, 0.60, 5.20, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0],
+            'Methionine | pct': [0.19, 0.65, 0.22, 1.80, 0.0, 0.0, 0.0, 0.0, 99.0, 0.0],
+            'Crude Fiber | pct': [2.5, 3.5, 13.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         }),
         'validators': [table_columns_validator(field_name, schema=POULTRY_INGREDIENTS_SCHEMA)],
         'help_text': (
             'Feed ingredient table with Price per quantity unit, optional Min Qty/Max Qty, and one '
-            'nutrient content column per nutrient. Columns ending in % are treated as percentages of '
-            'the ingredient (for example Crude Protein %); all other columns are absolute amounts per '
-            'quantity unit (for example ME kcal/kg). A nutrient row matches a content column when the '
-            'names are equal or one is a prefix of the other (for example nutrient "Calcium" matches '
-            'column "Calcium %"). Default prices are rough USD per kg and should be replaced with '
-            'local prices.'
+            'nutrient content column per nutrient.'
         ),
     }
 

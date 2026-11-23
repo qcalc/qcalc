@@ -3,14 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
-from qcore import validate_schema_if_needed
-from qcore import (
-    is_blank,
-    normalize_name,
-    to_float,
-    val2fraction,
-)
+from qcore import qtable, QTable, validate_schema_if_needed, is_blank, normalize_name, to_float, val2fraction
 
 from calc import BLEND_MATERIALS_SCHEMA, BLEND_SPECS_SCHEMA
 from calc import field_show_zero, table_blend_materials, table_blend_specs

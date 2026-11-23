@@ -2,13 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from math import pi
-
-
-from qcore import to_number
-
-
-def _number_or_none(value):
-    return to_number(value)
+from qcore import as_float
 
 
 def demo_anyof_tabbed__info():
@@ -60,8 +54,8 @@ def demo_anyof_tabbed__info():
 
 
 def demo_anyof_tabbed(radius='', diameter='', note=''):
-    radius_value = _number_or_none(radius)
-    diameter_value = _number_or_none(diameter)
+    radius_value = as_float(radius)
+    diameter_value = as_float(diameter)
 
     if radius_value is not None:
         area = pi * radius_value * radius_value

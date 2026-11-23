@@ -3,10 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable
-from qcore import to_cast
-from qcore import validate_schema_if_needed
-from qcore import QTable
+from qcore import qtable, as_float, validate_schema_if_needed, QTable
 
 from calc import (
     MATERIAL_DEMAND_SCHEMA,
@@ -97,12 +94,12 @@ def optima_supplier_selection(
                 f'min_order_{supplier}'
             )
 
-    max_suppliers_val = to_cast(max_suppliers, 'max_suppliers', int)
+    max_suppliers_val = int(as_float(max_suppliers, 'max_suppliers'))
     max_suppliers_val = 0 if max_suppliers_val is None else max_suppliers_val
     if max_suppliers_val > 0:
         prob += pulp.lpSum(y[supplier] for supplier in suppliers) <= max_suppliers_val, 'max_suppliers'
 
-    budget_limit_val = to_cast(budget_limit, 'budget_limit', float)
+    budget_limit_val = as_float(budget_limit, 'budget_limit')
     if budget_limit_val is not None:
         prob += variable_cost_expr + fixed_cost_expr <= budget_limit_val, 'budget_limit'
 
@@ -110,7 +107,7 @@ def optima_supplier_selection(
     if total_demand <= 0:
         raise Exception('Total demand must be greater than zero')
 
-    min_avg_quality_val = to_cast(min_avg_quality, 'min_avg_quality', float)
+    min_avg_quality_val = as_float(min_avg_quality, 'min_avg_quality')
     if min_avg_quality_val is not None:
         quality = supplier_attribute(supplier_master, 'Quality', 'min_avg_quality')
         prob += (
@@ -121,7 +118,7 @@ def optima_supplier_selection(
             'min_avg_quality'
         )
 
-    max_avg_risk_val = to_cast(max_avg_risk, 'max_avg_risk', float)
+    max_avg_risk_val = as_float(max_avg_risk, 'max_avg_risk')
     if max_avg_risk_val is not None:
         risk = supplier_attribute(supplier_master, 'Risk', 'max_avg_risk')
         prob += (
@@ -212,7 +209,8 @@ def optima_supplier_selection__info():
                 'initial': 'continuous',
                 'help_text': 'Quantity type for material purchase variables. Use the same quantity unit basis as Demand, Capacity, and Max Qty.',
             },
-            'budget_limit': {'initial': None, 'help_text': 'Optional total spend cap including variable and fixed costs.'},
+            'budget_limit': {'initial': None,
+                             'help_text': 'Optional total spend cap including variable and fixed costs.'},
             'min_avg_quality': {
                 'initial': None,
                 'help_text': "Optional lower bound on demand-weighted average quality; requires 'Quality' in supplier_master and uses the same quality scale as that column.",
@@ -227,7 +225,3 @@ def optima_supplier_selection__info():
         # 'out1': ['Summary', 'Decision Table'],
         'tags': 'optimization, supplier selection, mixed integer programming',
     }
-
-
-
-

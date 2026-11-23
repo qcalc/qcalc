@@ -4,7 +4,7 @@
 from math import sqrt
 from statistics import NormalDist
 
-from qcore import qtbl, QChart, qhtml
+from qcore import qtbl, QChart, qhtml, to_float
 from qutil import md2html, when_show
 
 
@@ -13,16 +13,6 @@ def _qtbl(columns, data_rows):
         'columns': columns,
         'data': data_rows,
     }
-
-
-def _to_float(value, field_name):
-    try:
-        fval = float(value)
-    except Exception as exc:
-        raise Exception(f'{field_name} must be numeric') from exc
-    if fval != fval or fval in (float('inf'), float('-inf')):
-        raise Exception(f'{field_name} must be finite')
-    return fval
 
 
 def _extract_series(historical_data):
@@ -49,7 +39,7 @@ def _extract_series(historical_data):
             raise Exception(f'Row {row_no} does not contain expected Period and Value columns')
 
         period = str(row[period_idx]).strip()
-        value = _to_float(row[value_idx], f'Value at row {row_no}')
+        value = to_float(row[value_idx], f'Value at row {row_no}', finite=True)
 
         periods.append(period if period else f'R{row_no}')
         values.append(value)
@@ -1059,7 +1049,7 @@ def _build_primary_chart(periods, values, fit_out, point_forecast, random_mode, 
 
 
 def _validate_smoothing(name, value):
-    fvalue = _to_float(value, name)
+    fvalue = to_float(value, name, finite=True)
     if not (0.0 < fvalue < 1.0):
         raise Exception(f'{name} must be greater than 0 and less than 1')
     return fvalue

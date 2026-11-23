@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty, qtbl, qdf
+from qcore import Qty, qtbl, qdf, as_float
 from calc import QResults
 from calculators.all.finance import circ
 
@@ -37,13 +37,6 @@ def _row_index(labels, keyword):
         if keyword in str(label).lower():
             return i
     return None
-
-
-from qcore import to_number
-
-
-def _num(v):
-    return to_number(v, default=0.0)
 
 
 def _growing_annuity_pv(cashflow1, rate, growth, periods):
@@ -115,7 +108,7 @@ def tco(
     values_by_metric = {m: [] for m in _METRICS}
 
     for supplier in suppliers:
-        col = [_num(v) for v in df[supplier]]
+        col = [as_float(v, default=0.0) for v in df[supplier]]
 
         def at(key):
             i = row_idx[key]

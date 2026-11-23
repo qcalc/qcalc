@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from calc import QCost
-from qcore import Qty, qtbl, QTable, to_number
+from qcore import Qty, qtbl, QTable, as_float
 from qutil import step2_spec
 
 __all__ = ['building_cost_quick', 'building_cost_quick__info']
@@ -36,7 +36,7 @@ def _txt(value):
 
 
 def _num(value, unit='unit'):
-    number = to_number(value, strip_commas=True)
+    number = as_float(value, strip_commas=True)
     if number is not None:
         return number
     return Qty(_txt(value), unit).val

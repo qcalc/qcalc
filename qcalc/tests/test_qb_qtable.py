@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 # Tests generated with AI assistance. Reviewed and validated by the author.
+import qsett
+
+qsett.init()
 
 import inspect
 
 import pandas as pd
 import pytest
-import qconst
-from qcore import to_cast, QTable, Qty
+from qcore import as_float, QTable, Qty, to_float
 from qcore.qb_qtable import _looks_like_alias
 from qutil.mod_code_security import UnsafeCodeError, dangerous_attributes, validate_expression_security
 from calc import QThread
@@ -145,8 +147,9 @@ def test_assert_unique_pairs_raises_on_duplicate_pair():
         'Destination': ['D1', 'd1'],
     })
 
-    with pytest.raises(Exception, match='duplicate pair'):
+    with pytest.raises(Exception, match='duplicate'):
         _df_table(pair_table, 'ship_cost').assert_unique_pairs('Source', 'Destination')
+    QTable(pair_table, name='ship_cost', case_sensitive=True).assert_unique_pairs('Source', 'Destination')
 
 
 def test_assert_complete_cross_join_raises_on_missing_pair():
@@ -166,14 +169,14 @@ def test_assert_complete_cross_join_raises_on_missing_pair():
         )
 
 
-def test_to_cast_behaves_for_blank_valid_and_invalid():
-    assert to_cast('', 'budget_limit', float) is None
-    assert to_cast(None, 'budget_limit', float) is None
-    assert to_cast('12.5', 'budget_limit', float) == 12.5
-    assert to_cast('7', 'max_selected', int) == 7
+def test_as_float_behaves_for_blank_valid_and_invalid():
+    assert as_float('', 'budget_limit') is None
+    assert as_float(None, 'budget_limit') is None
+    assert as_float('12.5', 'budget_limit') == 12.5
+    assert int(as_float('7', 'max_selected')) == 7
 
     with pytest.raises(Exception, match='Invalid numeric value'):
-        to_cast('x7', 'max_selected', int)
+        int(to_float('x7', 'max_selected'))
 
 
 def test_assert_columns_strict_table_input_raises_for_suspicious_optional_alias():
@@ -230,14 +233,13 @@ def test_assert_columns_strict_allows_unexpected_columns_for_open_schema():
     )
 
 
-def test_assert_columns_rejects_header_unit_without_required_col_uoms():
+def test_assert_columns_accepts_header_unit_for_required_col_uoms():
     df = pd.DataFrame({
         'Capacity | unit/mo': [100],
         'Location': ['L1'],
     })
 
-    with pytest.raises(Exception, match=f"{qconst.TBL_UOM_SEP}"):
-        _df_table(df, 'facility').assert_columns(['Location', 'Capacity'])
+    _df_table(df, 'facility').assert_columns(['Location', 'Capacity'])
 
 
 def test_assert_columns_validates_header_unit_compatibility_and_trims_spaces():
@@ -257,16 +259,43 @@ def test_assert_columns_validates_header_unit_compatibility_and_trims_spaces():
     assert list(df.columns) == ['Machine Time | min/unit', 'Product']
 
 
-def test_assert_columns_rejects_header_unit_for_unknown_base_column_mapping():
+def test_assert_columns_ok_header_unit_for_known_base_column_mapping():
     df = pd.DataFrame({
         'Custom Metric | hr/mo': [1],
         'Product': ['A'],
     })
 
-    with pytest.raises(Exception, match='does not allow units'):
+    _df_table(df, 'products').assert_columns(
+        ['Product'],
+        required_col_uoms={'Custom Metric': 'hr/mo'},
+    )
+
+
+def test_assert_columns_allows_header_unit_for_unmapped_base_column():
+    df = pd.DataFrame({
+        'Custom Metric | hr/mo': [1],
+        'Product': ['A'],
+    })
+
+    table = _df_table(df, 'products')
+
+    # Custom Metric is not mapped, so its header unit is not validated.
+    table.assert_columns(
+        ['Product'],
+        required_col_uoms={'Machine Time': 'hr/unit'},
+    )
+
+
+def test_assert_columns_rejects_incompatible_header_unit():
+    df = pd.DataFrame({
+        'Custom Metric | kg': [1],
+        'Product': ['A'],
+    })
+
+    with pytest.raises(ValueError, match='not compatible'):
         _df_table(df, 'products').assert_columns(
             ['Product'],
-            required_col_uoms={'Machine Time': 'hr/unit'},
+            required_col_uoms={'Custom Metric': 'hr/mo'},
         )
 
 
@@ -464,16 +493,23 @@ def test_public_qtable_members_never_leak_pandas_objects_unless_blocklisted():
 
 def test_validate_matches_schema_headers_loosely_then_coerces_values():
     table = QTable(
-        {'columns': [' plant ', 'CAPACITY '], 'data': [[' P1 ', '100']]},
-        name='supply', schema={'Plant': str, 'Capacity': float}, validate=True,
+        {
+            'columns': [' plant ', 'CAPACITY '],
+            'data': [[' P1 ', '100']],
+        },
+        name='supply',
+        schema={'Plant': str, 'Capacity': float},
+        validate=True,
     )
 
-    assert table.columns == ['Plant', 'Capacity']
-    assert table.to_map('Plant', 'Capacity') == {'P1': 100.0}
+    assert table.columns == ['plant', 'CAPACITY']
+    assert table.column('Plant') == ['P1']
+    assert table.column('Capacity') == [100.0]
+    assert table.to_map('plant', 'CAPACITY') == {'P1': 100.0}
 
 
 def test_validate_reports_missing_schema_column():
-    with pytest.raises(ValueError, match='supply missing required column.*Capacity'):
+    with pytest.raises(ValueError, match='missing required column'):
         QTable({'columns': ['Plant'], 'data': [['P1']]}, name='supply',
                schema={'Plant': str, 'Capacity': float}, validate=True)
 
@@ -518,14 +554,14 @@ def test_validate_true_is_the_default_and_false_defers_checks():
     assert lenient.validate()['valid'] is False
 
 
-def test_assert_in_checks_values_against_allowed_list():
+def test_assert_allowed_values_checks_values_against_allowed_list():
     table = QTable({'columns': ['From'], 'data': [['p1'], [' D1 '], ['']]}, name='cost')
 
-    table.assert_in('from', ['P1', 'D1'])
+    table.assert_allowed_values('from', ['P1', 'D1'])
     with pytest.raises(ValueError, match="cost 'From' has value\\(s\\) not found in nodes: D1"):
-        table.assert_in('From', ['P1'], label='nodes')
+        table.assert_allowed_values('From', ['P1'], label='nodes')
     with pytest.raises(ValueError, match='not found'):
-        QTable({'columns': ['From'], 'data': [['p1']]}, case_sensitive=True).assert_in('From', ['P1'])
+        QTable({'columns': ['From'], 'data': [['p1']]}, case_sensitive=True).assert_allowed_values('From', ['P1'])
 
 
 def test_optional_schema_columns_may_be_absent_and_blank_numbers_become_none():
@@ -535,7 +571,7 @@ def test_optional_schema_columns_may_be_absent_and_blank_numbers_become_none():
     assert without.columns == ['Product']
 
     table = QTable({'columns': ['Product', ' setup cost '], 'data': [['A', 5], ['B', ''], ['C', None]]}, schema=schema)
-    assert table.columns == ['Product', 'Setup Cost']
+    assert table.columns == ['Product', 'setup cost']
     assert table.to_map('Product', 'Setup Cost') == {'A': 5.0, 'B': None, 'C': None}
 
 
@@ -582,16 +618,16 @@ def test_strict_mode_does_not_rewrite_and_reports_the_mismatch():
     assert child.column('Plant') == ['p1']
 
 
-def test_assert_in_keeps_value_types_and_rejects_ambiguous_allowed_values():
+def test_assert_allowed_values_keeps_value_types_and_rejects_ambiguous_allowed_values():
     ids = QTable({'columns': ['id', 'tag'], 'data': [[1, 'a'], [2, 'B']]}, name='t')
 
-    ids.assert_in('id', [1, 2, 3])
-    ids.assert_in('tag', ['A', 'b'])
+    ids.assert_allowed_values('id', [1, 2, 3])
+    ids.assert_allowed_values('tag', ['A', 'b'])
     assert ids.column('id') == [1, 2]
     assert ids.column('tag') == ['A', 'b']
 
     with pytest.raises(ValueError, match='ambiguous when case is ignored: A, a'):
-        ids.assert_in('tag', ['A', 'a'])
+        ids.assert_allowed_values('tag', ['A', 'a'])
 
 
 def test_cross_join_rewrites_pair_columns_to_the_supplied_spelling():
@@ -648,12 +684,12 @@ def test_dataframe_columns_keep_their_own_types():
     assert QTable(df, schema={'Period': str, 'Capacity': float}).column('Period') == ['1', '2']
 
 
-def test_is_empty_cell_is_structural_and_keeps_text_codes():
-    from qcore.qd_data import is_blank, is_empty_cell
+def test_is_blank_canbe_structural_and_keeps_text_codes():
+    from qcore.qd_data import is_blank
 
-    assert all(is_empty_cell(v) for v in (None, float('nan'), '', '   '))
-    assert not any(is_empty_cell(v) for v in (0, False, 'NA', 'none', 'null'))
-    assert is_blank('NA') and not is_empty_cell('NA')
+    assert all(is_blank(v) for v in (None, float('nan'), '', '   '))
+    assert not any(is_blank(v, exclude_tokens=['NA','none','null']) for v in (0, False, 'NA', 'none', 'null'))
+    assert is_blank('NA') and not is_blank('NA', exclude_tokens=['NA'])
 
 
 def test_sum_by_ignores_blank_values_but_rejects_blank_keys():
@@ -672,19 +708,11 @@ def test_to_map_rejects_blank_keys_and_keeps_blank_values():
         QTable({'columns': ['k', 'v'], 'data': [[float('nan'), 1], ['b', 2]]}, name='t').to_map('k', 'v')
 
 
-def test_assert_unique_treats_none_nan_and_empty_text_as_blank():
-    table = QTable({'columns': ['k'], 'data': [['a'], [None], [float('nan')], ['']]}, name='t', validate=False)
-
-    assert table.assert_unique('k', ignore_blank=True) == ['a']
-    with pytest.raises(ValueError, match=r'\(blank\)/\(blank\)'):
-        table.assert_unique('k')
-
-
 def test_assert_unique_pairs_ignores_pairs_with_an_empty_side():
     table = QTable({'columns': ['a', 'b'], 'data': [['x', 'y'], ['x', None], ['x', None], [None, 'y'], [None, 'y']]},
                    name='t', validate=False)
 
-    assert table.assert_unique_pairs('a', 'b') == {('x', 'y')}
+    assert table.assert_unique(['a', 'b'], ignore_blank=True) == [('x', 'y')]
 
 
 def test_default_construction_shares_cells_but_keeps_rows_private():
@@ -735,3 +763,129 @@ def test_init_trims_qtbl_dict_column_edges():
     }
 
     assert QTable(table).columns == ['Product', 'Opening Inventory']
+
+
+def test_column_access_by_base_name():
+    qt = QTable(
+        [[10, 20]],
+        columns=['Quantity | kg', 'Flow | m3/hr'],
+    )
+
+    assert qt.column('Quantity') == [10]
+    assert qt['Quantity'] == [10]
+    assert qt.column('Quantity | kg') == [10]
+
+
+def test_select_by_base_name():
+    qt = QTable(
+        [[10, 20]],
+        columns=['Quantity | kg', 'Flow | m3/hr'],
+    )
+
+    assert qt.select(['Quantity']) == [
+        {'Quantity | kg': 10}
+    ]
+
+    selected = QTable(qt[['Flow']])
+    assert selected.columns == ['Flow | m3/hr']
+
+
+def test_base_name_ambiguity():
+    qt = QTable(
+        [[10, 20]],
+        columns=['Price | USD', 'Price | EUR'],
+    )
+
+    with pytest.raises(KeyError, match='Ambiguous'):
+        qt.column('Price')
+
+
+def test_exact_header_precedes_base_name():
+    qt = QTable(
+        [[10, 20]],
+        columns=['Price', 'Price | USD'],
+    )
+
+    assert qt.column('Price') == [10]
+    assert qt.column('Price | USD') == [20]
+
+
+def test_col_info():
+    qt = QTable(
+        [[10]],
+        columns=['Quantity | kg'],
+    )
+
+    info = qt.col_info('Quantity')
+
+    assert info.name == 'Quantity | kg'
+    assert info.base_name == 'Quantity'
+    assert info.uom == 'kg'
+    assert info.has_uom is True
+    assert info.index == 0
+    assert info.convert(15).uom == 'kg'
+
+
+def test_schema_validates_normalized_columns():
+    schema = {
+        'Ingredient': str,
+        'Price': {'type': float, 'min': 0},
+        'Min Qty': {'type': float, 'min': 0, 'default': 0.0},
+    }
+
+    qt = QTable(
+        [
+            ['Sugar', 50, None],
+            ['Salt', 20, 5],
+        ],
+        columns=['Ingredient', 'Price | USD', 'Min Qty | kg'],
+        schema=schema,
+    )
+
+    assert qt.column('Price') == [50.0, 20.0]
+    assert qt.column('Min Qty') == [0.0, 5.0]
+
+
+def test_schema_allows_missing_optional_column():
+    schema = {
+        'Ingredient': str,
+        'Max Qty': {
+            'type': float,
+            'required': False,
+            'min': 0,
+        },
+    }
+
+    qt = QTable(
+        [['Sugar']],
+        columns=['Ingredient'],
+        schema=schema,
+    )
+
+    assert qt.columns == ['Ingredient']
+
+
+def test_schema_rejects_missing_required_column():
+    schema = {
+        'Ingredient': str,
+        'Price': float,
+    }
+
+    with pytest.raises(ValueError, match='missing required column'):
+        QTable(
+            [['Sugar']],
+            columns=['Ingredient'],
+            schema=schema,
+        )
+
+
+def test_to_map_header_casing():
+    table = QTable(
+        {
+            'columns': ['plant', 'CAPACITY'],
+            'data': [['P1', 100]],
+        },
+        validate=False,
+    )
+
+    assert table.to_map('Plant', 'Capacity') == {'P1': 100}

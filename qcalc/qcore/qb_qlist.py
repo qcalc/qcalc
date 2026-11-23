@@ -8,21 +8,28 @@ from .qd_data import str2val
 __all__ = ['QList', 'qconvert']
 
 
-def qconvert(x):
+def qconvert(x, uom=None):
     """Convert recognizable text into a calculator value.
 
     Numeric, quantity, date, and time text is converted to the corresponding
     value. Other text is returned with surrounding whitespace removed, and
     non-text input is returned unchanged.
     """
-    if not isinstance(x, str):
-        return x
+    if uom is None:
+        if not isinstance(x, str):
+            return x
 
-    q = Qty.parse(x)
-    if q is not None:
-        return q
+        q = Qty.parse(x)
+        if q is not None:
+            return q
 
-    return str2val(x)
+        return str2val(x)
+    else:
+        q = Qty.parse(f'{x} {uom}')
+        if q is not None:
+            return q
+        else:
+            raise TypeError(f"{x} {uom} is not a valid quantity")
 
 
 class QList(list):
@@ -38,10 +45,14 @@ class QList(list):
         ``QList([1, 2]).add(10)``
     """
 
-    def __init__(self, values=()):
+    def __init__(self, values=(), uom=None):
         if isinstance(values, (str, bytes, dict)):
             raise TypeError("QList expects a list, tuple or other iterable of values")
-        super().__init__(qconvert(x) for x in values)
+        if uom is not None:
+            if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in values):
+                raise TypeError("All elements must be numbers")
+
+        super().__init__(qconvert(x, uom) for x in values)
 
     def sum(self):
         """Sum the items. Returns ``0`` for an empty list."""

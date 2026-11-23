@@ -53,7 +53,7 @@ def test_qtable_accepts_qtbl_payload_and_returns_detached_data():
     assert table.row(0) == [1, "A"]
     assert table.get(1) == {"id": 1, "name": "A"}
 
-    exported = table.to_dict()
+    exported = table.to_dict(copy=True)
     exported["data"][0][1] = "changed"
     assert table.get(1)["name"] == "A"
 
@@ -190,7 +190,7 @@ def test_primary_and_unique_keys_are_checked():
 
     result = table.validate()
     assert not result["valid"]
-    assert "duplicate key" in result["errors"][0]
+    assert "duplicate" in result["errors"][0]
 
 
 def test_composite_primary_key():

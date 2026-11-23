@@ -147,12 +147,15 @@ def demo_table():
     The result is a dictionary with ``Name``, ``Salary``, ``Dob`` and
     ``Height`` columns and four example rows.
     """
-    return {'columns': ['Name', 'Salary', 'Dob', 'Height', 'Bonus'],
+    return {'columns': ['ID', 'Name', 'Salary', 'Dob', 'Height', 'Weight', 'Bonus', 'Male'],
             'data': [
-                ['Dave', 50000, '1985-07-15', '5.5 ft', '25 pct'],
-                ['Mia', 62000, '1990-11-03', '5.4 ft', '20 pct'],
-                ['Liam', 71000, '1988-02-21', '6.0 ft', '12.5 pct'],
-                ['Zara', 54000, '1993-09-12', '5.7 ft', '12.5 pct'],
+                [1, 'Dave', 50000, '1985-07-15', '5.5 ft', '70 kg', '25 pct', True],
+                [2, 'Mia', 62000, '1990-11-03', '5.4 ft', '65 kg', '20 pct', False],
+                [3, 'Scott', 71000, '1988-02-21', '6.0 ft', '62 kg', '12.5 pct', True],
+                [4, 'Zara', 54000, '1993-09-12', '5.7 ft', '59 kg', '12.5 pct', False],
+                [5, None, 33000, '1999-01-01', '5.9 ft', '75 kg', '20 pct', True],
+                [6, None, 23000, '2005-01-01', '5.6 ft', '60 kg', '10 pct', False],
+                [7, 'dave', 30500, '2001-12-17', '5.67 ft', '58 kg', '10 pct', False],
             ]}
 
 

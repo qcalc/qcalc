@@ -62,8 +62,8 @@ def transship_opt(
     plants = supply.column('Plant')
     dcs = distribution.column('DC')
     customers = demand.column('Customer')
-    cost.assert_in('From', plants + dcs, label='plants or DCs')
-    cost.assert_in('To', dcs + customers, label='DCs or customers')
+    cost.assert_allowed_values('From', plants + dcs, label='plants or DCs')
+    cost.assert_allowed_values('To', dcs + customers, label='DCs or customers')
     cost.assert_complete_cross_join('From', 'To', plants, dcs, left_label='Plant', right_label='DC')
     cost.assert_complete_cross_join('From', 'To', dcs, customers, left_label='DC', right_label='Customer')
 

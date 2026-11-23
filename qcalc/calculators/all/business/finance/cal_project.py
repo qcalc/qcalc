@@ -3,7 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import to_cast, qtable, QTable
+from qcore import as_float, qtable, QTable
 from qcore import validate_schema_if_needed
 
 from calc import (
@@ -39,10 +39,10 @@ def optima_project(
     has_must_do = 'Must Do' in prj.columns
     must_do = prj.to_map('Project', 'Must Do') if has_must_do else {p: 0 for p in project_list}
 
-    budget_limit = to_cast(project_budget_limit, 'project_budget_limit', float)
-    resource_limit = to_cast(project_resource_limit, 'project_resource_limit', float)
-    max_selected = to_cast(project_max_selected, 'project_max_selected', int)
-    min_selected = to_cast(project_min_selected, 'project_min_selected', int)
+    budget_limit = as_float(project_budget_limit, 'project_budget_limit')
+    resource_limit = as_float(project_resource_limit, 'project_resource_limit')
+    max_selected = int(as_float(project_max_selected, 'project_max_selected'))
+    min_selected = int(as_float(project_min_selected, 'project_min_selected'))
     max_selected = 0 if max_selected is None else max_selected
     min_selected = 0 if min_selected is None else min_selected
 

@@ -9,7 +9,7 @@ from datetime import time as dt_time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from qcore.qd_data import as_float, time2float, to_number
+from qcore.qd_data import as_float, time2float, to_float
 from qcore.qc_qty import Qty
 
 
@@ -20,31 +20,31 @@ class TestModData(unittest.TestCase):
         self.assertEqual(time2float(t, 'ms'), 5415500)
         self.assertEqual(time2float(t, 'mics'), 5415500000)
 
-    def test_to_number_numeric_inputs(self):
-        self.assertEqual(to_number(12), 12.0)
-        self.assertEqual(to_number(12.5), 12.5)
-        self.assertEqual(to_number('12.5'), 12.5)
-        self.assertEqual(to_number(' 12.5 '), 12.5)
-        self.assertEqual(to_number('1,234', strip_commas=True), 1234.0)
-        self.assertEqual(to_number(Qty('3 kg')), 3.0)
+    def test_as_float_numeric_inputs(self):
+        self.assertEqual(as_float(12), 12.0)
+        self.assertEqual(as_float(12.5), 12.5)
+        self.assertEqual(as_float('12.5'), 12.5)
+        self.assertEqual(as_float(' 12.5 '), 12.5)
+        self.assertEqual(as_float('1,234', strip_commas=True), 1234.0)
+        self.assertEqual(as_float(Qty('3 kg')), 3.0)
 
-    def test_to_number_blank_defaults(self):
-        self.assertIsNone(to_number(None))
-        self.assertIsNone(to_number(''))
-        self.assertIsNone(to_number('   '))
-        self.assertIsNone(to_number(float('nan')))
-        self.assertEqual(to_number(None, default=0.0), 0.0)
-        self.assertEqual(to_number('', default=9.0), 9.0)
-        self.assertIsNone(to_number('not a number'))
-        self.assertIsNone(to_number(True))  # bool is not a number
-        self.assertIsNone(to_number(Qty('3 kg'), allow_qty=False))
+    def test_as_float_blank_defaults(self):
+        self.assertIsNone(as_float(None))
+        self.assertIsNone(as_float(''))
+        self.assertIsNone(as_float('   '))
+        self.assertIsNone(as_float(float('nan')))
+        self.assertEqual(as_float(None, default=0.0), 0.0)
+        self.assertEqual(as_float('', default=9.0), 9.0)
+        self.assertIsNone(as_float('not a number'))
+        self.assertIsNone(as_float(True))  # bool is not a number
+        self.assertIsNone(as_float(Qty('3 kg'), allow_qty=False))
 
-    def test_to_number_required_raises(self):
+    def test_to_float_required_raises(self):
         with self.assertRaises(Exception):
-            to_number('', required=True)
+            to_float('')
         with self.assertRaises(Exception):
-            to_number('abc', required=True)
-        self.assertEqual(to_number('7', required=True), 7.0)
+            to_float('abc')
+        self.assertEqual(to_float('7'), 7.0)
 
     def test_as_float_wrapper(self):
         self.assertEqual(as_float('12.5'), 12.5)
@@ -52,7 +52,7 @@ class TestModData(unittest.TestCase):
         self.assertIsNone(as_float('not available'))
         self.assertEqual(as_float(Qty('3 kg')), 3.0)
         with self.assertRaises(Exception):
-            as_float('', required=True)
+            to_float('')
 
 
 if __name__ == '__main__':

@@ -17,10 +17,8 @@ calculator uses the same class. Rates are saved per user (account when logged in
 from __future__ import annotations
 
 from types import SimpleNamespace
-
 import pandas as pd
-
-from qcore import Qty, qwarn, QSerializer
+from qcore import Qty, qwarn, QSerializer, as_float, to_float
 from qutil import specified_args
 from .mod_cache import QRates
 
@@ -71,11 +69,8 @@ def load_rates(rate_domain: str = _DEFAULT_DOMAIN) -> pd.DataFrame | None:
     return saved if isinstance(saved, pd.DataFrame) else None
 
 
-from qcore import to_number
-
-
 def _num(value) -> float:
-    return to_number(value, required=True, strip_commas=True)
+    return to_float(value, strip_commas=True)
 
 
 def _key(name) -> str:

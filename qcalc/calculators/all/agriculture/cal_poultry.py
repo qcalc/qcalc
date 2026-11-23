@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-import math
-
 import pandas as pd
 import pulp
 from qcore import qtable, QTable, Qty
 from qcore import validate_schema_if_needed
-from qcore import normalize_name, val2fraction
+from qcore import normalize_name, as_float, to_float, val2fraction
 
 from calc import POULTRY_INGREDIENTS_SCHEMA, POULTRY_NUTRIENT_SPECS_SCHEMA
 from calc import field_show_zero, table_poultry_ingredients, table_poultry_nutrients
@@ -15,14 +13,6 @@ from calc import safe_objective_value, solver, slack_table
 
 _PRODUCT_COLUMNS = {'ingredient', 'price', 'min qty', 'max qty'}
 _TOL = 1e-7
-
-
-from qcore import to_number
-
-
-def _num(value, default=0.0):
-    """Coerce a table cell to float, treating blank/NaN as the default."""
-    return to_number(value, default=default)
 
 
 def _match_content_column(key, content_cols):
@@ -54,7 +44,7 @@ def optima_poultry(
     # units are labels only: every table value is already in these units, so nothing is converted
     qty_u = Qty(1, quantity_unit).uom
     cur_u = Qty(1, currency).uom
-    basis = _num(basis_quantity)
+    basis = as_float(basis_quantity, 0.0)
     if basis <= 0:
         raise Exception('basis quantity must be greater than zero')
     if not feeds.nrows:
@@ -71,9 +61,9 @@ def optima_poultry(
     need = {}
     for row in specs.select():
         name = row['Nutrient']
-        mn = _num(row.get('Min'), 0.0)
+        # Schema coerces Min/Max to floats at load: blank/NaN Min -> 0.0, blank/NaN Max -> None.
+        mn = row.get('Min', 0.0)
         mx = row.get('Max')
-        mx = None if mx is None or (isinstance(mx, float) and math.isnan(mx)) else _num(mx)
         if mx is not None and mx < mn:
             raise Exception(f'Max cannot be below Min for nutrient: {name}')
         col = _match_content_column(normalize_name(name), content_cols)
@@ -86,21 +76,24 @@ def optima_poultry(
     for f in names:
         by_col = {}
         for col in content_cols.values():
-            v = _num(rows[f].get(col))
-            if col.endswith('%'):
-                v = val2fraction(v, f'ingredients.{col} ({f})') or 0.0
+            v = as_float(rows[f].get(col), 0.0)
+            # Values in % columns (e.g. 'Crude Protein | pct') are stored as percentages
+            # (e.g. 9.0 = 9%); convert to fraction only when uom is 'pct'.
+            info = feeds.col_info(col)
+            if info.uom == 'pct':
+                v = v / 100.0  # convert % to fraction
                 if v < 0 or v > 1:
                     raise Exception(f'Nutrient content must be between 0% and 100% for ingredient: {f}')
-            elif v < 0:
-                raise Exception(f'Nutrient content cannot be negative for ingredient: {f} ({col})')
+                elif v < 0:
+                    raise Exception(f'Nutrient content cannot be negative for ingredient: {f} ({col})')
             by_col[col] = v
         content[f] = by_col
 
-    price = {f: _num(rows[f].get('Price')) for f in names}
-    lo = {f: _num(rows[f].get('Min Qty'), 0.0) for f in names}
-    hi = {f: (_num(rows[f].get('Max Qty')) if rows[f].get('Max Qty') is not None
-              and not (isinstance(rows[f].get('Max Qty'), float) and math.isnan(rows[f].get('Max Qty')))
-              else None) for f in names}
+    # Price/Min Qty/Max Qty are schema columns, already coerced at load: Price is a
+    # required float, blank Min Qty -> 0.0, blank/NaN Max Qty -> None.
+    price = {f: rows[f]['Price'] for f in names}
+    lo = {f: rows[f].get('Min Qty', 0.0) for f in names}
+    hi = {f: rows[f].get('Max Qty') for f in names}
     for f in names:
         if hi[f] is not None and lo[f] > hi[f]:
             raise Exception(f'Min Qty cannot exceed Max Qty for ingredient: {f}')
@@ -118,12 +111,9 @@ def optima_poultry(
         key = n.replace(' ', '_')
         info = need[n]
         col = info['col']
-        if col.endswith('%'):
-            per_unit = val2fraction(info['min'], f'nutrients.Min ({n})') or 0.0
-            per_unit_max = val2fraction(info['max'], f'nutrients.Max ({n})') if info['max'] is not None else None
-        else:
-            per_unit = float(info['min'])
-            per_unit_max = float(info['max']) if info['max'] is not None else None
+        # Nutrient mins/maxes in % columns are stored as percentages
+        per_unit = info['min'] / 100.0
+        per_unit_max = info['max'] / 100.0 if info['max'] is not None else None
         prob += supplied(col) >= per_unit * basis, f'min_{key}'
         if per_unit_max is not None:
             prob += supplied(col) <= per_unit_max * basis, f'max_{key}'
@@ -154,16 +144,11 @@ def optima_poultry(
         info = need[n]
         col = info['col']
         got = sum(content[f][col] * qty[f] for f in names)
-        if col.endswith('%'):
-            required = info['min'] / 100.0 * basis
-            n_unit = '%'
-            amt_unit = f'{qty_u} in batch'
-            actual = got / basis * 100
-        else:
-            required = info['min'] * basis
-            n_unit = f'per {qty_u}'
-            amt_unit = 'kcal in batch' if 'kcal' in col.lower() else f'{qty_u} in batch'
-            actual = got / basis
+        # % column: min is a percentage of the basis quantity
+        required = info['min'] / 100.0 * basis
+        amt_unit = f'{qty_u} in batch'
+        actual = got / basis * 100
+        n_unit = '%'
         con = prob.constraints.get(f"min_{n.replace(' ', '_')}")
         balance_rows.append({
             'Nutrient': n,

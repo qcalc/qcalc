@@ -2,7 +2,7 @@
 # Copyright (c) 2026
 """Relationships and grouped table orchestration for qCalc."""
 
-from .qb_qtable import QTable, _fields, _key
+from .qb_qtable import QTable, _fields
 from .qd_data import is_blank
 
 __all__ = ['QRelation', 'QBase']
@@ -43,36 +43,51 @@ class QRelation:
                 'relation_type': self.relation_type, 'nullable': self.nullable}
 
     def validate(self, db):
-        """Validate the relationship against the given database, checking for key consistency and referential integrity."""
+        """Validate key consistency and referential integrity."""
         master, detail = db[self.master], db[self.detail]
-        for col in self.master_key:
-            if col not in master.columns:
-                raise ValueError(f'{master.name}: relationship column not found: {col}')
-        for col in self.detail_key:
-            if col not in detail.columns:
-                raise ValueError(f'{detail.name}: relationship column not found: {col}')
+
+        # Resolve actual column names (QTable matches headers case-insensitively).
+        master_cols = [master.columns[master._index(c)] for c in self.master_key]
+        detail_cols = [detail.columns[detail._index(c)] for c in self.detail_key]
+
+        # The master table defines the comparison policy for this relationship.
         parent = set()
+
         for i, row in enumerate(master, 1):
-            vals = [row[c] for c in self.master_key]
+            vals = [row[c] for c in master_cols]
             if any(is_blank(v) for v in vals):
                 raise ValueError(f'{master.name}: blank master key at row {i}')
-            k = _key(vals)
+
+            k = master._key(vals)
             if k in parent:
-                raise ValueError(f'{master.name}: duplicate master key {k!r}')
+                raise ValueError(f'{master.name}: duplicate master key {vals!r}')
             parent.add(k)
+
         seen = set()
-        for i, row in enumerate(detail):
-            vals = [row[c] for c in self.detail_key]
+
+        for i, row in enumerate(detail, 1):
+            vals = [row[c] for c in detail_cols]
+
             if all(is_blank(v) for v in vals) and self.nullable:
                 continue
             if any(is_blank(v) for v in vals):
-                raise ValueError(f'{detail.name}: incomplete/blank foreign key at row {i + 1}')
-            k = _key(vals)
+                raise ValueError(
+                    f'{detail.name}: incomplete/blank foreign key at row {i}'
+                )
+
+            k = master._key(vals)
+
             if k not in parent:
-                raise ValueError(f'{detail.name}: foreign key {k!r} at row {i + 1} not found in {master.name}')
+                raise ValueError(
+                    f'{detail.name}: foreign key {vals!r} at row {i} '
+                    f'not found in {master.name}'
+                )
+
             if self.relation_type == 'one-to-one':
                 if k in seen:
-                    raise ValueError(f'{detail.name}: duplicate one-to-one reference {k!r}')
+                    raise ValueError(
+                        f'{detail.name}: duplicate one-to-one reference {vals!r}'
+                    )
                 seen.add(k)
 
 
@@ -163,14 +178,34 @@ class QBase:
         return result
 
     def master_detail(self, master, detail, master_key):
-        """Return detail records matching one master key (or composite key) in the master table."""
-        relation = next((r for r in self._relations
-                         if r.master == master and r.detail == detail), None)
+        """Return detail records matching one master key (or composite key)."""
+        relation = next(
+            (r for r in self._relations
+             if r.master == master and r.detail == detail),
+            None
+        )
         if relation is None:
             raise KeyError(f'No relationship: {master} -> {detail}')
+
+        master_table = self[master]
+        detail_table = self[detail]
+
         wanted = _fields(master_key) if len(relation.master_key) > 1 else [master_key]
-        return [row for row in self[detail]
-                if _key([row[c] for c in relation.detail_key]) == _key(wanted)]
+
+        if len(wanted) != len(relation.master_key):
+            raise ValueError('Incorrect master key')
+
+        detail_cols = [
+            detail_table.columns[detail_table._index(c)]
+            for c in relation.detail_key
+        ]
+
+        wanted_key = master_table._key(wanted)
+
+        return [
+            row for row in detail_table
+            if master_table._key([row[c] for c in detail_cols]) == wanted_key
+        ]
 
     def to_dict(self):
         """Serialize tables (with schema and keys) and relationships."""

@@ -688,7 +688,7 @@ def test_is_blank_canbe_structural_and_keeps_text_codes():
     from qcore.qd_data import is_blank
 
     assert all(is_blank(v) for v in (None, float('nan'), '', '   '))
-    assert not any(is_blank(v, exclude_tokens=['NA','none','null']) for v in (0, False, 'NA', 'none', 'null'))
+    assert not any(is_blank(v, exclude_tokens=['NA', 'none', 'null']) for v in (0, False, 'NA', 'none', 'null'))
     assert is_blank('N/A') and not is_blank('N/A', exclude_tokens=['N/A'])
 
 
@@ -890,6 +890,7 @@ def test_to_map_header_casing():
 
     assert table.to_map('Plant', 'Capacity') == {'P1': 100}
 
+
 def test_constructor_selects_unitized_column_by_base_name():
     source = {
         'columns': ['Product', 'Quantity | kg'],
@@ -924,6 +925,7 @@ def test_select_convert_uses_column_unit():
 
     result = qt.select(convert=True)
     assert result[0]['Quantity | kg'] is not None
+
 
 def _apply_table():
     return QTable(
@@ -1097,6 +1099,7 @@ def test_apply_row_supports_negative_index():
 
     assert qt.row(2) == ['C', '30', '2.5']
 
+
 def test_converted_returns_qty_values():
     qt = QTable(
         [[5], [10]],
@@ -1150,3 +1153,187 @@ def test_converted_copy_preserves_qty():
     assert isinstance(result[0, 'Length'], Qty)
     assert not isinstance(qt[0, 'Length'], Qty)
     assert result.columns == qt.columns
+
+
+@pytest.mark.parametrize(
+    'case_sensitive, expected',
+    [
+        (False, {'Maize': 30, 'Rice': 15}),
+        (True, {'Maize': 10, 'maize': 20, 'Rice': 15}),
+    ],
+)
+def test_sum_by_respects_case_sensitive(case_sensitive, expected):
+    qt = QTable(
+        [['Maize', 10], ['maize', 20], ['Rice', 15]],
+        columns=['Crop', 'Qty'],
+        case_sensitive=case_sensitive,
+    )
+
+    assert qt.sum_by('Crop', 'Qty') == expected
+
+
+@pytest.mark.parametrize(
+    'case_sensitive, raises',
+    [(False, True), (True, False)],
+)
+def test_to_map_respects_case_sensitive(case_sensitive, raises):
+    qt = QTable(
+        [['Maize', 10], ['maize', 20]],
+        columns=['Crop', 'Qty'],
+        case_sensitive=case_sensitive,
+    )
+
+    if raises:
+        with pytest.raises(ValueError, match='Duplicate key'):
+            qt.to_map('Crop', 'Qty')
+    else:
+        assert qt.to_map('Crop', 'Qty') == {
+            'Maize': 10,
+            'maize': 20,
+        }
+
+
+import pytest
+from qcore.qb_qtable import QTable
+
+
+@pytest.fixture
+def qt():
+    return QTable([
+        {'Product': 'Maize', 'Quantity | kg': 10, 'Unit Price | USD/kg': 2.5},
+        {'Product': 'Wheat', 'Quantity | kg': 20, 'Unit Price | USD/kg': 3.0},
+        {'Product': 'Rice', 'Quantity | kg': 15, 'Unit Price | USD/kg': 4.0},
+    ])
+
+
+# ----------------------------------------------------------------------
+# add_column
+# ----------------------------------------------------------------------
+
+def test_add_column_with_values(qt):
+    result = qt.add_column('Stock', [100, 200, 300])
+
+    assert result is qt
+    assert qt['Stock'] == [100, 200, 300]
+
+
+def test_add_column_with_callable(qt):
+    qt.add_column(
+        'Total',
+        lambda r: r['Quantity | kg'] * r['Unit Price | USD/kg']
+    )
+
+    assert qt['Total'] == [25, 60, 60]
+
+
+def test_add_column_at_position(qt):
+    qt.add_column('Stock', [100, 200, 300], position=1)
+
+    assert qt.columns[1] == 'Stock'
+    assert qt['Stock'] == [100, 200, 300]
+
+
+def test_add_column_rejects_duplicate(qt):
+    with pytest.raises(ValueError):
+        qt.add_column('Product', ['A', 'B', 'C'])
+
+
+def test_add_column_overwrite(qt):
+    qt.add_column('Product', ['A', 'B', 'C'], overwrite=True)
+
+    assert qt['Product'] == ['A', 'B', 'C']
+
+
+def test_add_column_rejects_wrong_length(qt):
+    with pytest.raises(ValueError):
+        qt.add_column('Stock', [100, 200])
+
+
+# ----------------------------------------------------------------------
+# formula
+# ----------------------------------------------------------------------
+
+def test_formula_basic(qt):
+    result = qt.formula(
+        'qty * price',
+        qty='Quantity | kg',
+        price='Unit Price | USD/kg'
+    )
+
+    assert result == [25, 60, 60]
+
+
+def test_formula_column_names_case_insensitive(qt):
+    result = qt.formula(
+        'qty * price',
+        qty='QUANTITY | KG',
+        price='unit price | usd/kg'
+    )
+
+    assert result == [25, 60, 60]
+
+
+def test_formula_supports_base_column_names(qt):
+    result = qt.formula(
+        'qty * price',
+        qty='quantity',
+        price='unit price'
+    )
+
+    assert result == [25, 60, 60]
+
+
+def test_formula_multiple_expressions(qt):
+    result = qt.formula(
+        '(qty * price) + 30',
+        qty='Quantity',
+        price='Unit Price'
+    )
+
+    assert result == [55, 90, 90]
+
+
+def test_formula_unknown_column(qt):
+    with pytest.raises(KeyError):
+        qt.formula('qty * price', qty='Unknown', price='Unit Price')
+
+
+# ----------------------------------------------------------------------
+# formula + add_column
+# ----------------------------------------------------------------------
+
+def test_formula_add_column(qt):
+    values = qt.formula(
+        'qty * price',
+        qty='Quantity',
+        price='Unit Price'
+    )
+
+    qt.add_column('Total Cost | USD', values)
+
+    assert qt['Total Cost'] == [25, 60, 60]
+
+
+def test_formula_add_multiple_calculated_columns(qt):
+    qt.add_column(
+        'Total Cost',
+        qt.formula('qty * price', qty='Quantity', price='Unit Price')
+    )
+
+    qt.add_column(
+        'Tax',
+        qt.formula('cost * 0.05', cost='Total Cost')
+    )
+
+    assert qt['Total Cost'] == [25, 60, 60]
+    assert qt['Tax'] == [1.25, 3.0, 3.0]
+
+
+def test_formula_does_not_modify_table(qt):
+    original_columns = qt.columns.copy()
+    original_data = qt.data(copy=True)
+
+    qt.formula('qty * price', qty='Quantity', price='Unit Price')
+
+    assert qt.columns == original_columns
+    assert qt.data() == original_data

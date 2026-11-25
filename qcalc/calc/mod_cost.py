@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 import pandas as pd
-from qcore import Qty, qwarn, QSerializer, as_float, to_float
+from qcore import Qty, qwarn, QSerializer, to_float
 from qutil import specified_args
 from .mod_cache import QRates
 

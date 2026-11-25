@@ -12,6 +12,7 @@ from .qb_df_proxy import qdf
 from .qc_qty import Qty
 from .qb_qlist import QList, qconvert
 from .qf_anno import is_qtbl
+from qutil import safe_eval
 import qconst
 import json
 import re
@@ -22,6 +23,11 @@ __all__ = ['QTable']
 
 _TYPE_NAMES = {'integer': int, 'number': float, 'string': str, 'boolean': bool}
 _TYPE_LABELS = {int: 'integer', float: 'number', str: 'string', bool: 'boolean'}
+
+
+def _pack_key(values):
+    """Return a scalar for one value or a tuple for multiple values."""
+    return values[0] if len(values) == 1 else tuple(values)
 
 
 def _spec(raw):
@@ -109,11 +115,6 @@ def _looks_like_alias(candidate, expected):
     key_words = [w for w in e_words if len(w) >= 2]
     return (c_text.startswith(e_text) or e_text.startswith(c_text)
             or bool(key_words) and all(w in c_words for w in key_words))
-
-
-def _key(values):
-    """Return a key tuple for the given list of values, using a single value if only one element is present."""
-    return values[0] if len(values) == 1 else tuple(values)
 
 
 def _unique_specs(unique):
@@ -537,7 +538,11 @@ class QTable():
         return list(self._columns)
 
     def data(self, copy=False) -> list[list]:
-        """Return a deep copy of the table's data as a list of rows."""
+        """
+        Return the table's data. With copy=False (default) this is the live
+        internal list, so changes are reflected in the table;
+        pass copy=True for an independent deep copy.
+        """
         if copy:
             return deepcopy(self._data)
         else:
@@ -849,14 +854,20 @@ class QTable():
         value_fields = [self._columns[self._index(c)] for c in _fields(value)]
 
         out = {}
+        seen = set()
+
         for rec in self.select(key_fields + value_fields):
             self._check_key_filled(rec, key_fields)
-            map_key = _key([rec[k] for k in key_fields])
 
-            if unique and map_key in out:
+            values = [rec[k] for k in key_fields]
+            map_key = _pack_key(values)
+            lookup_key = self._key(values)
+
+            if unique and lookup_key in seen:
                 raise ValueError(f'{self.name}: Duplicate key: {map_key}')
 
-            out[map_key] = _key([rec[v] for v in value_fields])
+            seen.add(lookup_key)
+            out[map_key] = _pack_key([rec[v] for v in value_fields])
 
         return out
 
@@ -879,11 +890,22 @@ class QTable():
             for col in _fields(key)
         ]
         value = self._columns[self._index(value)]
+
         out = {}
+        groups = {}
+
         for rec in self.select(key_fields + [value]):
             self._check_key_filled(rec, key_fields)
-            k = _key([rec[c] for c in key_fields])
-            out[k] = out.get(k, 0) + (0 if is_blank(rec[value]) else rec[value])
+
+            values = [rec[c] for c in key_fields]
+            lookup_key = self._key(values)
+            result_key = groups.setdefault(lookup_key, _pack_key(values))
+            # | Skip blank values, as in SQL SUM; add only non-blank values.
+            # | if value is a Qty, handle it appropriately (Qty+0 is ok)
+            out[result_key] = out.get(result_key, 0) + (
+                0 if is_blank(rec[value]) else rec[value]
+            )
+
         return out
 
     def get(self, key) -> dict | None:
@@ -894,7 +916,7 @@ class QTable():
         if len(wanted) != len(self.primary_key):
             raise ValueError('Incorrect primary-key value')
         for rec in self:
-            if _key([rec[c] for c in self.primary_key]) == _key(wanted):
+            if self._key([rec[c] for c in self.primary_key]) == self._key(wanted):
                 return rec
         return None
 
@@ -1035,10 +1057,15 @@ class QTable():
         return self._column_key(self.base_name(value))
 
     def _vkey(self, value):
+        """Return a scalar for one value or a tuple for multiple values."""
         if isinstance(value, str):
             value = value.strip()
             return value if self.case_sensitive else value.casefold()
         return value
+
+    def _key(self, values):
+        """Return a normalized scalar or composite comparison key."""
+        return _pack_key([self._vkey(v) for v in values])
 
     @staticmethod
     def _strict_table_input_enabled():
@@ -1756,3 +1783,98 @@ class QTable():
         results = self._apply(self._data[index], func, args)
         self._data[index] = results
         return self
+
+    def add_column(self, name, values, *, position=None, overwrite=False):
+        """Add a calculated column or replace an existing one.
+
+        Args:
+            name: New column name, including optional unit.
+            values: Iterable of values or callable receiving each row as a dict.
+            position: Optional insertion position for a new column.
+            overwrite: Replace an existing column with the same full header.
+
+        Returns:
+            self
+
+        Example:
+            a) qtable.add_column("Height",['1ft','2ft','3ft','4ft','5ft','6ft','7ft'])
+            b) qtable.add_column('Calculated', qtable.formula('w/h',h='Height', w='Weight'))
+        """
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f'{self.name}: column name must be a non-empty string')
+
+        name = name.strip()
+
+        # Resolve an exact full-header match (not a base-name match).
+        key = self._column_key(name)
+        idx = next(
+            (i for i, col in enumerate(self._columns)
+             if self._column_key(col) == key),
+            None
+        )
+
+        if idx is not None and not overwrite:
+            raise ValueError(f'{self.name}: column already exists: {name}')
+
+        # Calculate or collect values.
+        if callable(values):
+            new_values = [
+                values(dict(zip(self._columns, row)))
+                for row in self._data
+            ]
+        else:
+            if isinstance(values, (str, bytes)):
+                raise TypeError('Expected an iterable of column values')
+            new_values = list(values)
+
+        if len(new_values) != self.nrows:
+            raise ValueError(
+                f'{self.name}: expected {self.nrows} values, got {len(new_values)}'
+            )
+
+        # Replace an existing column.
+        if idx is not None:
+            for row, value in zip(self._data, new_values):
+                row[idx] = value
+            return self
+
+        # Insert a new column.
+        if position is None:
+            position = self.ncols
+
+        if type(position) is not int:
+            raise TypeError('position must be an integer or None')
+
+        self._columns.insert(position, name)
+        for row, value in zip(self._data, new_values):
+            row.insert(position, value)
+
+        return self
+
+    def formula(self, expression, **variables):
+        """Evaluate an expression for each row and return a list of results.
+
+        Variables map expression names to table column names (case-insensitive).
+
+        Example:
+            qt.formula('qty * price', qty='QUANTITY', price='Unit Price')
+        """
+
+        # Resolve column names once, before processing rows.
+        columns = {
+            var: self._columns[self._index(col)]
+            for var, col in variables.items()
+        }
+
+        results = []
+
+        for row in self:
+            locals = {
+                var: row[col]
+                for var, col in columns.items()
+            }
+
+            out = safe_eval(expression, safe_locals={**locals})
+            results.append(out)
+
+        return results

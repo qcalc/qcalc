@@ -3,7 +3,7 @@
 
 import ast
 import importlib
-
+from .mod_func import to_python_expr
 import qconst
 
 preloaded_modules = ['qapi', 'math', 'statistics']
@@ -30,7 +30,7 @@ dangerous_keywords = [
     'QThread', 'as_qtable', 'csv2df', 'np2df',
 ]
 
-allowed_keywords = ['__info'] # parameter to __info()
+allowed_keywords = ['__info']  # parameter to __info()
 
 dangerous_attributes = {
     '__class__', '__mro__', '__bases__', '__subclasses__', '__globals__', '__dict__', '__code__',
@@ -132,6 +132,27 @@ def is_code_safe(code, gdict):
     validate_expression_security(code, gdict)
 
     return True
+
+
+def safe_eval(expr, safe_globals=None, safe_locals=None):
+    """
+    Evaluate a single Python expression in a restricted environment.
+    Light-weight equivalent of CalcSandbox.eval()
+    """
+    expr = to_python_expr(expr)
+    if safe_locals is None:
+        safe_locals = {}
+    if safe_globals is None:
+        safe_globals = {}
+
+    if is_code_safe(expr, safe_globals):
+        # # Parse and evaluate as a single expression
+        # tree = ast.parse(expr, mode='eval')
+        # code = compile(tree, '<safe_eval>', 'eval')
+        # return eval(code, gdict, safe_globals)
+        return eval(expr, {**safe_globals}, safe_locals)  # direct eval() on purpose
+    else:
+        raise ValueError("Unsafe code detected")
 
 
 def safe_execute(code, safe_globals=None, safe_locals=None):

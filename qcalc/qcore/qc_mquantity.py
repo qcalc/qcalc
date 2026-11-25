@@ -53,6 +53,8 @@ class MeasureQuantity:
     def _sum(self, other, sign1, sign2):
         # Units with an offset (degC, degF) are points on a scale; zero-offset units (K, degR)
         # act as intervals when combined with them.
+        if isinstance(other, (int, float)) and other==0: # deb@25.11.26
+            other = self.__class__(0, self.unit)
         if not isMeasureQuantity(other):
             raise TypeError('Error (MQ): Incompatible types')
         su, ou = self.unit, other.unit
@@ -89,6 +91,8 @@ class MeasureQuantity:
         return self._sum(other, -1, 1)
 
     def __cmp__(self, other):
+        if isinstance(other, (int, float)) and other==0: # deb@25.11.26
+            other = self.__class__(0, self.unit)
         if not isMeasureQuantity(other):
             raise TypeError('Error (MQ): Incompatible types')
         if not self.unit.is_compatible(other.unit):

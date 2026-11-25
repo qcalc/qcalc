@@ -3,31 +3,29 @@
 
 import pandas as pd
 import pulp
+
 from qcore import qtable, QTable, Qty
-from qcore import validate_schema_if_needed
-from qcore import normalize_name, as_float, to_float, val2fraction
+from qcore import validate_schema_if_needed, as_float
 
 from calc import POULTRY_INGREDIENTS_SCHEMA, POULTRY_NUTRIENT_SPECS_SCHEMA
 from calc import field_show_zero, table_poultry_ingredients, table_poultry_nutrients
 from calc import safe_objective_value, solver, slack_table
 
-_PRODUCT_COLUMNS = {'ingredient', 'price', 'min qty', 'max qty'}
 _TOL = 1e-7
 
 
-def _match_content_column(key, content_cols):
-    """Match a nutrient name to an ingredient content column.
+def _val(value):
+    """Return a Qty value, preserving None."""
+    return value.val if isinstance(value, Qty) else value
 
-    Exact normalized match wins; otherwise the first column whose normalized
-    name is a prefix/suffix match of the nutrient name (in either direction)
-    is returned, e.g. nutrient "Calcium" matches column "Calcium %".
-    """
-    if key in content_cols:
-        return content_cols[key]
-    for norm, orig in content_cols.items():
-        if norm.startswith(key) or key.startswith(norm):
-            return orig
-    return None
+
+def _key(value):
+    """Normalize a nutrient or column name."""
+    return QTable.base_name(value).strip().casefold()
+
+
+def _constraint_name(value):
+    return _key(value).replace(' ', '_')
 
 
 def optima_poultry(
@@ -39,166 +37,294 @@ def optima_poultry(
     show_zero,
 ):
     validate_schema_if_needed('optima_poultry')
-    feeds = QTable(ingredients, name='ingredients', schema=POULTRY_INGREDIENTS_SCHEMA)
-    specs = QTable(nutrients, name='nutrients', schema=POULTRY_NUTRIENT_SPECS_SCHEMA)
-    # units are labels only: every table value is already in these units, so nothing is converted
-    qty_u = Qty(1, quantity_unit).uom
-    cur_u = Qty(1, currency).uom
+
+    ingr = QTable(
+        ingredients, name='ingredients', schema=POULTRY_INGREDIENTS_SCHEMA
+    )
+    nutr = QTable(
+        nutrients, name='nutrients', schema=POULTRY_NUTRIENT_SPECS_SCHEMA
+    )
+
+    ingr.assert_unique('Ingredient')
+    nutr.assert_unique('Nutrient')
+    nutr.assert_columns(['Nutrient', 'Unit', 'Min', 'Max'])
+    ingr.assert_columns_match_domain(
+        nutr,
+        'Nutrient',
+        matrix_reserved_cols=['Ingredient', 'Price', 'Min Qty', 'Max Qty'],
+        require_master_in_matrix=True,
+        require_matrix_in_master=False,
+    )
+
     basis = as_float(basis_quantity, 0.0)
     if basis <= 0:
-        raise Exception('basis quantity must be greater than zero')
-    if not feeds.nrows:
-        raise Exception('ingredients must contain at least one ingredient row')
+        raise ValueError('Basis quantity must be greater than zero')
+    if not ingr.nrows:
+        raise ValueError('Ingredients must contain at least one ingredient')
+    if not nutr.nrows:
+        raise ValueError('Nutrient specifications must contain at least one nutrient')
 
-    names = feeds.assert_unique('Ingredient')
-    rows = {row['Ingredient']: row for row in feeds.select()}
-    content_cols = {normalize_name(c): c for c in feeds.columns
-                    if normalize_name(c) not in _PRODUCT_COLUMNS}
-    if not content_cols:
-        raise Exception('ingredients must contain at least one nutrient content column')
+    qty_u = Qty(1, quantity_unit).uom
+    cur_u = Qty(1, currency).uom
 
-    nutrient_names = specs.assert_unique('Nutrient')
-    need = {}
-    for row in specs.select():
-        name = row['Nutrient']
-        # Schema coerces Min/Max to floats at load: blank/NaN Min -> 0.0, blank/NaN Max -> None.
-        mn = row.get('Min', 0.0)
-        mx = row.get('Max')
-        if mx is not None and mx < mn:
-            raise Exception(f'Max cannot be below Min for nutrient: {name}')
-        col = _match_content_column(normalize_name(name), content_cols)
-        if col is None:
-            raise Exception(f"No nutrient content column for '{name}' found in ingredients "
-                            f"({', '.join(content_cols.values())})")
-        need[name] = {'min': mn, 'max': mx, 'col': col}
+    # Use raw rows with ColumnInfo indexes. Dictionary records from select()
+    # use full headers (e.g. 'Price | USD/kg'), not schema base names.
+    ingredient_rows = ingr.data()
+    ingredient_col = ingr.col_info('Ingredient')
+    price_col = ingr.col_info('Price')
+    min_qty_col = ingr.col_info('Min Qty')
+    max_qty_col = ingr.col_info('Max Qty')
 
-    content = {}
-    for f in names:
-        by_col = {}
-        for col in content_cols.values():
-            v = as_float(rows[f].get(col), 0.0)
-            # Values in % columns (e.g. 'Crude Protein | pct') are stored as percentages
-            # (e.g. 9.0 = 9%); convert to fraction only when uom is 'pct'.
-            info = feeds.col_info(col)
+    ingredient_names = [
+        row[ingredient_col.index]
+        for row in ingredient_rows
+    ]
+
+    product_columns = {'ingredient', 'price', 'min qty', 'max qty'}
+    content_cols = {
+        _key(info.base_name): info
+        for info in (ingr.col_info(col) for col in ingr.columns)
+        if _key(info.base_name) not in product_columns
+    }
+
+    # The domain check above guarantees that each specified nutrient has a
+    # corresponding ingredient-content column, regardless of its header unit.
+
+    # Nutrient targets use the explicit Unit column (pct, kcal/kg, etc.).
+    nutr.apply_column(
+        'Min',
+        lambda value, unit: None if value is None else Qty(value, unit),
+        args=nutr['Unit'],
+    )
+    nutr.apply_column(
+        'Max',
+        lambda value, unit: None if value is None else Qty(value, unit),
+        args=nutr['Unit'],
+    )
+    nutrient_rows = nutr.select()
+
+    # Prepare numeric ingredient data for the linear program. ColumnInfo
+    # resolves the actual header and converts its cell value using its unit.
+    price, lower, upper, content = {}, {}, {}, {}
+    for row in ingredient_rows:
+        name = row[ingredient_col.index]
+        price[name] = as_float(
+            _val(price_col.convert(row[price_col.index])), 0.0
+        )
+        lower[name] = as_float(
+            _val(min_qty_col.convert(row[min_qty_col.index])), 0.0
+        )
+        max_qty = _val(max_qty_col.convert(row[max_qty_col.index]))
+        upper[name] = None if max_qty is None else as_float(max_qty, 0.0)
+
+        if price[name] < 0:
+            raise ValueError(f'Price cannot be negative for ingredient: {name}')
+        if lower[name] < 0:
+            raise ValueError(f'Min Qty cannot be negative for ingredient: {name}')
+        if upper[name] is not None and lower[name] > upper[name]:
+            raise ValueError(f'Min Qty cannot exceed Max Qty for ingredient: {name}')
+
+        content[name] = {}
+        for key, info in content_cols.items():
+            value = as_float(_val(info.convert(row[info.index])), 0.0)
+            if value < 0:
+                raise ValueError(f'Nutrient content cannot be negative for ingredient: {name}')
+            if info.uom == 'pct' and value > 100:
+                raise ValueError(
+                    f'Nutrient content cannot exceed 100% for ingredient: {name}'
+                )
             if info.uom == 'pct':
-                v = v / 100.0  # convert % to fraction
-                if v < 0 or v > 1:
-                    raise Exception(f'Nutrient content must be between 0% and 100% for ingredient: {f}')
-                elif v < 0:
-                    raise Exception(f'Nutrient content cannot be negative for ingredient: {f} ({col})')
-            by_col[col] = v
-        content[f] = by_col
+                value = value / 100
+            content[name][key] = value
 
-    # Price/Min Qty/Max Qty are schema columns, already coerced at load: Price is a
-    # required float, blank Min Qty -> 0.0, blank/NaN Max Qty -> None.
-    price = {f: rows[f]['Price'] for f in names}
-    lo = {f: rows[f].get('Min Qty', 0.0) for f in names}
-    hi = {f: rows[f].get('Max Qty') for f in names}
-    for f in names:
-        if hi[f] is not None and lo[f] > hi[f]:
-            raise Exception(f'Min Qty cannot exceed Max Qty for ingredient: {f}')
-
+    # Build the least-cost fixed-batch linear program.
     prob = pulp.LpProblem('optima_poultry', pulp.LpMinimize)
-    x = {f: pulp.LpVariable(f'Qty_{f}', lowBound=lo[f], upBound=hi[f]) for f in names}
-    prob += pulp.lpSum(price[f] * x[f] for f in names)
-    # Fixed-size batch: the decision variables must sum to the basis quantity.
-    prob += pulp.lpSum(x[f] for f in names) == basis, 'Total Mix'
+    qty_vars = {
+        name: pulp.LpVariable(
+            f'Qty_{i}', lowBound=lower[name], upBound=upper[name]
+        )
+        for i, name in enumerate(ingredient_names)
+    }
 
-    def supplied(col):
-        return pulp.lpSum(content[f][col] * x[f] for f in names)
+    prob += pulp.lpSum(price[name] * qty_vars[name] for name in ingredient_names)
+    prob += pulp.lpSum(qty_vars.values()) == basis, 'Total Mix'
 
-    for n in nutrient_names:
-        key = n.replace(' ', '_')
-        info = need[n]
-        col = info['col']
-        # Nutrient mins/maxes in % columns are stored as percentages
-        per_unit = info['min'] / 100.0
-        per_unit_max = info['max'] / 100.0 if info['max'] is not None else None
-        prob += supplied(col) >= per_unit * basis, f'min_{key}'
-        if per_unit_max is not None:
-            prob += supplied(col) <= per_unit_max * basis, f'max_{key}'
+    supplied = {
+        key: pulp.lpSum(
+            content[name][key] * qty_vars[name] for name in ingredient_names
+        )
+        for key in content_cols
+    }
+
+    need = {}
+    for row in nutrient_rows:
+        name = row['Nutrient']
+        key = _key(name)
+        minimum = _val(row['Min'])
+        maximum = _val(row['Max'])
+
+        if minimum is not None:
+            minimum = as_float(minimum, 0.0)
+        if maximum is not None:
+            maximum = as_float(maximum, 0.0)
+
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise ValueError(f'Min cannot exceed Max for nutrient: {name}')
+
+        if row['Unit'] == 'pct':
+            minimum = minimum / 100
+            maximum = maximum / 100
+
+        need[key] = {
+            'name': name,
+            'unit': row['Unit'],
+            'min': minimum,
+            'max': maximum,
+        }
+
+        if minimum is not None:
+            prob += (
+                supplied[key] >= minimum * basis,
+                f'min_{_constraint_name(name)}',
+            )
+        if maximum is not None:
+            prob += (
+                supplied[key] <= maximum * basis,
+                f'max_{_constraint_name(name)}',
+            )
 
     prob.solve(solver())
     status = pulp.LpStatus[prob.status]
+    objective = safe_objective_value(prob)
 
-    qty = {f: float(x[f].value() or 0.0) for f in names}
-    cost_batch = sum(price[f] * qty[f] for f in names)
-
-    plan_rows = []
-    for f in names:
-        if not (show_zero or qty[f] > _TOL):
-            continue
-        row = {
-            'Ingredient': f,
-            f'Qty ({qty_u})': round(qty[f], 4),
-            '% of Mix': round(qty[f] / basis * 100, 4),
-            f'Price ({cur_u}/{qty_u})': round(price[f], 6),
-            f'Cost ({cur_u})': round(price[f] * qty[f], 4),
+    # Return status and diagnostics without presenting unsolved variables as zero.
+    if status != 'Optimal':
+        return {
+            'Summary': pd.DataFrame([{
+                'Model': 'Poultry Feed Formulation',
+                'Status': status,
+                'Objective': objective,
+                f'Cost ({cur_u}/batch)': None,
+                f'Cost ({cur_u}/{qty_u})': None,
+                f'Basis ({qty_u})': round(basis, 4),
+                'Ingredients Used': None,
+            }]),
+            'Decision Table': pd.DataFrame(),
+            'Nutrient Balance': pd.DataFrame(),
+            'Price Sensitivity': pd.DataFrame(),
+            'Constraint Slack': slack_table(prob),
         }
-        for col in content_cols.values():
-            row[f'{col} Supplied'] = round(content[f][col] * qty[f], 4)
+
+    qty = {name: float(qty_vars[name].value() or 0) for name in ingredient_names}
+    cost_batch = sum(price[name] * qty[name] for name in ingredient_names)
+    totals = {
+        key: float(pulp.value(expression) or 0)
+        for key, expression in supplied.items()
+    }
+
+    # Ingredient quantities and nutrient contributions.
+    plan_rows = []
+    for name in ingredient_names:
+        if not show_zero and qty[name] <= _TOL:
+            continue
+
+        row = {
+            'Ingredient': name,
+            f'Qty ({qty_u})': round(qty[name], 4),
+            '% of Mix': round(qty[name] / basis * 100, 4),
+            f'Price ({cur_u}/{qty_u})': round(price[name], 6),
+            f'Cost ({cur_u})': round(price[name] * qty[name], 4),
+        }
+        row.update({
+            f'{info.base_name} Supplied': round(content[name][key] * qty[name], 4)
+            for key, info in content_cols.items()
+        })
         plan_rows.append(row)
 
+    # Nutrient requirements and actual batch supply.
     balance_rows = []
-    for n in nutrient_names:
-        info = need[n]
-        col = info['col']
-        got = sum(content[f][col] * qty[f] for f in names)
-        # % column: min is a percentage of the basis quantity
-        required = info['min'] / 100.0 * basis
-        amt_unit = f'{qty_u} in batch'
-        actual = got / basis * 100
-        n_unit = '%'
-        con = prob.constraints.get(f"min_{n.replace(' ', '_')}")
+    for key, spec in need.items():
+        minimum, maximum = spec['min'], spec['max']
+        got = totals[key]
+        required = None if minimum is None else minimum * basis
+        constraint = prob.constraints.get(
+            f"min_{_constraint_name(spec['name'])}"
+        )
+        shadow_price = (
+            None if constraint is None or constraint.pi is None
+            else round(float(constraint.pi), 6)
+        )
+
         balance_rows.append({
-            'Nutrient': n,
-            f'Min ({n_unit})': round(info['min'], 6),
-            f'Max ({n_unit})': round(info['max'], 6) if info['max'] is not None else None,
-            f'Required ({amt_unit})': round(required, 4),
-            f'Supplied ({amt_unit})': round(got, 4),
-            f'Surplus ({amt_unit})': round(max(0.0, got - required), 4),
-            f'Actual ({n_unit})': round(actual, 6),
-            f'Cost of 1 More {qty_u} ({cur_u})': None if con is None or con.pi is None else round(float(con.pi), 6),
+            'Nutrient': spec['name'],
+            f'Min ({spec["unit"]})': (
+                None if minimum is None else round(minimum, 6)
+            ),
+            f'Max ({spec["unit"]})': (
+                None if maximum is None else round(maximum, 6)
+            ),
+            f'Required ({spec["unit"]} in batch)': (
+                None if required is None else round(required, 4)
+            ),
+            f'Supplied ({spec["unit"]} in batch)': round(got, 4),
+            f'Surplus ({spec["unit"]} in batch)': (
+                None if required is None else round(max(0, got - required), 4)
+            ),
+            f'Actual ({spec["unit"]})': round(got / basis, 6),
+            f'Shadow Price ({cur_u} per {spec["unit"]})': shadow_price,
         })
 
-    constrained_cols = {info['col'] for info in need.values()}
+    # Nutrients not included in the target table are still reported.
     extra_rows = []
-    for col in content_cols.values():
-        if col in constrained_cols:
+    for key, info in content_cols.items():
+        if key in need:
             continue
-        amt_unit = 'kcal in batch' if 'kcal' in col.lower() else f'{qty_u} in batch'
+        unit = info.uom or qty_u
         extra_rows.append({
-            'Nutrient': col,
-            f'Supplied ({amt_unit})': round(sum(content[f][col] * qty[f] for f in names), 4),
+            'Nutrient': info.base_name,
+            f'Supplied ({unit} in batch)': round(totals[key], 4),
         })
 
+    # Reduced costs show the price reduction required for an unused ingredient
+    # to enter the current optimal solution.
     sensitivity_rows = []
-    for f in names:
-        used = qty[f] > _TOL
-        drop = None if used or x[f].dj is None else max(0.0, float(x[f].dj))
+    for name in ingredient_names:
+        used = qty[name] > _TOL
+        reduced_cost = qty_vars[name].dj
+        price_drop = (
+            None if used or reduced_cost is None
+            else max(0, float(reduced_cost))
+        )
         sensitivity_rows.append({
-            'Ingredient': f,
-            f'Price ({cur_u}/{qty_u})': round(price[f], 6),
+            'Ingredient': name,
+            f'Price ({cur_u}/{qty_u})': round(price[name], 6),
             'Used': 'Yes' if used else 'No',
-            'Price Drop to Enter': None if drop is None else round(drop, 6),
-            'Break-even Price': None if drop is None else round(price[f] - drop, 6),
+            'Price Drop to Enter': (
+                None if price_drop is None else round(price_drop, 6)
+            ),
+            'Break-even Price': (
+                None if price_drop is None
+                else round(price[name] - price_drop, 6)
+            ),
         })
 
     out = {
         'Summary': pd.DataFrame([{
             'Model': 'Poultry Feed Formulation',
             'Status': status,
-            'Objective': safe_objective_value(prob),
+            'Objective': objective,
             f'Cost ({cur_u}/batch)': round(cost_batch, 4),
             f'Cost ({cur_u}/{qty_u})': round(cost_batch / basis, 6),
             f'Basis ({qty_u})': round(basis, 4),
-            'Ingredients Used': sum(qty[f] > _TOL for f in names),
+            'Ingredients Used': sum(qty[name] > _TOL for name in ingredient_names),
         }]),
         'Decision Table': pd.DataFrame(plan_rows),
         'Nutrient Balance': pd.DataFrame(balance_rows),
     }
+
     if extra_rows:
         out['Other Nutrients'] = pd.DataFrame(extra_rows)
+
     out['Price Sensitivity'] = pd.DataFrame(sensitivity_rows)
     out['Constraint Slack'] = slack_table(prob)
     return out
@@ -221,13 +347,17 @@ def optima_poultry__info():
             'nutrients': table_poultry_nutrients('nutrients'),
             'basis_quantity': {
                 'initial': 100,
-                'help_text': ('Total quantity of feed to formulate. The ingredient decision '
-                              'variables must sum to this quantity.'),
+                'help_text': (
+                    'Total quantity of feed to formulate. The ingredient decision '
+                    'variables must sum to this quantity.'
+                ),
             },
             'quantity_unit': {
                 'initial': 'kg',
-                'help_text': ('Quantity unit of ingredients and of the basis. It only labels '
-                              'the results; no values are converted.'),
+                'help_text': (
+                    'Quantity unit of ingredients and of the basis. It labels the '
+                    'results; input values are not converted to another batch unit.'
+                ),
             },
             'currency': {
                 'initial': 'usd',
@@ -236,5 +366,8 @@ def optima_poultry__info():
             'show_zero': field_show_zero(),
         },
         'layout': 'lr',
-        'tags': 'poultry, feed formulation, least cost, livestock, nutrition, linear programming, cost',
+        'tags': (
+            'poultry, feed formulation, least cost, livestock, nutrition, '
+            'linear programming, cost'
+        ),
     }

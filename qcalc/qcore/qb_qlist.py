@@ -16,20 +16,24 @@ def qconvert(x, uom=None):
     non-text input is returned unchanged.
     """
     if uom is None:
-        if not isinstance(x, str):
+        if not isinstance(x, str):  # 5 or Qty or date or bool
             return x
 
-        q = Qty.parse(x)
+        q = Qty.parse(x)  # '5ft'
         if q is not None:
             return q
 
-        return str2val(x)
+        return str2val(x)  # date string, val string
     else:
-        q = Qty.parse(f'{x} {uom}')
+        q = Qty.parse(f'{x} {uom}')  # '5', 'ft' or 5, 'ft'
+        if q is not None:
+            return q
+
+        q = Qty.parse(x, uom)  # '5ft', 'inch'
         if q is not None:
             return q
         else:
-            raise TypeError(f"{x} {uom} is not a valid quantity")
+            raise TypeError(f"can't convert '{x}' to '{uom}'")
 
 
 class QList(list):

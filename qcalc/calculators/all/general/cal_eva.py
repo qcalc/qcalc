@@ -6,7 +6,7 @@ from calc import CalcSandbox
 from asteval import Interpreter
 from qvars import qc_gpref as gs
 from qutil import to_python_expr, callback_button, format_py_code, validate_expression_security
-
+from copy import deepcopy
 
 def eva__modify(_ctx, arg_name, arg_value, action):
     if arg_name == 'code' and action == 'format':
@@ -48,7 +48,7 @@ show(y)
         if len(calout) > rlimit:
             raise Exception(f'Error (EVR): Range limit [{rlimit}] for show() exceeded')
         n = len(args)
-        calout.append(args if n>1 else args[0])
+        calout.append(deepcopy(args if n>1 else args[0]))
 
     out = QScreen()
     syms = CalcSandbox.symbols.copy()

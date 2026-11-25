@@ -427,7 +427,7 @@ def test_blank_markers_in_override_cells_and_flag_strings_follow_the_shared_help
     result = build_info(
         'def calc(x=1.0)',
         overrides=[{'arg': 'x', 'help': 'nan', 'label': 'None', 'group': 'null'}],
-        hints={'table_out_all': 'no', 'interactive': 'yes', 'tags': 'NA'},
+        hints={'table_out_all': 'no', 'interactive': 'yes', 'tags': 'N/A'},
     )
 
     assert 'schema' not in result.spec and 'input_blocks' not in result.spec

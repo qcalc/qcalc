@@ -62,19 +62,6 @@ def production_mix_profit(
         'Max Ramp Change': 'unit/mo',
     }
 
-    def _qty_cell_value(raw_value, header_title, target_uom):
-        _, header_uom = QTable.split_column_title_uom(header_title)
-        if header_uom:
-            try:
-                scalar_value = float(raw_value)
-            except Exception as e:
-                raise Exception(
-                    f"Expected unitless numeric value because column '{header_title}' declares unit '{header_uom}'. "
-                    f"Found: {raw_value}"
-                ) from e
-            return Qty(scalar_value, header_uom, target_uom).val
-        return Qty(raw_value, target_uom).val
-
     try:
         products_qt = QTable(products, name='products')
         resolved_cols = products_qt.assert_columns(
@@ -85,26 +72,29 @@ def production_mix_profit(
     except Exception as e:
         return str(e)
 
-    rows = products.get('data', [])
-    if not rows:
-        return 'Products table is empty.'
-
-    col_idx = {c: products['columns'].index(resolved_cols[c]) for c in required_cols}
-
     q_cap = Qty(available_machine_time, 'hr/mo')
     cap_hr_mo = float(q_cap.val)
     q_labor_cap = Qty(available_labor_time, 'hr/mo')
     labor_cap_hr_mo = float(q_labor_cap.val)
 
     # Use first product currency as reporting currency.
-    selling_price_col = resolved_cols['Selling Price']
-    _, price_header_uom = QTable.split_column_title_uom(selling_price_col)
+    price_header_uom = products_qt.col_info('Selling Price').uom
     if price_header_uom:
         to_cur = price_header_uom.split('/')[0].strip()
     else:
-        first_price = Qty(rows[0][col_idx['Selling Price']])
+        first_price = Qty(products_qt[0, 'Selling Price'])
         to_cur = first_price.uom.split('/')[0]
 
+    products_qt.to_uom = {
+        "Selling Price": f'{to_cur}/unit',
+        "Variable Cost": f'{to_cur}/unit',
+        "Machine Time": 'hr/unit',
+        "Labor Time": 'hr/unit',
+        "Max Demand": 'unit/mo',
+        "Current Production Quantity": 'unit/mo',
+        "Max Ramp Change": 'unit/mo',
+    }
+    products_qt.converted()
     product_names = []
     margin_per_unit = {}
     machine_time_hr_per_unit = {}
@@ -113,33 +103,29 @@ def production_mix_profit(
     current_qty_unit_per_mo = {}
     max_ramp_unit_per_mo = {}
 
-    for i, row in enumerate(rows):
+    for i in range(len(products_qt)):
         try:
-            p = str(row[col_idx['Product']]).strip()
+            p = products_qt[i, 'Product'].strip()
             if not p:
                 p = f'Product {i + 1}'
 
-            price = _qty_cell_value(row[col_idx['Selling Price']], resolved_cols['Selling Price'], f'{to_cur}/unit')
-            var_cost = _qty_cell_value(row[col_idx['Variable Cost']], resolved_cols['Variable Cost'], f'{to_cur}/unit')
-            margin = float(price - var_cost)
+            price = products_qt[i, 'Selling Price']
+            var_cost = products_qt[i, 'Variable Cost']
+            margin = price - var_cost
+            margin = margin.val
 
-            mtime = _qty_cell_value(row[col_idx['Machine Time']], resolved_cols['Machine Time'], 'hr/unit')
-            ltime = _qty_cell_value(row[col_idx['Labor Time']], resolved_cols['Labor Time'], 'hr/unit')
-            dcap = _qty_cell_value(row[col_idx['Max Demand']], resolved_cols['Max Demand'], 'unit/mo')
-            current_q = _qty_cell_value(
-                row[col_idx['Current Production Quantity']],
-                resolved_cols['Current Production Quantity'],
-                'unit/mo',
-            )
-            ramp = _qty_cell_value(row[col_idx['Max Ramp Change']], resolved_cols['Max Ramp Change'], 'unit/mo')
-
+            mtime = products_qt[i, 'Machine Time']
+            ltime = products_qt[i, 'Labor Time']
+            dcap = products_qt[i, 'Max Demand']
+            current_q = products_qt[i, 'Current Production Quantity']
+            ramp = products_qt[i, 'Max Ramp Change']
             product_names.append(p)
             margin_per_unit[p] = margin
-            machine_time_hr_per_unit[p] = float(mtime)
-            labor_time_hr_per_unit[p] = float(ltime)
-            demand_cap_unit_per_mo[p] = max(0.0, float(dcap))
-            current_qty_unit_per_mo[p] = max(0.0, float(current_q))
-            max_ramp_unit_per_mo[p] = max(0.0, float(ramp))
+            machine_time_hr_per_unit[p] = mtime.val
+            labor_time_hr_per_unit[p] = ltime.val
+            demand_cap_unit_per_mo[p] = max(0.0, dcap.val)
+            current_qty_unit_per_mo[p] = max(0.0, current_q.val)
+            max_ramp_unit_per_mo[p] = max(0.0, ramp.val)
         except Exception as e:
             return f'Invalid value in products row {i + 1}: {e}'
 
@@ -226,7 +212,8 @@ def production_mix_profit(
     utilization = 0.0 if cap_hr_mo <= 0 else (total_used_hours / cap_hr_mo) * 100.0
     current_utilization = 0.0 if cap_hr_mo <= 0 else (total_current_used_hours / cap_hr_mo) * 100.0
     labor_utilization = 0.0 if labor_cap_hr_mo <= 0 else (total_labor_used_hours / labor_cap_hr_mo) * 100.0
-    current_labor_utilization = 0.0 if labor_cap_hr_mo <= 0 else (total_current_labor_used_hours / labor_cap_hr_mo) * 100.0
+    current_labor_utilization = 0.0 if labor_cap_hr_mo <= 0 else (
+                                                                         total_current_labor_used_hours / labor_cap_hr_mo) * 100.0
 
     executive_summary = {
         'columns': ['Metric', 'Current', 'Optimized', 'Change'],
@@ -314,4 +301,3 @@ def production_mix_profit(
         'Annual Contribution Profit Improvement': Qty((total_profit - total_current_profit) * 12.0, f'{to_cur}/yr'),
         'Annual Contribution Profit': Qty(total_profit * 12.0, f'{to_cur}/yr'),
     }
-

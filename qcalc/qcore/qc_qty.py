@@ -214,10 +214,10 @@ class Qty(MQty):
         return qty_str, ln
 
     @classmethod
-    def parse(cls, snum_unit: str):
+    def parse(cls, snum_unit: str|float|int, uom:str=''):
         """The Qty of a text such as '3.5 ft', or None when it is not one."""
         try:
-            return cls(snum_unit)
+            return cls(snum_unit, uom) if uom else cls(snum_unit)
         except:
             return None
 

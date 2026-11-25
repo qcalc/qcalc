@@ -12,7 +12,7 @@ def test_css2list_basic_and_whitespace():
 
 
 def test_css2list_blank_like_input_gives_empty_list():
-    for blank in (None, "", "   ", float("nan"), "none", "NA", "null"):
+    for blank in (None, "", "   ", float("nan"), "none", "N/A", "null"):
         assert css2list(blank) == []
 
 

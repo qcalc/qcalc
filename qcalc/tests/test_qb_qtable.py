@@ -689,7 +689,7 @@ def test_is_blank_canbe_structural_and_keeps_text_codes():
 
     assert all(is_blank(v) for v in (None, float('nan'), '', '   '))
     assert not any(is_blank(v, exclude_tokens=['NA','none','null']) for v in (0, False, 'NA', 'none', 'null'))
-    assert is_blank('NA') and not is_blank('NA', exclude_tokens=['NA'])
+    assert is_blank('N/A') and not is_blank('N/A', exclude_tokens=['N/A'])
 
 
 def test_sum_by_ignores_blank_values_but_rejects_blank_keys():
@@ -889,3 +889,264 @@ def test_to_map_header_casing():
     )
 
     assert table.to_map('Plant', 'Capacity') == {'P1': 100}
+
+def test_constructor_selects_unitized_column_by_base_name():
+    source = {
+        'columns': ['Product', 'Quantity | kg'],
+        'data': [['A', 10]]
+    }
+
+    qt = QTable(source, columns=['Product', 'Quantity'])
+
+    assert qt.columns == ['Product', 'Quantity | kg']
+    assert qt['Quantity'] == [10]
+
+
+def test_constructor_rejects_ambiguous_unitized_columns():
+    source = {
+        'columns': ['Quantity | kg', 'Quantity | lb'],
+        'data': [[10, 20]]
+    }
+
+    with pytest.raises(ValueError, match='Ambiguous'):
+        QTable(source, columns=['Quantity'])
+
+
+def test_join_column_title_uom_none():
+    assert QTable.join_column_title_uom('Quantity', None) == 'Quantity'
+
+
+def test_select_convert_uses_column_unit():
+    qt = QTable({
+        'columns': ['Quantity | kg'],
+        'data': [[10]]
+    })
+
+    result = qt.select(convert=True)
+    assert result[0]['Quantity | kg'] is not None
+
+def _apply_table():
+    return QTable(
+        {
+            'columns': ['Name', 'Value', 'Rate'],
+            'data': [
+                ['A', 10, 1.5],
+                ['B', 20, 2.0],
+                ['C', 30, 2.5],
+            ],
+        },
+        name='test',
+        validate=False,
+    )
+
+
+# ---------------------------------------------------------------------------
+# apply_column
+# ---------------------------------------------------------------------------
+
+def test_apply_column_unary_function():
+    qt = _apply_table()
+
+    result = qt.apply_column('Value', lambda x: x * 2)
+
+    assert result is qt
+    assert qt.column('Value') == [20, 40, 60]
+
+
+def test_apply_column_binary_function_with_args():
+    qt = _apply_table()
+
+    qt.apply_column(
+        'Value',
+        lambda value, factor: value * factor,
+        args=[2, 3, 4],
+    )
+
+    assert qt.column('Value') == [20, 60, 120]
+
+
+def test_apply_column_broadcasts_string_arg():
+    qt = _apply_table()
+
+    qt.apply_column(
+        'Name',
+        lambda value, suffix: value + suffix,
+        args='!',
+    )
+
+    assert qt.column('Name') == ['A!', 'B!', 'C!']
+
+
+def test_apply_column_accepts_callable_with_different_arguments():
+    qt = _apply_table()
+
+    qt.apply_column('Value', round, args=[0, 1, 2])
+
+    assert qt.column('Value') == [10, 20, 30]
+
+
+def test_apply_column_accepts_header_with_unit():
+    qt = QTable(
+        {'columns': ['Weight | kg'], 'data': [[10], [20]]},
+        name='weights',
+        validate=False,
+    )
+
+    qt.apply_column(
+        'Weight',
+        lambda value, uom: Qty(value, uom),
+        args=['kg', 'lb'],
+    )
+
+    assert all(isinstance(value, Qty) for value in qt.column('Weight'))
+
+
+def test_apply_column_rejects_wrong_args_length():
+    qt = _apply_table()
+    original = qt.column('Value')
+
+    with pytest.raises(ValueError, match='expected 3 arguments'):
+        qt.apply_column('Value', lambda x, y: x + y, args=[1, 2])
+
+    assert qt.column('Value') == original
+
+
+def test_apply_column_does_not_modify_table_if_function_fails():
+    qt = _apply_table()
+    original = qt.column('Value')
+
+    def transform(value):
+        if value == 20:
+            raise ValueError('invalid value')
+        return value * 2
+
+    with pytest.raises(ValueError, match='invalid value'):
+        qt.apply_column('Value', transform)
+
+    assert qt.column('Value') == original
+
+
+# ---------------------------------------------------------------------------
+# apply_row
+# ---------------------------------------------------------------------------
+
+def test_apply_row_unary_function():
+    qt = _apply_table()
+
+    result = qt.apply_row(0, lambda x: str(x).upper())
+
+    assert result is qt
+    assert qt.row(0) == ['A', '10', '1.5']
+    assert qt.row(1) == ['B', 20, 2.0]
+
+
+def test_apply_row_binary_function_with_args():
+    qt = _apply_table()
+
+    qt.apply_row(
+        0,
+        lambda value, suffix: f'{value}{suffix}',
+        args=['!', ' kg', ' USD'],
+    )
+
+    assert qt.row(0) == ['A!', '10 kg', '1.5 USD']
+    assert qt.row(1) == ['B', 20, 2.0]
+
+
+def test_apply_row_broadcasts_string_arg():
+    qt = _apply_table()
+
+    qt.apply_row(
+        0,
+        lambda value, suffix: f'{value}{suffix}',
+        args='!',
+    )
+
+    assert qt.row(0) == ['A!', '10!', '1.5!']
+
+
+def test_apply_row_rejects_wrong_args_length():
+    qt = _apply_table()
+    original = qt.row(0)
+
+    with pytest.raises(ValueError, match='expected 3 arguments'):
+        qt.apply_row(0, lambda x, y: x + y, args=[1, 2])
+
+    assert qt.row(0) == original
+
+
+def test_apply_row_does_not_modify_table_if_function_fails():
+    qt = _apply_table()
+    original = qt.row(0)
+
+    def transform(value):
+        if value == 10:
+            raise ValueError('invalid value')
+        return value * 2
+
+    with pytest.raises(ValueError, match='invalid value'):
+        qt.apply_row(0, transform)
+
+    assert qt.row(0) == original
+
+
+def test_apply_row_supports_negative_index():
+    qt = _apply_table()
+
+    qt.apply_row(-1, lambda x: str(x))
+
+    assert qt.row(2) == ['C', '30', '2.5']
+
+def test_converted_returns_qty_values():
+    qt = QTable(
+        [[5], [10]],
+        columns=['Length | m'],
+    )
+
+    result = qt.converted()
+
+    assert isinstance(result[0, 'Length'], Qty)
+    assert result[0, 'Length'].uom == 'm'
+
+
+def test_converted_target_unit():
+    qt = QTable(
+        [[5], [10]],
+        columns=['Length | m'],
+    )
+    qt.to_uom = {'Length': 'cm'}
+
+    qt.converted()
+
+    assert qt[0, 'Length'].uom == 'cm'
+    assert qt[0, 'Length'].val == pytest.approx(500)
+
+
+def test_converted_is_idempotent():
+    qt = QTable(
+        [[5]],
+        columns=['Length | m'],
+    )
+    qt.to_uom = {'Length': 'cm'}
+
+    qt.converted()
+    first = qt[0, 'Length']
+
+    qt.converted()
+    second = qt[0, 'Length']
+
+    assert second.uom == first.uom
+    assert second.val == pytest.approx(first.val)
+
+
+def test_converted_copy_preserves_qty():
+    qt = QTable(
+        [[5]],
+        columns=['Length | m'],
+    )
+
+    result = qt.converted(copy=True)
+
+    assert isinstance(result[0, 'Length'], Qty)
+    assert not isinstance(qt[0, 'Length'], Qty)
+    assert result.columns == qt.columns

@@ -38,7 +38,7 @@ def to_bool(value, *,
     return bool(value) if default is None else default
 
 
-def is_blank(value, *, null_tokens={'none', 'null', 'nan', 'na', 'n/a'},
+def is_blank(value, *, null_tokens={'none', 'null', 'nan', 'n/a'},
              exclude_tokens=()) -> bool:
     """Return True for None, NaN, empty strings and null-like tokens."""
     if value is None:

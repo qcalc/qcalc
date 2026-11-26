@@ -91,15 +91,15 @@ def optima_poultry(
     # corresponding ingredient-content column, regardless of its header unit.
 
     # Nutrient targets use the explicit Unit column (pct, kcal/kg, etc.).
-    nutr.apply_column(
+    nutr.modify_column(
         'Min',
-        lambda value, unit: None if value is None else Qty(value, unit),
-        args=nutr['Unit'],
+        lambda row, unit: None if row['Min'] is None else Qty(row['Min'], unit),
+        unit=nutr['Unit'],
     )
-    nutr.apply_column(
+    nutr.modify_column(
         'Max',
-        lambda value, unit: None if value is None else Qty(value, unit),
-        args=nutr['Unit'],
+        lambda row, unit: None if row['Max'] is None else Qty(row['Max'], unit),
+        unit=nutr['Unit'],
     )
     nutrient_rows = nutr.select()
 

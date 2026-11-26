@@ -400,7 +400,7 @@ def test_select_skips_blank_and_header_rows_unless_disabled():
 def test_find_returns_first_raw_record_or_none():
     table = _employees()
 
-    assert table.find(Dept='IT') == {'Name': 'Bob', 'Dept': 'IT', 'Salary': 70}
+    assert table.find(Dept='IT').to_dict() == {'Name': 'Bob', 'Dept': 'IT', 'Salary': 70}
     assert table.find(Dept='Finance') is None
     with pytest.raises(KeyError, match='Unknown column'):
         table.find(Missing=1)
@@ -943,87 +943,91 @@ def _apply_table():
 
 
 # ---------------------------------------------------------------------------
-# apply_column
+# modify_column
 # ---------------------------------------------------------------------------
 
-def test_apply_column_unary_function():
+def test_modify_column_unary_function():
     qt = _apply_table()
 
-    result = qt.apply_column('Value', lambda x: x * 2)
+    result = qt.modify_column('Value', lambda row: row['Value'] * 2)
 
     assert result is qt
     assert qt.column('Value') == [20, 40, 60]
 
 
-def test_apply_column_binary_function_with_args():
+def test_modify_column_binary_function_with_args():
     qt = _apply_table()
 
-    qt.apply_column(
+    qt.modify_column(
         'Value',
-        lambda value, factor: value * factor,
-        args=[2, 3, 4],
+        lambda row, factor: row['Value'] * factor,
+        factor=[2, 3, 4],
     )
 
     assert qt.column('Value') == [20, 60, 120]
 
 
-def test_apply_column_broadcasts_string_arg():
+def test_modify_column_broadcasts_string_arg():
     qt = _apply_table()
 
-    qt.apply_column(
+    qt.modify_column(
         'Name',
-        lambda value, suffix: value + suffix,
-        args='!',
+        lambda row, suffix: row['Name'] + suffix,
+        suffix='!',
     )
 
     assert qt.column('Name') == ['A!', 'B!', 'C!']
 
 
-def test_apply_column_accepts_callable_with_different_arguments():
+def test_modify_column_accepts_callable_with_different_arguments():
     qt = _apply_table()
 
-    qt.apply_column('Value', round, args=[0, 1, 2])
-
+    qt.modify_column(
+        'Value',
+        lambda row, ndigits: round(row['Value'], ndigits),
+        ndigits=[0, 1, 2],
+    )
     assert qt.column('Value') == [10, 20, 30]
 
 
-def test_apply_column_accepts_header_with_unit():
+def test_modify_column_accepts_header_with_unit():
     qt = QTable(
         {'columns': ['Weight | kg'], 'data': [[10], [20]]},
         name='weights',
         validate=False,
     )
 
-    qt.apply_column(
+    qt.modify_column(
         'Weight',
-        lambda value, uom: Qty(value, uom),
-        args=['kg', 'lb'],
+        lambda row, uom: Qty(row['Weight'], uom),
+        uom=['kg', 'lb'],
     )
 
     assert all(isinstance(value, Qty) for value in qt.column('Weight'))
 
 
-def test_apply_column_rejects_wrong_args_length():
+def test_modify_column_rejects_wrong_args_length():
     qt = _apply_table()
     original = qt.column('Value')
 
-    with pytest.raises(ValueError, match='expected 3 arguments'):
-        qt.apply_column('Value', lambda x, y: x + y, args=[1, 2])
+    with pytest.raises(ValueError, match='expected 3 values'):
+        qt.modify_column('Value', lambda row, y: row['Value'] + y, y=[1, 2])
 
     assert qt.column('Value') == original
 
 
-def test_apply_column_does_not_modify_table_if_function_fails():
+def test_modify_column_does_not_modify_table_if_function_fails():
     qt = _apply_table()
     original = qt.column('Value')
 
-    def transform(value):
+    def transform(row):
+        value = row['Value']
         if value == 20:
             raise ValueError('invalid value')
         return value * 2
 
     with pytest.raises(ValueError, match='invalid value'):
-        qt.apply_column('Value', transform)
+        qt.modify_column('Value', transform)
 
     assert qt.column('Value') == original
 
@@ -1238,12 +1242,6 @@ def test_add_column_rejects_duplicate(qt):
         qt.add_column('Product', ['A', 'B', 'C'])
 
 
-def test_add_column_overwrite(qt):
-    qt.add_column('Product', ['A', 'B', 'C'], overwrite=True)
-
-    assert qt['Product'] == ['A', 'B', 'C']
-
-
 def test_add_column_rejects_wrong_length(qt):
     with pytest.raises(ValueError):
         qt.add_column('Stock', [100, 200])
@@ -1337,3 +1335,138 @@ def test_formula_does_not_modify_table(qt):
 
     assert qt.columns == original_columns
     assert qt.data() == original_data
+
+
+def test_add_column_formula():
+    qt = QTable({
+        'columns': ['Qty', 'Price'],
+        'data': [[2, 10], [3, 20]]
+    })
+
+    qt.add_column('Amount', 'q * p', q='Qty', p='Price')
+
+    assert qt['Amount'] == [20, 60]
+
+
+def test_add_column_callable():
+    qt = QTable({
+        'columns': ['Qty', 'Price'],
+        'data': [[2, 10], [3, 20]]
+    })
+
+    qt.add_column(
+        'Amount',
+        lambda row: row['Qty'] * row['Price']
+    )
+
+    assert qt['Amount'] == [20, 60]
+
+
+def test_modify_column_formula():
+    qt = QTable({
+        'columns': ['Qty', 'Price', 'Amount'],
+        'data': [[2, 10, 0], [3, 20, 0]]
+    })
+
+    qt.modify_column('Amount', 'q * p', q='Qty', p='Price')
+
+    assert qt['Amount'] == [20, 60]
+
+
+def test_modify_column_callable():
+    qt = QTable({
+        'columns': ['Qty', 'Price', 'Amount'],
+        'data': [[2, 10, 0], [3, 20, 0]]
+    })
+
+    qt.modify_column(
+        'Amount',
+        lambda row: row['Qty'] * row['Price']
+    )
+
+    assert qt['Amount'] == [20, 60]
+
+
+def test_add_column_case_insensitive_duplicate():
+    qt = QTable({
+        'columns': ['Qty', 'Price'],
+        'data': [[2, 10]]
+    })
+
+    with pytest.raises(ValueError, match='already exists'):
+        qt.add_column('qty', [100])
+
+
+def test_modify_column_preserves_position():
+    qt = QTable({
+        'columns': ['Qty', 'Amount', 'Price'],
+        'data': [[2, 0, 10]]
+    })
+
+    qt.modify_column('amount', 'q * p', q='Qty', p='Price')
+
+    assert qt.columns == ['Qty', 'Amount', 'Price']
+    assert qt['Amount'] == [20]
+
+
+def test_failed_calculation_does_not_modify_table():
+    qt = QTable({
+        'columns': ['Qty', 'Amount'],
+        'data': [[2, 100], [3, 200]]
+    })
+
+    with pytest.raises(Exception):
+        qt.modify_column(
+            'Amount',
+            lambda row: 10 / (row['Qty'] - 2)
+        )
+
+    assert qt['Amount'] == [100, 200]
+
+
+def test_select_where_can_access_unselected_columns():
+    table = _employees()
+
+    result = table.select(
+        ['Name'],
+        where=lambda r: r['Salary'] >= 60
+    )
+
+    assert result == [
+        {'Name': 'Bob'},
+        {'Name': 'Cy'},
+    ]
+
+
+def test_select_criteria_and_where_combined():
+    table = _employees()
+
+    result = table.select(
+        ['Name', 'Salary'],
+        Dept='IT',
+        where=lambda r: r['Salary'] > 65,
+    )
+
+    assert result == [{'Name': 'Bob', 'Salary': 70}]
+
+
+def test_select_strip_behavior():
+    table = QTable({
+        'Name': [' Ann ', 'Bob'],
+        'Dept': [' IT ', 'HR'],
+    })
+
+    assert table.select(['Name'], Dept='IT') == [
+        {'Name': 'Ann'}
+    ]
+
+    assert table.select(['Name'], Dept='IT', strip=False) == []
+
+
+def test_select_skip_blank_checks_only_selected_columns():
+    table = QTable({
+        'Name': ['', 'Ann'],
+        'Notes': ['Has notes', ''],
+    })
+
+    assert table.select(['Name']) == [{'Name': 'Ann'}]

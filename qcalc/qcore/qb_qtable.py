@@ -57,6 +57,45 @@ def _trimmed(fields):
 _NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
 
 
+class _RowAccessor:
+    """Dictionary-like row accessor using QTable column resolution."""
+
+    def __init__(self, table, row):
+        self._table = table
+        self._row = tuple(row)
+
+    def __getitem__(self, col):
+        return self._row[self._table._index(col)]
+
+    def get(self, col, default=None):
+        try:
+            return self[col]
+        except KeyError:
+            return default
+
+    def keys(self):
+        return self._table.columns
+
+    def values(self):
+        return list(self._row)
+
+    def items(self):
+        return zip(self.keys(), self._row)
+
+    def __iter__(self):
+        return iter(self.keys())
+
+    def __len__(self):
+        return len(self._row)
+
+    def __repr__(self):
+        return repr(dict(self.items()))
+
+    def to_dict(self):
+        """Return the row as a regular dictionary."""
+        return dict(self.items())
+
+
 @dataclass
 class ColumnInfo:
     """Metadata for a resolved column name with unit awareness.
@@ -444,12 +483,15 @@ class QTable():
         # | every row, so only cells are shared, never the row structure. QTable
         # | methods must replace cells wholesale and never mutate them in place.
         self._data = deepcopy(list(_data)) if deep else list(_data)
-
+        self._rebuild_column_index()
         # self.normalized()
         if validate:
             self.validate(raise_exception=True)
         else:
             self._check_structure()
+
+    def _row_accessor(self, row):
+        return _RowAccessor(self, row)
 
     @classmethod
     def optional(cls, value, **kwargs):
@@ -505,20 +547,29 @@ class QTable():
         # | return name if self.case_sensitive else name.casefold()
         return str(name).strip().casefold()  # | column matching always case-insensitive
 
+    def _rebuild_column_index(self):
+        """Build cached indexes for case-insensitive column resolution."""
+        self._full_column_index = {}
+        self._base_column_index = {}
+
+        for i, name in enumerate(self._columns):
+            full_key = self._column_key(name)
+            base_key = self._column_key(self.base_name(name))
+
+            self._full_column_index[full_key] = i
+            self._base_column_index.setdefault(base_key, []).append(i)
+
     def _find_index(self, col):
-        """Find a column by full header or unambiguous base name; return None if missing."""
+        """Find a column by full header or unambiguous base name."""
         key = self._column_key(col)
 
         # Exact full-header match takes precedence.
-        for i, name in enumerate(self._columns):
-            if self._column_key(name) == key:
-                return i
+        idx = self._full_column_index.get(key)
+        if idx is not None:
+            return idx
 
         # Fall back to base-name matching.
-        matches = [
-            i for i, name in enumerate(self._columns)
-            if self._column_key(self.base_name(name)) == key
-        ]
+        matches = self._base_column_index.get(key, [])
 
         if len(matches) > 1:
             raise KeyError(f'{self.name}: Ambiguous column name: {col}')
@@ -570,6 +621,10 @@ class QTable():
     def __iter__(self):
         """Return an iterator over the table's raw records as dictionaries."""
         return iter(self.select(skip_blank=False, skip_header=False, strip=False))
+
+    def iter_rows(self):
+        """Iterate over rows using column-aware access."""
+        return (self._row_accessor(row) for row in self._data)
 
     def __str__(self):
         return str(self.to_dict())
@@ -790,54 +845,79 @@ class QTable():
         base, uom = self.split_column_title_uom(actual)
         return ColumnInfo(name=actual, base_name=base, uom=uom, has_uom=bool(uom), index=idx)
 
-    def select(self, cols: None | list = None, where=None, convert=False, *, skip_blank=True, skip_header=True,
-               strip=True, **criteria) -> list[dict]:
-        """Return records with a subset of columns and filtered rows (SQL SELECT ... WHERE).
+    def select(self, cols: None | list = None, where=None, convert=False, *,
+               skip_blank=True, skip_header=True, strip=True, **criteria) -> list[dict]:
+        """Return selected records with optional filtering and conversion.
 
         Args:
             cols: Columns to return, in the given order. Defaults to all columns.
-            where: Optional predicate called with the full record dictionary
-                (so it may use columns that are not selected); keep rows for
-                which it returns true.
-            convert: Optional boolean indicating whether to
-                convert the result
+            where: Optional predicate receiving a column-aware row accessor.
+                It can access columns that are not included in ``cols``.
+            convert: Convert selected values using column units and ``to_uom``.
             skip_blank: Skip rows where all selected values are blank.
-            skip_header: Skip repeated header rows present in the table data.
+            skip_header: Skip repeated header rows.
             strip: Trim leading/trailing spaces from string cell values.
             **criteria: Equality conditions combined with AND.
-
-        Example:
-            table.select(['Name', 'Salary'], Dept='IT')
-            table.select(['Name'], where=lambda r: r['Salary'] >= 60)
         """
-        cols = self.columns if cols is None else [
-            self._columns[self._index(col)] for col in cols
+        # Resolve column indexes once.
+        if cols is None:
+            cols = self._columns
+            col_indexes = list(range(len(cols)))
+        else:
+            col_indexes = [self._index(col) for col in cols]
+            cols = [self._columns[i] for i in col_indexes]
+
+        # Resolve criteria once.
+        checks = [
+            (self._index(col), value)
+            for col, value in criteria.items()
         ]
 
-        criteria = {
-            self._columns[self._index(col)]: value
-            for col, value in criteria.items()
-        }
+        # Prepare conversion metadata once.
+        converters = None
+        if convert:
+            converters = []
+            for col in cols:
+                info = self.col_info(col)
+                target = self.to_uom.get(info.name) or self.to_uom.get(info.base_name)
+                converters.append((info, target))
 
-        for col in cols + list(criteria):
-            self._index(col)
-        whole = cols == self._columns
+        def cell(value):
+            return value.strip() if strip and isinstance(value, str) else value
+
         result = []
+
         for row in self._data:
-            rec = {c: v.strip() if strip and isinstance(v, str) else v for c, v in zip(self._columns, row)}
-            picked = rec if whole else {c: rec[c] for c in cols}
-            if skip_blank and all(is_blank(v) for v in picked.values()):
+            # Apply equality criteria directly against the row.
+            if any(cell(row[idx]) != value for idx, value in checks):
                 continue
-            if skip_header and all(str(picked[c]).strip().casefold() == str(c).strip().casefold() for c in cols):
+
+            # Check selected values without building a dictionary.
+            values = [cell(row[idx]) for idx in col_indexes]
+
+            if skip_blank and all(is_blank(v) for v in values):
                 continue
-            if all(rec[k] == v for k, v in criteria.items()) and (where is None or where(rec)):
-                if convert:
-                    picked = {
-                        col: self.col_info(col).convert(value, self.to_uom.get(col) or self.to_uom.get(
-                            self.col_info(col).base_name))
-                        for col, value in picked.items()
-                    }
-                result.append(picked)
+
+            if skip_header and all(
+                str(v).strip().casefold() == str(col).strip().casefold()
+                for col, v in zip(cols, values)
+            ):
+                continue
+
+            # Only build a row accessor when the predicate is needed.
+            if where is not None:
+                if not where(self._row_accessor([cell(v) for v in row])):
+                    continue
+
+            # Build the result dictionary only for accepted rows.
+            if converters:
+                values = [
+                    info.convert(value, target)
+                    for value, (info, target) in zip(values, converters)
+                ]
+
+            result.append(dict(zip(cols, values)))
+
         return result
 
     def to_map(self, key, value, unique=True) -> dict:
@@ -908,22 +988,36 @@ class QTable():
 
         return out
 
-    def get(self, key) -> dict | None:
-        """Return the record matching the given primary key, or None if not found."""
+    def get(self, key) -> _RowAccessor | None:
+        """Return the row matching the primary key, or None if not found."""
         if not self.primary_key:
             raise ValueError(f'{self.name}: no primary key is defined')
+
         wanted = _fields(key) if len(self.primary_key) > 1 else [key]
+
         if len(wanted) != len(self.primary_key):
             raise ValueError('Incorrect primary-key value')
-        for rec in self:
-            if self._key([rec[c] for c in self.primary_key]) == self._key(wanted):
-                return rec
+
+        for row in self._data:
+            record = self._row_accessor(row)
+
+            if self._key([record[c] for c in self.primary_key]) == self._key(wanted):
+                return record
+
         return None
 
-    def find(self, **criteria) -> dict | None:
-        """Return the first raw record matching the given criteria, or None if not found."""
-        rows = self.select(skip_blank=False, skip_header=False, strip=False, **criteria)
-        return rows[0] if rows else None
+    def find(self, **criteria) -> _RowAccessor | None:
+        """Return the first raw row matching the given criteria, or None if not found."""
+        checks = [
+            (self._index(col), value)
+            for col, value in criteria.items()
+        ]
+
+        for row in self._data:
+            if all(row[idx] == value for idx, value in checks):
+                return self._row_accessor(row)
+
+        return None
 
     def _schema_columns(self):
         """Resolve schema column names to actual table headers."""
@@ -1097,12 +1191,13 @@ class QTable():
         base, _ = QTable.split_column_title_uom(column_name)
         return base
 
-    def _apply_column_renames(self, rename_map):
+    def _modify_column_renames(self, rename_map):
         """Rename columns and keep the schema and key definitions in sync."""
         if not rename_map:
             return
         rename = lambda cols: [rename_map.get(c, c) for c in cols]
         self._columns = rename(self._columns)
+        self._rebuild_column_index()
         self.schema = {rename_map.get(col, col): spec for col, spec in self.schema.items()}
         self.primary_key = rename(self.primary_key)
         self.unique = [rename(spec) for spec in self.unique]
@@ -1269,7 +1364,7 @@ class QTable():
             if info.name != canonical:
                 rename_map[info.name] = canonical
 
-        self._apply_column_renames(rename_map)
+        self._modify_column_renames(rename_map)
         return resolved
 
     def assert_unique(self, columns, ignore_blank=False):
@@ -1577,7 +1672,7 @@ class QTable():
             if info.name != canonical:
                 rename_map[info.name] = canonical
 
-        self._apply_column_renames(rename_map)
+        self._modify_column_renames(rename_map)
 
         return {
             'master_values': list(master_lookup.values()),
@@ -1611,6 +1706,7 @@ class QTable():
         obj._columns = list(self._columns)
         obj._data = deepcopy(data)
         obj.to_uom = deepcopy(self.to_uom)
+        obj._rebuild_column_index()
 
         return obj
 
@@ -1726,12 +1822,15 @@ class QTable():
                 else:
                     out_row.append(formatter(value))
             rows.append(out_row)
+
         if copy:
             return self._copy(rows, columns=columns)
-        else:
-            self._columns = columns
-            self._data = rows
-            return self
+
+        self._columns = columns
+        self._data = rows
+        self._rebuild_column_index()
+
+        return self
 
     @staticmethod
     def payload(value) -> dict | None:
@@ -1750,7 +1849,7 @@ class QTable():
             return dict(value, columns=list(value['columns']), data=[list(r) for r in value['data']])
         return None
 
-    def _apply(self, values, func, args=None):
+    def _apply(self, func, values, args=None):
         if args is None:
             return [func(value) for value in values]
 
@@ -1769,112 +1868,159 @@ class QTable():
             for value, arg in zip(values, args)
         ]
 
-    def apply_column(self, col, func, args=None):
-        idx = self._index(col)
-        values = [row[idx] for row in self._data]
-        results = self._apply(values, func, args)
-
-        for row, value in zip(self._data, results):
-            row[idx] = value
-
-        return self
-
     def apply_row(self, index, func, args=None):
-        results = self._apply(self._data[index], func, args)
+        results = self._apply(func, self._data[index], args)
         self._data[index] = results
         return self
 
-    def add_column(self, name, values, *, position=None, overwrite=False):
-        """Add a calculated column or replace an existing one.
+    def _column_values(self, expression, *args, **kwargs):
+        """Calculate column values from a formula, callable, or iterable."""
+
+        if isinstance(expression, str):
+            if args:
+                raise TypeError('Formula expressions do not accept positional arguments')
+            return self.formula(expression, **kwargs)
+
+        if callable(expression):
+            results = []
+
+            # Validate row-wise arguments first.
+            for key, value in kwargs.items():
+                if isinstance(value, (list, tuple)) and len(value) != self.nrows:
+                    raise ValueError(
+                        f'{self.name}: argument "{key}" expected '
+                        f'{self.nrows} values, got {len(value)}'
+                    )
+
+            for i, row in enumerate(self._data):
+                record = self._row_accessor(row)
+
+                row_kwargs = {
+                    key: value[i] if isinstance(value, (list, tuple)) else value
+                    for key, value in kwargs.items()
+                }
+
+                results.append(expression(record, *args, **row_kwargs))
+
+            return results
+
+        if args or kwargs:
+            raise TypeError('Arguments are only supported with formulas or callables')
+
+        if isinstance(expression, (str, bytes, bytearray)):
+            raise TypeError('Expected a formula, callable, or iterable of values')
+
+        try:
+            return list(expression)
+        except TypeError:
+            raise TypeError(
+                'Expected a formula, callable, or iterable of values'
+            ) from None
+
+    def add_column(self, name, expression, *args, position=None, **kwargs):
+        """Add a new column using a formula, callable, or iterable of values.
 
         Args:
             name: New column name, including optional unit.
-            values: Iterable of values or callable receiving each row as a dict.
-            position: Optional insertion position for a new column.
-            overwrite: Replace an existing column with the same full header.
+            expression: Formula string, callable, or iterable of values.
+            *args: Positional arguments passed to a callable.
+            position: Optional insertion position.
+            **kwargs:
+                Formula: Variable-to-column mappings.
+                Callable: Keyword arguments passed to the function.
 
         Returns:
             self
-
-        Example:
-            a) qtable.add_column("Height",['1ft','2ft','3ft','4ft','5ft','6ft','7ft'])
-            b) qtable.add_column('Calculated', qtable.formula('w/h',h='Height', w='Weight'))
         """
         if not isinstance(name, str) or not name.strip():
-            raise ValueError(f'{self.name}: column name must be a non-empty string')
+            raise ValueError(
+                f'{self.name}: column name must be a non-empty string'
+            )
 
         name = name.strip()
 
-        # Resolve an exact full-header match (not a base-name match).
+        # Check for an existing full header (case-insensitive).
         key = self._column_key(name)
-        idx = next(
-            (i for i, col in enumerate(self._columns)
-             if self._column_key(col) == key),
-            None
-        )
 
-        if idx is not None and not overwrite:
+        if any(self._column_key(col) == key for col in self._columns):
             raise ValueError(f'{self.name}: column already exists: {name}')
 
-        # Calculate or collect values.
-        if callable(values):
-            new_values = [
-                values(dict(zip(self._columns, row)))
-                for row in self._data
-            ]
-        else:
-            if isinstance(values, (str, bytes)):
-                raise TypeError('Expected an iterable of column values')
-            new_values = list(values)
-
-        if len(new_values) != self.nrows:
-            raise ValueError(
-                f'{self.name}: expected {self.nrows} values, got {len(new_values)}'
-            )
-
-        # Replace an existing column.
-        if idx is not None:
-            for row, value in zip(self._data, new_values):
-                row[idx] = value
-            return self
-
-        # Insert a new column.
         if position is None:
             position = self.ncols
 
         if type(position) is not int:
             raise TypeError('position must be an integer or None')
 
+        # Calculate before modifying the table.
+        new_values = self._column_values(expression, *args, **kwargs)
+
+        if len(new_values) != self.nrows:
+            raise ValueError(
+                f'{self.name}: expected {self.nrows} values, '
+                f'got {len(new_values)}'
+            )
+
         self._columns.insert(position, name)
+        self._rebuild_column_index()
+
         for row, value in zip(self._data, new_values):
             row.insert(position, value)
+
+        return self
+
+    def modify_column(self, name, expression, *args, **kwargs):
+        """Recalculate an existing column using a formula or callable.
+
+        Args:
+            name: Existing column name.
+            expression: Formula string, callable, or iterable of values.
+            *args: Positional arguments passed to a callable.
+            **kwargs:
+                Formula: Variable-to-column mappings.
+                Callable: Keyword arguments passed to the function.
+
+        Returns:
+            self
+        """
+        idx = self._index(name)
+
+        # Calculate before modifying the table.
+        new_values = self._column_values(expression, *args, **kwargs)
+
+        if len(new_values) != self.nrows:
+            raise ValueError(
+                f'{self.name}: expected {self.nrows} values, '
+                f'got {len(new_values)}'
+            )
+
+        for row, value in zip(self._data, new_values):
+            row[idx] = value
 
         return self
 
     def formula(self, expression, **variables):
         """Evaluate an expression for each row and return a list of results.
 
-        Variables map expression names to table column names (case-insensitive).
+        Variables map expression names to table column names.
 
         Example:
-            qt.formula('qty * price', qty='QUANTITY', price='Unit Price')
+            qt.formula('qty * price', qty='Quantity', price='Price')
         """
-
-        # Resolve column names once, before processing rows.
-        columns = {
-            var: self._columns[self._index(col)]
+        indexes = {
+            var: self._index(col)
             for var, col in variables.items()
         }
 
         results = []
 
-        for row in self:
-            locals = {
-                var: row[col]
-                for var, col in columns.items()
+        for row in self._data:
+            local_vars = {
+                var: row[idx]
+                for var, idx in indexes.items()
             }
 
-            out = safe_eval(expression, safe_locals={**locals})
-            results.append(out)
+            results.append(
+                safe_eval(expression, safe_locals=local_vars)
+            )
 
         return results

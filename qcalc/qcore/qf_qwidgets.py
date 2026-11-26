@@ -460,7 +460,6 @@ class TabulatorWidget(Widget):
 
     def render(self, name, value, attrs=None, renderer=None):
         defa_mode = "edit"
-        print('|', isinstance(value, QTable))
         if isinstance(value, pd.DataFrame):  # data from django
             df = value
             resize = []

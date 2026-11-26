@@ -1,5 +1,4 @@
 from .qb_qtable import *
-from .qb_qbase import *
 from .qb_df_proxy import *
 from .qb_np_proxy import qnp, np_names
 from .qb_qlist import *

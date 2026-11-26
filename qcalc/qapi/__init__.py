@@ -52,12 +52,12 @@ _api('units', """
 """)
 
 # | Tables and containers
-from qcore import QTable, QRelation, QBase, QList, qdf, demo_table, table_columns_validator, csv2qtbl, np2qtbl, \
+from qcore import QTable, QList, qdf, demo_table, table_columns_validator, csv2qtbl, np2qtbl, \
     validated_col, qnp as np
 from qutil import DotDict, dd_list
 
 _api('tables', """
-    QTable QRelation QBase QList qdf demo_table table_columns_validator csv2qtbl np2qtbl validated_col np
+    QTable QList qdf demo_table table_columns_validator csv2qtbl np2qtbl validated_col np
     DotDict dd_list
 """)
 

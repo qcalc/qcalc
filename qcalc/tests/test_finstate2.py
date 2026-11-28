@@ -71,7 +71,7 @@ def test_added_column():
     (lambda t: t['data'].pop(), 'not found in'),
     (lambda t: t['data'].append(['', 1, 1]), 'extra blank rows'),
     (lambda t: t['data'].append(list(t['data'][0])), 'duplicate'),
-    (lambda t: t['columns'].__setitem__(2, 'Company A'), 'different from each other'),
+    (lambda t: t['columns'].__setitem__(2, 'Company A'), 'duplicate column base name'),
     (lambda t: t['columns'].__setitem__(2, ' '), 'needs a name'),
     (lambda t: t['columns'].__setitem__(2, 'Acronym'), 'not allowed'),
     (lambda t: t['columns'].__setitem__(0, 'Item'), 'missing required column'),

@@ -8,8 +8,6 @@ in qtbl shape. qdf remains the separate, restricted pandas computation facade.
 """
 
 from dataclasses import dataclass
-from typing import Any
-
 from .qd_data import is_blank
 from .qb_df_proxy import qdf
 from .qc_qty import Qty
@@ -29,6 +27,7 @@ _TYPE_NAMES = {'integer': int, 'number': float, 'string': str, 'boolean': bool}
 _TYPE_LABELS = {int: 'integer', float: 'number', str: 'string', bool: 'boolean'}
 _SPEC_SET = {'type', 'cast', 'required', 'nullable', 'max', 'min', 'choices',
              'default', 'max_length', 'validator', 'strip'}  # set
+_NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
 
 
 def _pack_key(values):
@@ -69,7 +68,38 @@ def _trimmed(fields):
     return [f.strip() if isinstance(f, str) else f for f in fields]
 
 
-_NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
+class _CaseAwareMap(Mapping):
+    """Dictionary-like mapping with configurable case-aware key lookup."""
+
+    def __init__(self, items=(), key_func=None):
+        self._key_func = key_func or (lambda x: x)
+        self._data = {}
+
+        for key, value in items:
+            normalized = self._key_func(key)
+
+            if normalized in self._data:
+                # Preserve the original key spelling, update its value.
+                original, _ = self._data[normalized]
+                self._data[normalized] = (original, value)
+            else:
+                self._data[normalized] = (key, value)
+
+    def __getitem__(self, key):
+        normalized = self._key_func(key)
+        try:
+            return self._data[normalized][1]
+        except KeyError:
+            raise KeyError(key) from None
+
+    def __iter__(self):
+        return (original for original, value in self._data.values())
+
+    def __len__(self):
+        return len(self._data)
+
+    def __repr__(self):
+        return repr(dict(self.items()))
 
 
 class _RowAccessor(Mapping):
@@ -638,12 +668,11 @@ class QTable():
         """Return the list of column names in the table."""
         return list(self._columns)
 
-    def data(self) -> list[list]:
-        """Return the table's data."""
-        return self._data
-
-    def raw(self, index, col=None):
+    def raw(self, index=None, col=None):
         """Return original, unconverted table data."""
+        if index is None:
+            return [row.copy() for row in self._data]
+
         if col is not None:
             return self._data[index][self._index(col)]
 
@@ -651,7 +680,7 @@ class QTable():
             idx = self._index(index)
             return [row[idx] for row in self._data]
 
-        return self._data[index]
+        return self._data[index].copy()
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -919,28 +948,12 @@ class QTable():
 
         return result
 
-    def to_map(self, key, value, unique=True) -> dict[Any, Any | _RowAccessor]:
-        """Return {key: row_accessor} for convenient record lookup.
-
-        Multiple key fields form tuple keys. The returned row accessors
-        expose only the selected value columns and support case-insensitive,
-        unit-aware column access.
-
-        Rows are read like select (blank and repeated header rows skipped).
-        A blank key raises ValueError. With unique=True, duplicate keys
-        raise ValueError.
-
-        Example:
-            products = table.to_map('Code', ['Description', 'Price'])
-
-            products['P001']['description']
-            products['P001']['PRICE']
-        """
+    def to_map(self, key, value, unique=True):
         key_fields = [self._columns[self._index(c)] for c in _fields(key)]
         value_fields = [self._columns[self._index(c)] for c in _fields(value)]
         value_indexes = [self._index(c) for c in value_fields]
 
-        out = {}
+        out = []
         seen = set()
 
         for rec in self.select(key_fields + value_fields, convert=True):
@@ -955,7 +968,7 @@ class QTable():
 
             seen.add(lookup_key)
 
-            out[map_key] = (
+            map_value = (
                 rec[value_fields[0]]
                 if len(value_fields) == 1
                 else self._row_accessor(
@@ -964,7 +977,10 @@ class QTable():
                     convert=True,
                 )
             )
-        return out
+
+            out.append((map_key, map_value))
+
+        return _CaseAwareMap(out, key_func=self._key)
 
     def _check_key_filled(self, rec, key_fields):
         """Raise when any key cell of a record is empty."""
@@ -1481,17 +1497,17 @@ class QTable():
                 )
         return canonical
 
-    def _use_canonical_spelling(self, col, canonical):
-        """Rewrite cells that differ only by case to the canonical spelling (tolerant mode only)."""
-        if self.case_sensitive:
-            return
-        idx = self._index(col)
-        for row in self._data:
-            if is_blank(row[idx]):
-                continue
-            spelling = canonical.get(self._vkey(row[idx]))
-            if spelling is not None and str(row[idx]).strip() != str(spelling).strip():
-                row[idx] = spelling
+    # def _use_canonical_spelling(self, col, canonical):
+    #     """Rewrite cells that differ only by case to the canonical spelling (tolerant mode only)."""
+    #     if self.case_sensitive:
+    #         return
+    #     idx = self._index(col)
+    #     for row in self._data:
+    #         if is_blank(row[idx]):
+    #             continue
+    #         spelling = canonical.get(self._vkey(row[idx]))
+    #         if spelling is not None and str(row[idx]).strip() != str(spelling).strip():
+    #             row[idx] = spelling
 
     def assert_allowed_values(self, column_name, allowed, label=None) -> None:
         """Ensure each non-blank value of a column is one of the ``allowed`` values.
@@ -1512,7 +1528,7 @@ class QTable():
                 f"{self.name} '{col}' has value(s) not found in {label or 'the allowed values'}: "
                 f"{', '.join(found[key] for key in unknown[:10])}"
             )
-        self._use_canonical_spelling(col, canonical)
+        # self._use_canonical_spelling(col, canonical)
 
     def assert_foreign_key(self, parent, child_col, parent_col):
         """Ensure each non-blank child value exists in the parent value set.
@@ -1569,8 +1585,8 @@ class QTable():
             )
 
         resolved = self.assert_columns([left_col, right_col])
-        self._use_canonical_spelling(resolved.get(left_col, left_col), left_lookup)
-        self._use_canonical_spelling(resolved.get(right_col, right_col), right_lookup)
+        # self._use_canonical_spelling(resolved.get(left_col, left_col), left_lookup)
+        # self._use_canonical_spelling(resolved.get(right_col, right_col), right_lookup)
 
     def assert_columns_match_domain(self, master, master_value_col,
                                     matrix_reserved_cols=None,

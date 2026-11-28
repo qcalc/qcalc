@@ -69,15 +69,14 @@ def optima_poultry(
 
     # Use raw rows with ColumnInfo indexes. Dictionary records from select()
     # use full headers (e.g. 'Price | USD/kg'), not schema base names.
-    ingredient_rows = ingr.data()
     ingredient_col = ingr.col_info('Ingredient')
     price_col = ingr.col_info('Price')
     min_qty_col = ingr.col_info('Min Qty')
     max_qty_col = ingr.col_info('Max Qty')
 
     ingredient_names = [
-        row[ingredient_col.index]
-        for row in ingredient_rows
+        ingr[row_idx][ingredient_col.index]
+        for row_idx in range(ingr.nrows)
     ]
 
     product_columns = {'ingredient', 'price', 'min qty', 'max qty'}
@@ -106,15 +105,15 @@ def optima_poultry(
     # Prepare numeric ingredient data for the linear program. ColumnInfo
     # resolves the actual header and converts its cell value using its unit.
     price, lower, upper, content = {}, {}, {}, {}
-    for row in ingredient_rows:
-        name = row[ingredient_col.index]
+    for row_idx in range(ingr.nrows):
+        name = ingr[row_idx][ingredient_col.index]
         price[name] = as_float(
-            _val(price_col.convert(row[price_col.index])), 0.0
+            _val(price_col.convert(ingr[row_idx][price_col.index])), 0.0
         )
         lower[name] = as_float(
-            _val(min_qty_col.convert(row[min_qty_col.index])), 0.0
+            _val(min_qty_col.convert(ingr[row_idx][min_qty_col.index])), 0.0
         )
-        max_qty = _val(max_qty_col.convert(row[max_qty_col.index]))
+        max_qty = _val(max_qty_col.convert(ingr[row_idx][max_qty_col.index]))
         upper[name] = None if max_qty is None else as_float(max_qty, 0.0)
 
         if price[name] < 0:
@@ -126,7 +125,7 @@ def optima_poultry(
 
         content[name] = {}
         for key, info in content_cols.items():
-            value = as_float(_val(info.convert(row[info.index])), 0.0)
+            value = as_float(_val(info.convert(ingr[row_idx][info.index])), 0.0)
             if value < 0:
                 raise ValueError(f'Nutrient content cannot be negative for ingredient: {name}')
             if info.uom == 'pct' and value > 100:

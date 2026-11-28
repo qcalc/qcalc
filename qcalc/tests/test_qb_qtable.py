@@ -9,7 +9,7 @@ import inspect
 
 import pandas as pd
 import pytest
-from qcore import as_float, QTable, Qty, to_float, QList
+from qcore import as_float, Qty, to_float, QList, QTable, col
 from qcore.qb_qtable import _looks_like_alias, _RowAccessor
 from qutil.mod_code_security import UnsafeCodeError, dangerous_attributes, validate_expression_security
 from calc import QThread
@@ -1236,8 +1236,8 @@ def test_add_column_rejects_wrong_length(qt):
 def test_formula_basic(qt):
     result = qt.formula(
         'qty * price',
-        qty='Quantity | kg',
-        price='Unit Price | USD/kg'
+        qty=col('Quantity'),
+        price=('Unit Price')
     )
 
     assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1246,8 +1246,8 @@ def test_formula_basic(qt):
 def test_formula_column_names_case_insensitive(qt):
     result = qt.formula(
         'qty * price',
-        qty='QUANTITY | KG',
-        price='unit price | usd/kg'
+        qty=col('QUANTITY'),
+        price=col('unit price')
     )
 
     assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1256,8 +1256,8 @@ def test_formula_column_names_case_insensitive(qt):
 def test_formula_supports_base_column_names(qt):
     result = qt.formula(
         'qty * price',
-        qty='quantity',
-        price='unit price'
+        qty=col('quantity'),
+        price=col('unit price')
     )
 
     assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1266,8 +1266,8 @@ def test_formula_supports_base_column_names(qt):
 def test_formula_multiple_expressions(qt):
     result = qt.formula(
         "(qty * price) + Qty('30 USD')",
-        qty='Quantity',
-        price='Unit Price'
+        qty=col('Quantity'),
+        price=col('Unit Price')
     )
 
     assert result == [Qty(55.0, 'USD'), Qty(90.0, 'USD'), Qty(90.0, 'USD')]
@@ -1275,7 +1275,7 @@ def test_formula_multiple_expressions(qt):
 
 def test_formula_unknown_column(qt):
     with pytest.raises(KeyError):
-        qt.formula('qty * price', qty='Unknown', price='Unit Price')
+        qt.formula('qty * price', qty=col('Unknown'), price=col('Unit Price'))
 
 
 # ----------------------------------------------------------------------
@@ -1285,8 +1285,8 @@ def test_formula_unknown_column(qt):
 def test_formula_add_column(qt):
     values = qt.formula(
         'qty * price',
-        qty='Quantity',
-        price='Unit Price'
+        qty=col('Quantity'),
+        price=col('Unit Price')
     )
 
     qt.add_column('Total Cost | USD', values)
@@ -1297,12 +1297,12 @@ def test_formula_add_column(qt):
 def test_formula_add_multiple_calculated_columns(qt):
     qt.add_column(
         'Total Cost',
-        qt.formula('qty * price', qty='Quantity', price='Unit Price')
+        qt.formula('qty * price', qty=col('Quantity'), price=col('Unit Price'))
     )
 
     qt.add_column(
         'Tax',
-        qt.formula('cost * 0.05', cost='Total Cost')
+        qt.formula('cost * 0.05', cost=col('Total Cost'))
     )
 
     assert qt['Total Cost'] == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1312,7 +1312,7 @@ def test_formula_add_multiple_calculated_columns(qt):
 def test_formula_does_not_modify_table(qt):
     original_columns = qt.columns.copy()
     original_data = qt.raw()
-    qt.formula('qty * price', qty='Quantity', price='Unit Price')
+    qt.formula('qty * price', qty=col('Quantity'), price=col('Unit Price'))
     assert qt.columns == original_columns
     assert qt.raw() == original_data
 
@@ -1323,7 +1323,7 @@ def test_add_column_formula():
         'data': [[2, 10], [3, 20]]
     })
 
-    qt.add_column('Amount', 'q * p', q='Qty', p='Price')
+    qt.add_column('Amount', 'q * p', q=col('Qty'), p=col('Price'))
 
     assert qt['Amount'] == [20, 60]
 
@@ -1348,7 +1348,7 @@ def test_modify_column_formula():
         'data': [[2, 10, 0], [3, 20, 0]]
     })
 
-    qt.modify_column('Amount', 'q * p', q='Qty', p='Price')
+    qt.modify_column('Amount', 'q * p', q=col('Qty'), p=col('Price'))
 
     assert qt['Amount'] == [20, 60]
 
@@ -1383,7 +1383,7 @@ def test_modify_column_preserves_position():
         'data': [[2, 0, 10]]
     })
 
-    qt.modify_column('amount', 'q * p', q='Qty', p='Price')
+    qt.modify_column('amount', 'q * p', q=col('Qty'), p=col('Price'))
 
     assert qt.columns == ['Qty', 'Amount', 'Price']
     assert qt['Amount'] == [20]
@@ -1858,3 +1858,289 @@ def test_unknown_column_raises_key_error():
 
     with pytest.raises(KeyError):
         qt['Unknown']
+
+
+def test_formula_basic():
+    qt = QTable(
+        [
+            [2, 10],
+            [3, 20],
+            [4, 30],
+        ],
+        columns=['Quantity', 'Price']
+    )
+
+    assert qt.formula(
+        'qty * price',
+        qty=col('Quantity'),
+        price=col('Price')
+    ) == [20, 60, 120]
+
+
+def test_formula_skip_blank_default():
+    qt = QTable(
+        [
+            [2, 10],
+            [None, 20],
+            [4, 30],
+            [5, None],
+        ],
+        columns=['Quantity', 'Price']
+    )
+
+    result = qt.formula(
+        'qty * price',
+        qty=col('Quantity'),
+        price=col('Price')
+    )
+
+    assert result == [20, None, 120, None]
+    assert len(result) == qt.nrows
+
+
+def test_formula_skip_blank_false():
+    qt = QTable(
+        [
+            [1, 2],
+            [2, None],
+            [3, ''],
+            [4, 5],
+        ],
+        columns=['ID', 'Quantity']
+    )
+
+    result = qt.formula(
+        'qty or 0',
+        skip_blank=False,
+        qty=col('Quantity')
+    )
+
+    assert result == [2, 0, 0, 5]
+
+
+def test_formula_blank_string():
+    qt = QTable(
+        [
+            [2, 10],
+            ['   ', 20],
+            [4, 30],
+        ],
+        columns=['Quantity', 'Price']
+    )
+
+    result = qt.formula(
+        'qty * price',
+        qty=col('Quantity'),
+        price=col('Price')
+    )
+
+    assert result == [20, None, 120]
+
+
+def test_formula_skip_blank_only_referenced_columns():
+    qt = QTable(
+        [
+            [2, 10, None],
+            [3, 20, None],
+        ],
+        columns=['Quantity', 'Price', 'Notes']
+    )
+
+    result = qt.formula(
+        'qty * price',
+        qty=col('Quantity'),
+        price=col('Price')
+    )
+
+    assert result == [20, 60]
+
+
+def test_formula_invalid_skip_blank():
+    qt = QTable(
+        [[2]],
+        columns=['Quantity']
+    )
+
+    with pytest.raises(TypeError):
+        qt.formula(
+            'qty + 1',
+            skip_blank=1,
+            qty=col('Quantity')
+        )
+
+
+def calculate_factor(qty, price, multiplier=1):
+    return qty * price * multiplier
+
+
+def test_formula_with_callable():
+    qt = QTable(
+        [
+            [2, 10],
+            [3, 20],
+            [4, 30],
+        ],
+        columns=['Quantity', 'Price']
+    )
+
+    result = qt.formula(
+        'calculate(qty, price, multiplier)',
+        qty=col('Quantity'),
+        price=col('Price'),
+        multiplier=3,
+        calculate=calculate_factor
+    )
+
+    assert result == [60, 180, 360]
+
+
+# def test_formula_tuple_constant():
+#     qt = QTable(
+#         [[10], [20]],
+#         columns=['Price']
+#     )
+#
+#     assert qt.formula(
+#         'factor',
+#         factor=(2, 3)
+#     ) == [(2, 3), (2, 3)]
+
+
+def test_formula_column_and_qty_constant():
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Length | m']
+    )
+
+    result = qt.formula(
+        'length * rate',
+        length=col('Length'),
+        rate=Qty('5 USD/m')
+    )
+
+    assert [v.to('USD').val for v in result] == [10, 15, 20]
+
+
+def test_add_column_callable_with_args():
+    def calculate_cost(row, rate, discount=0):
+        return row['Quantity'] * rate * (1 - discount)
+
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Quantity']
+    )
+
+    qt.add_column(
+        'Cost',
+        calculate_cost,
+        1.5,
+        discount=0.10
+    )
+
+    assert qt['Cost'] == [2.7, 4.05, 5.4]
+
+
+def test_formula_rowwise_list():
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Quantity']
+    )
+
+    result = qt.formula(
+        'quantity * rate',
+        quantity=col('Quantity'),
+        rate=[10, 20, 30]
+    )
+
+    assert result == [20, 60, 120]
+
+
+def test_formula_rowwise_tuple():
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Quantity']
+    )
+
+    result = qt.formula(
+        'quantity * rate',
+        quantity=col('Quantity'),
+        rate=(10, 20, 30)
+    )
+
+    assert result == [20, 60, 120]
+
+
+def test_formula_column_and_rowwise_and_constant():
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Quantity']
+    )
+
+    result = qt.formula(
+        'quantity * rate * factor',
+        quantity=col('Quantity'),
+        rate=[10, 20, 30],
+        factor=2
+    )
+
+    assert result == [40, 120, 240]
+
+
+def test_formula_multiple_columns():
+    qt = QTable(
+        [[2, 5], [3, 6], [4, 7]],
+        columns=['Quantity', 'Price']
+    )
+
+    result = qt.formula(
+        'quantity * price * discount',
+        quantity=col('Quantity'),
+        price=col('Price'),
+        discount=[1.0, 0.9, 0.8]
+    )
+
+    assert result == pytest.approx([10, 16.2, 22.4])
+
+
+def test_formula_rowwise_length_mismatch():
+    qt = QTable(
+        [[2], [3], [4]],
+        columns=['Quantity']
+    )
+
+    with pytest.raises(ValueError, match='expected 3 values, got 2'):
+        qt.formula(
+            'quantity * rate',
+            quantity=col('Quantity'),
+            rate=[10, 20]
+        )
+
+
+def test_formula_skip_blank_with_rowwise_values():
+    qt = QTable(
+        [[1, 2], [2, None], [3, 4]],
+        columns=['id', 'Quantity']
+    )
+
+    result = qt.formula(
+        'quantity * rate',
+        quantity=col('Quantity'),
+        rate=[10, 20, 30]
+    )
+
+    assert result == [20, None, 120]
+
+
+def test_formula_skip_blank_false_raises():
+    qt = QTable(
+        [[1, 2], [2, None], [3, 4]],
+        columns=['id', 'Quantity']
+    )
+
+    with pytest.raises(TypeError):
+        qt.formula(
+            'quantity * rate',
+            skip_blank=False,
+            quantity=col('Quantity'),
+            rate=[10, 20, 30]
+        )

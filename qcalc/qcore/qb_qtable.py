@@ -21,7 +21,7 @@ from copy import deepcopy
 import pandas as pd
 from collections.abc import Mapping
 
-__all__ = ['QTable']
+__all__ = ['QTable', 'col']
 
 _TYPE_NAMES = {'integer': int, 'number': float, 'string': str, 'boolean': bool}
 _TYPE_LABELS = {int: 'integer', float: 'number', str: 'string', bool: 'boolean'}
@@ -66,6 +66,15 @@ def _fields(value):
 def _trimmed(fields):
     """Strip padding from column-name references so they match trimmed table headers."""
     return [f.strip() if isinstance(f, str) else f for f in fields]
+
+
+@dataclass(frozen=True)
+class ColumnRef:
+    name: str
+
+
+def col(name):
+    return ColumnRef(name)
 
 
 class _CaseAwareMap(Mapping):
@@ -1458,7 +1467,18 @@ class QTable():
         return keys
 
     def assert_primary_key(self):
-        return self.assert_unique(self.primary_key, ignore_blank=False)
+        indexes = [self._index(col) for col in self.primary_key]
+
+        for row_num, row in enumerate(self._data, start=1):
+            values = [row[i] for i in indexes]
+
+            if any(is_blank(v) for v in values):
+                raise ValueError(
+                    f'{self.name}: blank primary key '
+                    f'{self.primary_key} at row {row_num}'
+                )
+
+        return self.assert_unique(self.primary_key)
 
     def assert_unique_pairs(self, left_col, right_col):
         """Ensure each ``(left_col, right_col)`` combination appears at most once.
@@ -2014,32 +2034,56 @@ class QTable():
 
         return self
 
-    def formula(self, expression, **variables):
+    def formula(self, expression, skip_blank=True, **variables):
         """Evaluate an expression for each row and return a list of results.
 
-        Variables map expression names to table column names.
-
-        Example:
-            qt.formula('qty * price', qty='Quantity', price='Price')
+        Variables can reference columns using col(), contain row-wise
+        lists/tuples, or contain constant values.
         """
-        converters = {
-            var: (info.index, info, target)
-            for var, (info, target) in zip(
-                variables,
-                self._converters(list(variables.values()))
-            )
-        }
+        if type(skip_blank) is not bool:
+            raise TypeError('skip_blank must be a bool')
+
+        columns = {}
+        row_values = {}
+        constants = {}
+
+        for var, value in variables.items():
+            if isinstance(value, ColumnRef):
+                info, target = self._converters([value.name])[0]
+                columns[var] = (info.index, info, target)
+
+            elif isinstance(value, (list, tuple)):
+                if len(value) != self.nrows:
+                    raise ValueError(
+                        f'{self.name}: argument "{var}" expected '
+                        f'{self.nrows} values, got {len(value)}'
+                    )
+                row_values[var] = value
+
+            else:
+                constants[var] = value
 
         results = []
 
-        for row in self._data:
-            local_vars = {
-                var: (
-                    info.convert(row[idx], target)
-                    if not is_blank(row[idx]) else row[idx]
+        for i, row in enumerate(self._data):
+            if skip_blank and (
+                any(is_blank(row[idx]) for idx, info, target in columns.values())
+                or any(is_blank(values[i]) for values in row_values.values())
+            ):
+                results.append(None)
+                continue
+
+            local_vars = constants.copy()
+
+            for var, values in row_values.items():
+                local_vars[var] = values[i]
+
+            for var, (idx, info, target) in columns.items():
+                cell = row[idx]
+                local_vars[var] = (
+                    info.convert(cell, target)
+                    if not is_blank(cell) else cell
                 )
-                for var, (idx, info, target) in converters.items()
-            }
 
             results.append(
                 safe_eval(expression, safe_locals=local_vars)

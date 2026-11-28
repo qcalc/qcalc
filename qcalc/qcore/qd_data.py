@@ -301,6 +301,8 @@ def str2val(text: str, data_type=None, time2val: str = ''):
         return bool(text)
 
     qdate_time = QDateTime.parse(text)
+    if data_type in (date, datetime, dt_time) and not qdate_time:
+        raise ValueError(f"Error (S2V): Invalid date/datetime/time value: {text}")
     if qdate_time:
         parsed = qdate_time.val
         if data_type == date:

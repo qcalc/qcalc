@@ -20,11 +20,14 @@ import re
 from copy import deepcopy
 import pandas as pd
 from collections.abc import Mapping
+from datetime import date, datetime, time as dt_time
 
 __all__ = ['QTable', 'col']
 
-_TYPE_NAMES = {'integer': int, 'number': float, 'string': str, 'boolean': bool}
-_TYPE_LABELS = {int: 'integer', float: 'number', str: 'string', bool: 'boolean'}
+_TYPE_NAMES = {'int': int, 'float': float, 'str': str, 'bool': bool,
+               'date': date, 'datetime': datetime, 'time': dt_time, 'qty': Qty}
+_TYPE_LABELS = {int: 'int', float: 'float', str: 'str', bool: 'bool',
+                date: 'date', datetime: 'datetime', dt_time: 'time', Qty: 'qty'}
 _SPEC_SET = {'type', 'cast', 'required', 'nullable', 'max', 'min', 'choices',
              'default', 'max_length', 'validator', 'strip'}  # set
 _NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
@@ -636,11 +639,17 @@ class QTable():
         """Return the interpreted value of a cell."""
         if is_blank(value):
             return value
-
         info = self.col_info(self._columns[index])
         target = self._target_uom(info)
-
         return info.convert(value, target)
+
+    def _comparison_value(self, value, col):
+        """Return an interpreted value for schema min/max comparisons."""
+        if is_blank(value):
+            return value
+        info = self.col_info(col)
+        # | to_uom not used at this point
+        return info.convert(value)
 
     def _column_key(self, name):
         base, uom = self.split_column_title_uom(name)
@@ -1120,16 +1129,29 @@ class QTable():
                     if typ is bool and isinstance(value, str):
                         value = value.strip().casefold() in ('1', 'true', 'yes', 'on')
                     else:
-                        value = typ(value)
+                        # value = typ(value)
+                        value = qconvert(value, data_type=typ)
             except Exception as exc:
                 raise ValueError(f'{self.name}: invalid {col}: {value!r} ({exc})') from exc
             rec[actual_col] = value
             if spec.get('strip', typ is str) and isinstance(value, str):
                 value = rec[actual_col] = value.strip()
-            if 'min' in spec and value < spec['min']:
-                raise ValueError(f'{self.name}: {col} must be at least {spec["min"]}')
-            if 'max' in spec and value > spec['max']:
-                raise ValueError(f'{self.name}: {col} must be at most {spec["max"]}')
+            if 'min' in spec or 'max' in spec:
+                actual = self._comparison_value(value, actual_col)
+
+                if 'min' in spec:
+                    minimum = self._comparison_value(spec['min'], actual_col)
+                    if actual < minimum:
+                        raise ValueError(
+                            f'{self.name}: {col} must be at least {spec["min"]}'
+                        )
+
+                if 'max' in spec:
+                    maximum = self._comparison_value(spec['max'], actual_col)
+                    if actual > maximum:
+                        raise ValueError(
+                            f'{self.name}: {col} must be at most {spec["max"]}'
+                        )
             if 'max_length' in spec and len(value) > spec['max_length']:
                 raise ValueError(f'{self.name}: {col} exceeds {spec["max_length"]} characters')
             if 'choices' in spec and value not in spec['choices']:

@@ -32,6 +32,7 @@ class Qty(MQty):
     support unit-aware arithmetic, comparison, rounding, and conversion, so you
     can work with expressions such as ``q('2 m') + q('30 cm')``.
     """
+
     # | a) num, 'unit'
     # | b) num, Unit
     # | c) 'num unit'
@@ -156,6 +157,12 @@ class Qty(MQty):
         bname, lmt = powers_to_bname_lmt(self.unit.powers, _base_names)
         return self.in_units_of(bname)
 
+    @property
+    def base(self):
+        if self.unit.is_dimensionless():
+            return self.to("unit").val
+        return self.si().val
+
     def mks(self):
         """Return a new quantity in metre-kilogram-second units; equivalent to ``si()``."""
         return self.si()
@@ -214,7 +221,7 @@ class Qty(MQty):
         return qty_str, ln
 
     @classmethod
-    def parse(cls, snum_unit: str|float|int, uom:str=''):
+    def parse(cls, snum_unit: str | float | int, uom: str = ''):
         """The Qty of a text such as '3.5 ft', or None when it is not one."""
         try:
             return cls(snum_unit, uom) if uom else cls(snum_unit)
@@ -374,3 +381,15 @@ class QtyRegistry(metaclass=RegistryMeta):
                 if sterm in qdesc.lower():
                     matches.append((name, qdesc))
         return matches[0:100]
+
+
+def base2qty(base_val, uom) -> Qty:
+    """Convert a base value to a Qty of a given unit of measurement (uom).
+    Base value is assumed to be expressed in qCalc base units compatible with the requested uom.
+    qCalc base units are: ['m', 'kg', 's', 'A', 'K', 'mol', 'cd', 'rad', 'sr', 'USD']
+    """
+    try:
+        q = Qty(1, uom)
+        return Qty(base_val / q.base, q.uom)
+    except ValueError:
+        raise 'Error (B2Q): Conversion error'

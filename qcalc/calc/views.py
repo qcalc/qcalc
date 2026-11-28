@@ -291,10 +291,10 @@ def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
             input_id = var_data.id
         elif token:
             request.fs.mark_failed()
-            raise Exception(f"Error (FTFC) Incorrect Access Token for {sfunc}")
+            raise Exception(f"Error (FTFC): Incorrect Access Token for {sfunc}")
         elif variant > 0:
             request.fs.mark_failed()
-            raise Exception(f"Error (FTFC) Incorrect Variant ({variant}) or Variant Owner {var_owner}")
+            raise Exception(f"Error (FTFC): Incorrect Variant ({variant}) or Variant Owner {var_owner}")
 
     request.fs.input_id = input_id
     q11441a_get_user_pref(request)
@@ -351,7 +351,7 @@ def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
         request.fs.mark_failed()
         if settings.DEBUG:
             traceback.print_exc()
-        e.args = (f"Error (FTFC) {str(e)}",)
+        e.args = (f"Error (FTFC): {str(e)}",)
         raise e
 
     request.times['common (ms)'] = int((time.time() - request.times['common starts']) * 1000)

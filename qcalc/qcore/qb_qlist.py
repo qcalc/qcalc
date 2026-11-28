@@ -8,7 +8,7 @@ from .qd_data import str2val
 __all__ = ['QList', 'qconvert']
 
 
-def qconvert(x, uom=None):
+def qconvert(x, uom=None, data_type=None):
     """Convert recognizable text into a calculator value.
 
     Numeric, quantity, date, and time text is converted to the corresponding
@@ -23,7 +23,7 @@ def qconvert(x, uom=None):
         if q is not None:
             return q
 
-        return str2val(x)  # date string, val string
+        return str2val(x, data_type=data_type)  # date string, val string
     else:
         q = Qty.parse(f'{x} {uom}')  # '5', 'ft' or 5, 'ft'
         if q is not None:
@@ -33,7 +33,7 @@ def qconvert(x, uom=None):
         if q is not None:
             return q
         else:
-            raise TypeError(f"can't convert '{x}' to '{uom}'")
+            raise TypeError(f"Error (QC): Can't convert '{x}' to '{uom}'")
 
 
 class QList(list):

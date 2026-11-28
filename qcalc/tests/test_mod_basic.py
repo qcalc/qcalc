@@ -130,7 +130,8 @@ def test_css2values_infers_type():
 def test_css2values_dates_and_times():
     values, dtype = css2values('2024-01-02, 2024-03-04')
     assert dtype is date
-    assert values == [date(2024, 1, 2), date(2024, 3, 4)]
+    assert values[0] == date(2024, 1, 2)
+    assert values[1] == date(2024, 3, 4)
     values, dtype = css2values('06:00, 12:00', time2val='hr')
     assert dtype is float
     assert values == [6.0, 12.0]

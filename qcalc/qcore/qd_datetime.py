@@ -156,7 +156,7 @@ class QDateTime:
                 #   "30.0"     -> invalid
                 #   "12.65"    -> invalid
                 if is_number(value):
-                    return
+                    raise TypeError("Error (QD): Number is not a date time")
 
                 # Normalize custom UTC notation to an offset understood
                 # by dateutil:
@@ -176,9 +176,20 @@ class QDateTime:
                     self.dt_value = parsed
             elif isinstance(sdatetime_iso_qc, (date, dt_time)):
                 self.dt_value = sdatetime_iso_qc
+            else:
+                raise TypeError("Error (QD): Invalid data for a date time")
 
         except (ValueError, OverflowError, TypeError):
             self.dt_value = None
+            raise ValueError("Error (QD): Invalid date")
+
+    @classmethod
+    def parse(cls, sdatetime_iso_qc: str | date | datetime | dt_time):
+        try:
+            qdt = QDateTime(sdatetime_iso_qc)
+            return qdt
+        except Exception:
+            return None
 
     @staticmethod
     def to_str(dtime: datetime | date | dt_time | None) -> str:  # qc date/time format
@@ -381,8 +392,8 @@ class QDateTime:
         """``True`` when this is a time without a date."""
         return isinstance(self.dt_value, dt_time)
 
-
-
+    def age(self) -> float:
+        return today() - self
 
 def today() -> QDateTime:
     """Return current local date as ``QDateTime``."""

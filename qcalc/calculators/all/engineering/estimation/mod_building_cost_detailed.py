@@ -23,7 +23,7 @@ _ROWS = {
     'member_share': dict(footing=0.12, column=0.18, beam=0.22, slab=0.48),
     'steel_kg_m3': dict(footing=65, column=190, beam=130, slab=75, stair=100, lintel=70),
     'formwork_m2_m3': dict(footing=4, column=12, beam=11, slab=8, stair=5, lintel=12),
-    'floor_scale': {'1_2': 1.0, '3_4': 1.1, '5_6': 1.2, '7_plus': 1.3},
+    'floor_scale': {'f1_2': 1.0, 'f3_4': 1.1, 'f5_6': 1.2, 'f7_plus': 1.3},
     'soil_scale': dict(good=0.9, normal=1.0, poor=1.3),
     'seismic_steel': dict(normal=1.0, high=1.15),
     'steel_lap_wastage': dict(all=0.07),
@@ -121,7 +121,7 @@ _ROW_LABELS = {  # rows whose key is not a plain word
     ('finish', 'paint_coats'): ('Paint coats', 'number'),
     ('finish', 'paint_sft_per_l'): ('Paint coverage', 'sft per litre per coat'),
 }
-_KEY_WORDS = {'1_2': '1-2', '3_4': '3-4', '5_6': '5-6', '7_plus': '7 or more', 'ready_mix': 'ready-mix'}
+_KEY_WORDS = {'f1_2': '1-2', 'f3_4': 'f3-4', '5_6': 'f5-6', 'f7_plus': '7 or more', 'ready_mix': 'ready-mix'}
 _TRADE_UNITS = {'m3': 'm³', 'area': 'm²', 'tonne': 'tonne'}
 
 
@@ -284,7 +284,7 @@ def estimate_materials(*, plot_length, plot_width, coverage, floors, soil, mater
             mortar_dry=_positive(float(mortar_dry_factor), 'Mortar dry-volume factor'),
             concrete_dry=_positive(float(concrete_dry_factor), 'Concrete dry-volume factor'),
             bag_m3=_positive(Qty(cement_bag_volume, 'm^3/bag').val, 'Cement bag volume'),
-            floor_key='1_2' if floors <= 2 else '3_4' if floors <= 4 else '5_6' if floors <= 6 else '7_plus',
+            floor_key='f1_2' if floors <= 2 else 'f3_4' if floors <= 4 else 'f5_6' if floors <= 6 else 'f7_plus',
             productivity=productivity,
         )
         if g.ext_t != 'auto':

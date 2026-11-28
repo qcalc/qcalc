@@ -9,7 +9,7 @@ from .qc_mbase import _base_categories, _base_categ_list, _base_categ_list2, _ba
     lmt_desc, base_dims, prefixes
 from .qc_mquantity import isMeasureQuantity
 from .qc_munit import MeasureUnit as Unit, isMeasureUnit
-from .qc_qty import Qty, QtyRegistry, load_qty
+from .qc_qty import Qty, QtyRegistry, load_qty, base2qty
 from .qc_units import UnitRegistry
 from .qc_units_subset import *
 

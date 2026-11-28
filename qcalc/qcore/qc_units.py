@@ -32,7 +32,7 @@ def safe_eval_unit(expr: str, table: dict, extra: dict | None = None):
     lambdas, strings, ...) raises ValueError.
     """
     if len(expr) > _MAX_EXPR_LEN:
-        raise ValueError('Error (UE): unit expression too long')
+        raise ValueError('Error (UE): Unit expression too long')
     tree = ast.parse(expr.strip(), mode='eval')
 
     def ev(node):
@@ -42,17 +42,17 @@ def safe_eval_unit(expr: str, table: dict, extra: dict | None = None):
         if isinstance(node, ast.Constant):
             if type(node.value) in (int, float):  # excludes bool, complex, str, None
                 return node.value
-            raise ValueError('Error (UE): unsupported literal')
+            raise ValueError('Error (UE): Unsupported literal')
 
         if isinstance(node, ast.Name):
             name = node.id
             if name.startswith('__'):
-                raise ValueError('Error (UE): invalid name')
+                raise ValueError('Error (UE): Invalid name')
             if extra and name in extra:
                 return extra[name]
             if name in table:
                 return table[name]
-            raise NameError(f"name '{name}' is not defined")
+            raise NameError(f"Error (UE): Name '{name}' is not defined")
 
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
             return _UNARY_OPS[type(node.op)](ev(node.operand))
@@ -61,10 +61,10 @@ def safe_eval_unit(expr: str, table: dict, extra: dict | None = None):
             left, right = ev(node.left), ev(node.right)
             if isinstance(node.op, ast.Pow):
                 if type(right) not in (int, float) or abs(right) > _MAX_ABS_EXPONENT:
-                    raise ValueError('Error (UE): invalid exponent')
+                    raise ValueError('Error (UE): Invalid exponent')
             return _BIN_OPS[type(node.op)](left, right)
 
-        raise ValueError(f'Error (UE): unsupported syntax {type(node).__name__}')
+        raise ValueError(f'Error (UE): Unsupported syntax {type(node).__name__}')
 
     return ev(tree)
 

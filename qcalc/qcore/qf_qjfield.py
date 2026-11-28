@@ -380,8 +380,8 @@ class QJField:  # 11422
             self.jf['initial'] = value
         else:
             # | a potential iso datetime string can be between 5-32 characters
-            qdate = QDateTime(value)  # risk
-            if qdate.dt_value is None:
+            qdate = QDateTime.parse(value)  # risk
+            if qdate is None:
                 self.jf['type'] = 'text'  # type='char'
                 self.jf['attrs']['class'] = 'unknown'
                 self.jf['initial'] = value

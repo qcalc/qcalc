@@ -56,38 +56,6 @@ def is_blank(value, *, null_tokens={'none', 'null', 'nan', 'n/a'},
     return False
 
 
-# Numeric conversion API
-#
-# Migration from the previous API:
-#   to_float(value, field_name, required=True)
-#       -> to_float(value, field_name=field_name)
-#   to_float(value, field_name, required=False)
-#       -> as_float(value, field_name=field_name)
-#   as_float(value, field_name, required=False)
-#       -> as_float(value, field_name=field_name)
-#   as_float(value, field_name, required=True)
-#       -> to_float(value, field_name=field_name)
-#   to_number(value, default=..., field_name=..., required=False,
-#             allow_qty=..., strip_commas=...)
-#       -> as_float(value, default=..., field_name=...,
-#                   allow_qty=..., strip_commas=...)
-#   to_number(..., required=True)
-#       -> to_float(value, field_name=..., allow_qty=...,
-#                   strip_commas=...)
-#   to_cast(value, field_name, cast=float, required=False)
-#       -> as_float(value, field_name=field_name)
-#   to_cast(value, field_name, cast=float, required=True)
-#       -> to_float(value, field_name=field_name)
-#   to_cast(..., cast=int)
-#       -> int(to_float(...)) or int(as_float(...)) as appropriate.
-#
-# Parsing behavior changes intentionally:
-#   * to_float() is strict by default: "12.5 kg" is invalid.
-#   * Use extract=True to retain first-number extraction behavior.
-#   * Use strip_commas=True to accept thousands separators.
-#   * Both functions reject bool and treat blank/null-like values as missing.
-
-
 def _coerce_float(value, *, allow_qty=True, strip_commas=False,
                   extract=False, finite=False):
     """Return a float, or None when the value cannot be converted."""
@@ -299,8 +267,8 @@ def str2type(value):
         return num_type(value)
     else:
         # | a potential iso datetime string can be between 5-32 characters
-        qdate = QDateTime(value)
-        if qdate.dt_value is None:
+        qdate = QDateTime.parse(value)
+        if qdate is None:
             return num_type(value)
         elif qdate.is_date:
             return date
@@ -329,20 +297,25 @@ def str2val(text: str, data_type=None, time2val: str = ''):
         return int(text)
     if data_type == str:
         return text
+    if data_type == bool:
+        return bool(text)
 
-    parsed = QDateTime(text).val
-    if data_type == date:
-        if not (isinstance(parsed, date) and not isinstance(parsed, datetime)):
-            raise ValueError(f"Error (S2V): Invalid date value: {text}")
+    qdate_time = QDateTime.parse(text)
+    if qdate_time:
+        parsed = qdate_time.val
+        if data_type == date:
+            if not (isinstance(parsed, date) and not isinstance(parsed, datetime)):
+                raise ValueError(f"Error (S2V): Invalid date value: {text}")
+            return parsed
+        if data_type == datetime:
+            if not isinstance(parsed, datetime):
+                raise ValueError(f"Error (S2V): Invalid datetime value: {text}")
+            return parsed
+        if data_type == dt_time:
+            if not isinstance(parsed, dt_time):
+                raise ValueError(f"Error (S2V): Invalid time value: {text}")
+            return parsed if time2val == '' else time2float(parsed, time2val)
         return parsed
-    if data_type == datetime:
-        if not isinstance(parsed, datetime):
-            raise ValueError(f"Error (S2V): Invalid datetime value: {text}")
-        return parsed
-    if data_type == dt_time:
-        if not isinstance(parsed, dt_time):
-            raise ValueError(f"Error (S2V): Invalid time value: {text}")
-        return parsed if time2val == '' else time2float(parsed, time2val)
     return text
 
 

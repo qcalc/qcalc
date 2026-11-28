@@ -216,10 +216,10 @@ def sig_doc(obj):
         return ""
 
     func_sig = inspect.signature(obj)
-    help_text = f"\nFunction: {obj.__name__}{func_sig}"
+    help_text = f"\nFunction:\n`{obj.__name__}{func_sig}`"
     docstring = inspect.getdoc(obj)
     if docstring:
-        help_text += f"\n\nNote: {docstring}"
+        help_text += f"\n\nBrief:\n{docstring}"
 
     return help_text
 

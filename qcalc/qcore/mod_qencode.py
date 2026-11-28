@@ -234,7 +234,7 @@ class QSerializer:
                 return out
 
         if isinstance(value, str):
-            dt = QDateTime.qc_str_to_datetime(value)
+            dt = QDateTime.parse(value)
             return dt if dt else value
 
         return value

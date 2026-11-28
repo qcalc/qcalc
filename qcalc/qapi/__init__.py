@@ -43,12 +43,12 @@ _api(_TYPES, """
 
 # | Quantities, units and currencies
 from qcore import (
-    Qty, UnitRegistry, QtyRegistry, qconvert, base_dims, prefixes, lmt_desc, QFormatter, QCurrency,
-    isMeasureUnit as is_unit, isMeasureQuantity as is_qty,
+    Qty, Unit, UnitRegistry, QtyRegistry, qconvert, base_dims, prefixes, lmt_desc, QFormatter, QCurrency,
+    isMeasureUnit as is_unit, isMeasureQuantity as is_qty, base2qty
 )
 
 _api('units', """
-    Qty UnitRegistry QtyRegistry qconvert base_dims prefixes lmt_desc QFormatter QCurrency is_unit is_qty
+    Qty UnitRegistry QtyRegistry qconvert base_dims prefixes lmt_desc QFormatter QCurrency is_unit is_qty base2qty
 """)
 
 # | Tables and containers
@@ -158,7 +158,7 @@ def qmodules():
 
 
 qlib_dict = {
-    'q': Qty, 'ureg': UnitRegistry, 'qreg': QtyRegistry, 'qdt': QDateTime, 'dd': DotDict,
+    'q': Qty, 'ureg': UnitRegistry, 'qreg': QtyRegistry, 'qdt': QDateTime, 'dd': DotDict,  # 'Unit':Unit,
     # | 'datetime': datetime.datetime, 'date': datetime.date, 'time': datetime.time,
     # | 'timedelta': datetime.timedelta, 'timezone': datetime.timezone,
     # | 'call': QCals.addr, (circular)

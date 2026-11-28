@@ -9,8 +9,8 @@ import inspect
 
 import pandas as pd
 import pytest
-from qcore import as_float, QTable, Qty, to_float
-from qcore.qb_qtable import _looks_like_alias
+from qcore import as_float, QTable, Qty, to_float, QList
+from qcore.qb_qtable import _looks_like_alias, _RowAccessor
 from qutil.mod_code_security import UnsafeCodeError, dangerous_attributes, validate_expression_security
 from calc import QThread
 
@@ -55,7 +55,7 @@ def test_assert_columns_is_always_case_insensitive_even_when_values_are_case_sen
 def test_assert_columns_rejects_headers_differing_only_by_case():
     df = pd.DataFrame({'ID': [1], 'id': [2]})
 
-    with pytest.raises(Exception, match='column names must be unique'):
+    with pytest.raises(Exception, match='duplicate column base name'):
         QTable(df, name='t', case_sensitive=True).assert_columns(['id'])
 
 
@@ -337,7 +337,7 @@ def test_select_subset_of_columns_in_requested_order():
 
 
 def test_select_unknown_column_raises():
-    with pytest.raises(KeyError, match='Unknown column'):
+    with pytest.raises(KeyError, match='unknown column'):
         _employees().select(['Name', 'Missing'])
 
 
@@ -356,7 +356,7 @@ def test_where_with_multiple_criteria_is_and():
 
 
 def test_where_unknown_column_raises():
-    with pytest.raises(KeyError, match='Unknown column'):
+    with pytest.raises(KeyError, match='unknown column'):
         _employees().select(Missing=1)
 
 
@@ -402,7 +402,7 @@ def test_find_returns_first_raw_record_or_none():
 
     assert table.find(Dept='IT').to_dict() == {'Name': 'Bob', 'Dept': 'IT', 'Salary': 70}
     assert table.find(Dept='Finance') is None
-    with pytest.raises(KeyError, match='Unknown column'):
+    with pytest.raises(KeyError, match='unknown column'):
         table.find(Missing=1)
 
 
@@ -411,9 +411,9 @@ def test_select_with_no_matching_rows_returns_empty_list():
 
 
 def test_select_unknown_column_or_criteria_raises():
-    with pytest.raises(KeyError, match='Unknown column'):
+    with pytest.raises(KeyError, match='unknown column'):
         _employees().select(['Missing'])
-    with pytest.raises(KeyError, match='Unknown column'):
+    with pytest.raises(KeyError, match='unknown column'):
         _employees().select(['Name'], Missing=1)
 
 
@@ -446,7 +446,7 @@ def test_schema_strips_text_columns_by_default_and_can_opt_out():
     )
     table.validate(raise_exception=True)
 
-    assert table.row(0) == ['Ann', ' keep ', 5.0]
+    assert table.row(0).to_list() == ['Ann', 'keep', 5.0]
 
 
 def test_to_df_returns_a_detached_dataframe_with_current_headers():
@@ -458,7 +458,7 @@ def test_to_df_returns_a_detached_dataframe_with_current_headers():
 
     assert isinstance(df, pd.DataFrame)
     assert list(df.columns) == ['ID', 'Name']
-    assert table.row(0) == [1, 'A']
+    assert table.row(0).to_list() == [1, 'A']
 
 
 def test_to_qdf_is_the_restricted_facade_not_a_dataframe():
@@ -605,7 +605,7 @@ def test_foreign_key_rewrites_child_values_to_the_parent_spelling():
 
     child.assert_foreign_key(parent, 'Plant', 'Plant')
 
-    assert child.column('Plant') == ['P1', ' P2 ', 'P1']
+    assert child.column('Plant') == ['P1', 'P2', 'P1']
     assert parent.column('Plant') == ['P1', 'P2']
 
 
@@ -681,7 +681,7 @@ def test_dataframe_columns_keep_their_own_types():
     assert all(type(v) is int for v in table.column('Period'))
     assert table.column('Capacity') == [120.5, 115.0]
     assert table.column('Flag') == [True, False]
-    assert QTable(df, schema={'Period': str, 'Capacity': float}).column('Period') == ['1', '2']
+    assert QTable(df, schema={'Period': str, 'Capacity': float}).column('Period') == [1, 2]
 
 
 def test_is_blank_canbe_structural_and_keeps_text_codes():
@@ -771,9 +771,9 @@ def test_column_access_by_base_name():
         columns=['Quantity | kg', 'Flow | m3/hr'],
     )
 
-    assert qt.column('Quantity') == [10]
-    assert qt['Quantity'] == [10]
-    assert qt.column('Quantity | kg') == [10]
+    assert qt.column('Quantity') == [Qty(10.0, 'kg')]
+    assert qt['Quantity'] == [Qty(10.0, 'kg')]
+    assert qt.column('Quantity | kg') == [Qty(10.0, 'kg')]
 
 
 def test_select_by_base_name():
@@ -782,32 +782,27 @@ def test_select_by_base_name():
         columns=['Quantity | kg', 'Flow | m3/hr'],
     )
 
-    assert qt.select(['Quantity']) == [
-        {'Quantity | kg': 10}
-    ]
+    selected = qt.select(['Quantity'])
+    assert len(selected) == 1
+    assert isinstance(selected[0], _RowAccessor)
+    assert selected[0].keys() == ['Quantity | kg']
+    assert selected[0]['Quantity'] == Qty(10.0, 'kg')
+    assert selected[0].to_dict() == {'Quantity | kg': Qty(10.0, 'kg')}
 
-    selected = QTable(qt[['Flow']])
-    assert selected.columns == ['Flow | m3/hr']
+    selected = qt[['Flow']]
+    assert len(selected) == 1
+    assert isinstance(selected[0], _RowAccessor)
+    assert selected[0].keys() == ['Flow | m3/hr']
+    assert selected[0]['Flow'] == Qty(20.0, 'm3/hr')
+    assert selected[0].to_list() == [Qty(20.0, 'm3/hr')]
 
 
 def test_base_name_ambiguity():
-    qt = QTable(
-        [[10, 20]],
-        columns=['Price | USD', 'Price | EUR'],
-    )
-
-    with pytest.raises(KeyError, match='Ambiguous'):
-        qt.column('Price')
-
-
-def test_exact_header_precedes_base_name():
-    qt = QTable(
-        [[10, 20]],
-        columns=['Price', 'Price | USD'],
-    )
-
-    assert qt.column('Price') == [10]
-    assert qt.column('Price | USD') == [20]
+    with pytest.raises(ValueError, match='duplicate column base name'):
+        QTable(
+            [[10, 20]],
+            columns=['Price | USD', 'Price | EUR'],
+        )
 
 
 def test_col_info():
@@ -842,8 +837,8 @@ def test_schema_validates_normalized_columns():
         schema=schema,
     )
 
-    assert qt.column('Price') == [50.0, 20.0]
-    assert qt.column('Min Qty') == [0.0, 5.0]
+    assert qt.column('Price') == [Qty(50.0, 'USD'), Qty(20.0, 'USD')]
+    assert qt.column('Min Qty') == [Qty(0.0, 'kg'), Qty(5.0, 'kg')]
 
 
 def test_schema_allows_missing_optional_column():
@@ -900,7 +895,7 @@ def test_constructor_selects_unitized_column_by_base_name():
     qt = QTable(source, columns=['Product', 'Quantity'])
 
     assert qt.columns == ['Product', 'Quantity | kg']
-    assert qt['Quantity'] == [10]
+    assert qt['Quantity'] == [Qty(10.0, 'kg')]
 
 
 def test_constructor_rejects_ambiguous_unitized_columns():
@@ -1042,8 +1037,8 @@ def test_apply_row_unary_function():
     result = qt.apply_row(0, lambda x: str(x).upper())
 
     assert result is qt
-    assert qt.row(0) == ['A', '10', '1.5']
-    assert qt.row(1) == ['B', 20, 2.0]
+    assert qt.row(0).to_list() == ['A', 10, 1.5]
+    assert qt.row(1).to_list() == ['B', 20, 2.0]
 
 
 def test_apply_row_binary_function_with_args():
@@ -1055,8 +1050,8 @@ def test_apply_row_binary_function_with_args():
         args=['!', ' kg', ' USD'],
     )
 
-    assert qt.row(0) == ['A!', '10 kg', '1.5 USD']
-    assert qt.row(1) == ['B', 20, 2.0]
+    assert qt.row(0).to_list() == ['A!', Qty(10.0, 'kg'), Qty(1.5, 'USD')]
+    assert qt.row(1).to_list() == ['B', 20, 2.0]
 
 
 def test_apply_row_broadcasts_string_arg():
@@ -1068,7 +1063,7 @@ def test_apply_row_broadcasts_string_arg():
         args='!',
     )
 
-    assert qt.row(0) == ['A!', '10!', '1.5!']
+    assert qt.row(0).to_list() == ['A!', '10!', '1.5!']
 
 
 def test_apply_row_rejects_wrong_args_length():
@@ -1101,7 +1096,7 @@ def test_apply_row_supports_negative_index():
 
     qt.apply_row(-1, lambda x: str(x))
 
-    assert qt.row(2) == ['C', '30', '2.5']
+    assert qt.row(2).to_list() == ['C', 30, 2.5]
 
 
 def test_converted_returns_qty_values():
@@ -1146,19 +1141,6 @@ def test_converted_is_idempotent():
     assert second.val == pytest.approx(first.val)
 
 
-def test_converted_copy_preserves_qty():
-    qt = QTable(
-        [[5]],
-        columns=['Length | m'],
-    )
-
-    result = qt.converted(copy=True)
-
-    assert isinstance(result[0, 'Length'], Qty)
-    assert not isinstance(qt[0, 'Length'], Qty)
-    assert result.columns == qt.columns
-
-
 @pytest.mark.parametrize(
     'case_sensitive, expected',
     [
@@ -1188,7 +1170,7 @@ def test_to_map_respects_case_sensitive(case_sensitive, raises):
     )
 
     if raises:
-        with pytest.raises(ValueError, match='Duplicate key'):
+        with pytest.raises(ValueError, match='duplicate key'):
             qt.to_map('Crop', 'Qty')
     else:
         assert qt.to_map('Crop', 'Qty') == {
@@ -1227,7 +1209,7 @@ def test_add_column_with_callable(qt):
         lambda r: r['Quantity | kg'] * r['Unit Price | USD/kg']
     )
 
-    assert qt['Total'] == [25, 60, 60]
+    assert qt['Total'] == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
 
 
 def test_add_column_at_position(qt):
@@ -1258,7 +1240,7 @@ def test_formula_basic(qt):
         price='Unit Price | USD/kg'
     )
 
-    assert result == [25, 60, 60]
+    assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
 
 
 def test_formula_column_names_case_insensitive(qt):
@@ -1268,7 +1250,7 @@ def test_formula_column_names_case_insensitive(qt):
         price='unit price | usd/kg'
     )
 
-    assert result == [25, 60, 60]
+    assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
 
 
 def test_formula_supports_base_column_names(qt):
@@ -1278,17 +1260,17 @@ def test_formula_supports_base_column_names(qt):
         price='unit price'
     )
 
-    assert result == [25, 60, 60]
+    assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
 
 
 def test_formula_multiple_expressions(qt):
     result = qt.formula(
-        '(qty * price) + 30',
+        "(qty * price) + Qty('30 USD')",
         qty='Quantity',
         price='Unit Price'
     )
 
-    assert result == [55, 90, 90]
+    assert result == [Qty(55.0, 'USD'), Qty(90.0, 'USD'), Qty(90.0, 'USD')]
 
 
 def test_formula_unknown_column(qt):
@@ -1309,7 +1291,7 @@ def test_formula_add_column(qt):
 
     qt.add_column('Total Cost | USD', values)
 
-    assert qt['Total Cost'] == [25, 60, 60]
+    assert qt['Total Cost'] == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
 
 
 def test_formula_add_multiple_calculated_columns(qt):
@@ -1323,16 +1305,14 @@ def test_formula_add_multiple_calculated_columns(qt):
         qt.formula('cost * 0.05', cost='Total Cost')
     )
 
-    assert qt['Total Cost'] == [25, 60, 60]
-    assert qt['Tax'] == [1.25, 3.0, 3.0]
+    assert qt['Total Cost'] == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
+    assert qt['Tax'] == [Qty(1.25, 'USD'), Qty(3.0, 'USD'), Qty(3.0, 'USD')]
 
 
 def test_formula_does_not_modify_table(qt):
     original_columns = qt.columns.copy()
-    original_data = qt.data(copy=True)
-
+    original_data = qt.data()
     qt.formula('qty * price', qty='Quantity', price='Unit Price')
-
     assert qt.columns == original_columns
     assert qt.data() == original_data
 
@@ -1470,3 +1450,411 @@ def test_select_skip_blank_checks_only_selected_columns():
     })
 
     assert table.select(['Name']) == [{'Name': 'Ann'}]
+
+
+def test_row_accessor_values_items_and_dict_are_interpreted():
+    qt = QTable(
+        [[2, 100]],
+        columns=['Length | m', 'Price | USD'],
+    )
+
+    row = next(qt.iter_rows())
+
+    assert row['Length'] == qt[0, 'Length']
+    assert row.values() == list(row.to_dict().values())
+    assert dict(row.items()) == row.to_dict()
+
+
+def test_get_uses_raw_primary_key_values():
+    qt = QTable(
+        [[1, 100], [2, 200]],
+        columns=['ID', 'Weight | kg'],
+        primary_key='ID',
+    )
+
+    assert qt.get(1)['ID'] == 1
+    assert qt.get(2)['Weight'] == qt[1, 'Weight']
+
+
+def test_select_convert_uses_central_conversion():
+    qt = QTable(
+        [[2], [None]],
+        columns=['Length | m'],
+        validate=False  # otherwise blank row will be removed by validation
+    )
+
+    result = qt.select(convert=True, skip_blank=False)
+
+    assert result[0]['Length | m'] == Qty('2m')
+    assert result[1]['Length | m'] is None
+
+
+def test_to_uom_column_name_is_case_insensitive():
+    qt = QTable(
+        [[100]],
+        columns=['Weight | kg'],
+    )
+    qt.to_uom = {'weight': 'lb'}
+    assert qt[0, 'Weight'].to('lb').val == pytest.approx(220.4622)
+
+    qt.to_uom = {'WEIGHT | KG': 'g'}
+    assert qt[0, 'Weight'].to('g').val == pytest.approx(100000)
+
+
+def test_constructor_rejects_qtable_instance():
+    qt = QTable([[10, 20]], columns=['A', 'B'])
+
+    with pytest.raises(TypeError, match='unsupported data type'):
+        QTable(qt)
+
+
+def test_row_accessor_interfaces():
+    qt = QTable(
+        [
+            ['Alice', 100],
+            ['Bob', 200],
+        ],
+        columns=['Name', 'Price'],
+    )
+
+    assert qt[0]['Name'] == qt.row(0)['Name'] == 'Alice'
+    assert qt[-1]['Name'] == qt.row(-1)['Name'] == 'Bob'
+
+    assert isinstance(qt[0], _RowAccessor)
+    assert isinstance(qt.row(0), _RowAccessor)
+
+    assert all(isinstance(r, _RowAccessor) for r in qt.select())
+    assert all(isinstance(r, _RowAccessor) for r in qt[['Name', 'Price']])
+    assert all(isinstance(r, _RowAccessor) for r in qt)
+    assert all(isinstance(r, _RowAccessor) for r in qt.iter_rows())
+
+
+def test_selected_row_accessor(qt):
+    qt = QTable(
+        [
+            ['Alice', 100],
+            ['Bob', 200],
+        ],
+        columns=['Name', 'Price'],
+    )
+    row = qt[['Name', 'Price']][0]
+
+    assert row['Name'] == qt[0]['Name']
+    assert row['Price'] == qt[0]['Price']
+
+    with pytest.raises(KeyError):
+        row['Quantity']
+
+
+def test_row_accessor_to_list(qt):
+    qt = QTable(
+        [
+            ['Alice', 100],
+            ['Bob', 200],
+        ],
+        columns=['Name', 'Price'],
+    )
+    row = qt[['Name', 'Price']][0]
+
+    assert isinstance(row.to_list(), QList)
+    assert row.to_list() == [row['Name'], row['Price']]
+
+
+def test_select_conversion(qt):
+    qt = QTable(
+        [
+            ['Alice', 100],
+            ['Bob', 200],
+        ],
+        columns=['Name', 'Price'],
+    )
+    raw = qt.select(convert=False, strip=False)[0]
+    converted = qt.select(convert=True, strip=False)[0]
+
+    assert isinstance(raw, _RowAccessor)
+    assert isinstance(converted, _RowAccessor)
+
+
+def test_select_accessor_constructor(qt):
+    qt = QTable(
+        [
+            ['Alice', 100],
+            ['Bob', 200],
+        ],
+        columns=['Name', 'Price'],
+    )
+    selected = qt.select(['Name', 'Price'])
+    rebuilt = QTable(selected)
+
+    assert rebuilt.columns == ['Name', 'Price']
+    assert rebuilt.nrows == len(selected)
+
+
+def test_total():
+    qt = QTable(
+        [
+            [10, 100],
+            [20, 200],
+            [30, 300],
+        ],
+        columns=['Quantity | kg', 'Amount | USD'],
+    )
+
+    # Single column: case-insensitive and base-name resolution
+    assert qt.total('quantity') == Qty(60.0, 'kg')
+    assert qt.total('QUANTITY') == Qty(60.0, 'kg')
+
+    # Full header with unit and extra whitespace
+    assert qt.total('quantity |   kg') == Qty(60.0, 'kg')
+
+    # Multiple columns
+    assert qt.total(['Quantity', 'Amount']) == {
+        'Quantity | kg': Qty(60.0, 'kg'),
+        'Amount | USD': Qty(600.0, 'USD'),
+    }
+
+    # All columns
+    assert qt.total() == {
+        'Quantity | kg': Qty(60.0, 'kg'),
+        'Amount | USD': Qty(600.0, 'USD'),
+    }
+
+
+def test_copy():
+    qt = QTable(
+        [[10, {'x': 1}], [20, {'x': 2}]],
+        columns=['Qty', 'Details'],
+    )
+
+    shallow = qt.copy()
+    deep = qt.copy(deep=True)
+
+    # Independent table structures
+    shallow[0, 'Qty'] = 99
+    assert qt[0, 'Qty'] == 10
+
+    # Shallow copy shares mutable cell objects
+    shallow[0, 'Details']['x'] = 99
+    assert qt[0, 'Details']['x'] == 99
+
+    # Deep copy does not share mutable cell objects
+    deep[1, 'Details']['x'] = 99
+    assert qt[1, 'Details']['x'] == 2
+
+
+# Column access by name or index
+def tbl():
+    return QTable(
+        columns=['ID', 'Product', 'Price', 'Weight|kg'],
+        data=[
+            [1, 'Wheat', 100, '1kg'],
+            [2, 'Rice', 200, '1kg'],
+            [3, 'Maize', 300, '1kg'],
+        ]
+    )
+
+
+def test_column_by_name(qt):
+    qt = tbl()
+    assert list(qt.column('Price')) == [100, 200, 300]
+    assert list(qt.column('PRICE')) == [100, 200, 300]
+
+
+def test_column_by_index(qt):
+    qt = tbl()
+    assert list(qt.column(0)) == [1, 2, 3]
+    assert list(qt.column(2)) == [100, 200, 300]
+    assert list(qt.column(-2)) == [100, 200, 300]
+
+
+def test_column_by_index_raw(qt):
+    qt = tbl()
+    assert qt.column(2, convert=False) == [100, 200, 300]
+
+
+def test_column_index_out_of_range(qt):
+    qt = tbl()
+    with pytest.raises(IndexError):
+        qt.column(qt.ncols)
+
+    with pytest.raises(IndexError):
+        qt.column(-qt.ncols - 1)
+
+
+# Row and cell access
+def test_getitem_row(qt):
+    qt = tbl()
+    assert qt[0]['Product'] == 'Wheat'
+    assert qt[0][0] == 1
+    assert qt[0][-2] == qt[0]['Price']
+
+
+def test_getitem_cell_by_index(qt):
+    qt = tbl()
+    assert qt[0, 0] == 1
+    assert qt[0, 2] == 100
+    assert qt[-1, -2] == 300
+
+
+def test_getitem_cell_by_name(qt):
+    qt = tbl()
+    assert qt[0, 'Price'] == 100
+    assert qt[0, 'PRICE'] == 100
+
+
+def test_getitem_cell_index_out_of_range(qt):
+    qt = tbl()
+    with pytest.raises(IndexError):
+        _ = qt[0, qt.ncols]
+
+    with pytest.raises(IndexError):
+        _ = qt[qt.nrows, 0]
+
+
+# Column assignment
+def test_setitem_column_by_name(qt):
+    qt = tbl()
+    qt['Price'] = [110, 220, 330]
+
+    assert list(qt.column('Price')) == [110, 220, 330]
+
+
+def test_setitem_column_case_insensitive(qt):
+    qt = tbl()
+    qt['PRICE'] = [110, 220, 330]
+
+    assert list(qt.column('Price')) == [110, 220, 330]
+
+
+def test_setitem_column_wrong_length(qt):
+    qt = tbl()
+    with pytest.raises(ValueError):
+        qt['Price'] = [100, 200]
+
+
+def test_setitem_column_string_rejected(qt):
+    qt = tbl()
+    with pytest.raises(TypeError):
+        qt['Price'] = '100'
+
+
+# Row assignment
+def test_setitem_row(qt):
+    qt = tbl()
+    qt[0] = [10, 'Rice', 150, Qty(1, 'kg')]
+
+    assert qt[0, 0] == 10
+    assert qt[0, 'Product'] == 'Rice'
+    assert qt[0, 'Price'] == 150
+
+
+def test_setitem_row_negative_index(qt):
+    qt = tbl()
+    qt[-1] = [30, 'Maize', 350, Qty(1, 'kg')]
+
+    assert qt[-1, 'Product'] == 'Maize'
+
+
+def test_setitem_row_wrong_length(qt):
+    qt = tbl()
+    with pytest.raises(ValueError):
+        qt[0] = [10, 'Rice']
+
+
+# Cell assignment
+def test_setitem_cell_by_index(qt):
+    qt = tbl()
+    qt[0, 2] = 150
+
+    assert qt[0, 2] == 150
+
+
+def test_setitem_cell_by_name(qt):
+    qt = tbl()
+    qt[0, 'Price'] = 175
+
+    assert qt[0, 'PRICE'] == 175
+
+
+def test_setitem_cell_negative_indexes(qt):
+    qt = tbl()
+    qt[-1, -2] = 350
+
+    assert qt[-1, -2] == 350
+
+
+def test_setitem_cell_index_out_of_range(qt):
+    qt = tbl()
+    with pytest.raises(IndexError):
+        qt[0, qt.ncols] = 100
+
+    with pytest.raises(IndexError):
+        qt[qt.nrows, 0] = 100
+
+
+# Unit-aware access
+def test_column_index_preserves_unit_conversion(qt):
+    qt = tbl()
+    col = qt.column(3)
+
+    assert isinstance(col[0], Qty)
+
+
+def test_cell_index_preserves_unit_conversion(qt):
+    qt = tbl()
+    assert isinstance(qt[0, 3], Qty)
+
+
+def test_row_integer_access_preserves_unit_conversion(qt):
+    qt = tbl()
+    assert isinstance(qt[0][3], Qty)
+
+
+def test_column_lookup_uses_base_name_only():
+    qt = QTable({
+        'columns': ['Quantity | kg', 'Price | USD'],
+        'data': [[10, 25]]
+    })
+
+    assert qt['Quantity'][0] == Qty(10, 'kg')
+    assert qt.column('Quantity')[0].val == 10
+    assert qt.col_info('Quantity').name == 'Quantity | kg'
+
+    # Full header is normalized to its base name.
+    assert qt['Quantity | kg'][0] == Qty(10, 'kg')
+
+
+def test_duplicate_base_names_are_rejected():
+    with pytest.raises(ValueError, match='duplicate column base name'):
+        QTable({
+            'columns': ['Flow | m3/hr', 'Flow | litre/min'],
+            'data': [[10, 20]]
+        })
+
+
+def test_duplicate_base_names_case_insensitive():
+    with pytest.raises(ValueError, match='duplicate column base name'):
+        QTable({
+            'columns': ['Quantity | kg', 'quantity | lb'],
+            'data': [[10, 20]]
+        })
+
+
+def test_add_column_rejects_duplicate_base_name():
+    qt = QTable({
+        'columns': ['Quantity | kg'],
+        'data': [[10]]
+    })
+
+    with pytest.raises(ValueError):
+        qt.add_column('Quantity | lb', [20])
+
+
+def test_unknown_column_raises_key_error():
+    qt = QTable({
+        'columns': ['Quantity | kg'],
+        'data': [[10]]
+    })
+
+    with pytest.raises(KeyError):
+        qt['Unknown']

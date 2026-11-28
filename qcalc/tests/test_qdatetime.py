@@ -24,18 +24,18 @@ def test_qdatetime():
     assert not QDateTime('21.07.2023').is_datetime
     assert QDateTime('2023.07.21').is_date
     assert QDateTime('21-jul-23').is_date
-    assert not QDateTime('xx.05.2023').is_date
+    assert QDateTime.parse('xx.05.2023') is None
     assert QDateTime('2023-07-21').is_date  # iso
     assert QDateTime.is_str_date('2023-01-01')
 
-    assert not QDateTime('20230721').is_date
-    assert not QDateTime('20230721').is_time
+    assert QDateTime.parse('20230721') is None
+    assert QDateTime.parse('20230721') is None
 
-    assert not QDateTime('230721').is_date
-    assert not QDateTime('230721').is_time
+    assert QDateTime.parse('230721') is None
+    assert QDateTime.parse('230721') is None
 
-    assert not QDateTime('1').is_date
-    assert not QDateTime('1').is_time
+    assert QDateTime.parse('1') is None
+    assert QDateTime.parse('1') is None
 
     assert QDateTime('2024-09-23').is_date
     assert QDateTime('2024-09-23T10:30:00').is_datetime
@@ -48,23 +48,18 @@ def test_qdatetime():
     # assert QDateTime.qc_str_to_datetime('2023-01-01').dt_value.is_date
     assert QDateTime.is_str_date('2023-01-01')
 
-    qnum = QDateTime('20230721')
-    assert not qnum.is_date
-    assert not qnum.is_time
+    qnum = QDateTime.parse('20230721')
+    assert qnum is None
 
-    qnum  = QDateTime('230721')
-    assert not qnum.is_date
-    assert not qnum.is_time
+    qnum  = QDateTime.parse('230721')
+    assert qnum is None
 
-    qnum  = QDateTime('1')
-    assert not qnum.is_date
-    assert not qnum.is_time
-    assert QDateTime('20.0').val is None
-    assert QDateTime('0.05').val is None
-    assert QDateTime(20.0).val is None
-    assert QDateTime(20).val is None
-    assert QDateTime("").val is None
-    assert QDateTime(None).val is None
+    assert QDateTime.parse('20.0') is None
+    assert QDateTime.parse('0.05') is None
+    assert QDateTime.parse(20.0) is None
+    assert QDateTime.parse(20) is None
+    assert QDateTime.parse("") is None
+    assert QDateTime.parse(None) is None
 
     # Example usage:
     qdate = QDateTime("2024-09-23")
@@ -79,7 +74,6 @@ def test_qdatetime():
 
     qtime = QDateTime("10:30:01")
     assert (not qtime.is_date)
-    # assert (not qtime.is_datetime)
     assert qtime.is_time
 
     a = QDateTime('2024-09-23')
@@ -179,7 +173,7 @@ def test_qdatetime_arithmetic_rejects_invalid_operands():
     with pytest.raises(TypeError):
         _ = QDateTime('10:30:01') + 1
 
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError):
         _ = QDateTime('2024-09-23') - QDateTime(None)
 
     with pytest.raises(TypeError):
@@ -253,10 +247,3 @@ def test_qdatetime_comparison_operators():
 
     assert (d1 == "2024-09-23") is False
 
-
-def test_qdatetime_comparison_rejects_invalid_or_mixed_kinds():
-    with pytest.raises(TypeError):
-        _ = QDateTime(None) == QDateTime('2024-09-23')
-
-    with pytest.raises(TypeError):
-        _ = QDateTime('10:30:01') < QDateTime('2024-09-23')

@@ -1,4 +1,4 @@
-__version__ = "v1.6.23.716-rc"  # @2026.11.26
+__version__ = "v1.6.23.717-rc"  # @2026.11.26
 __author__ = "Debasish C Saha"
 __version_info__ = tuple(
     [
@@ -16,3 +16,4 @@ sitemap_lastmod = {
     "cat": "2026-11-13",
     "qty": "2026-11-13",
 }
+

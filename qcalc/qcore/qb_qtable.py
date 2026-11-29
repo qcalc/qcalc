@@ -867,12 +867,6 @@ class QTable():
 
         return QList([self._value(idx, value) for value in values])
 
-    # def actual_name(self, name):
-    #     """Return the actual name of a column"""
-    #     idx = self._index(name)
-    #     actual = self._columns[idx]
-    #     return idx, actual
-
     def col_info(self, name) -> ColumnInfo:
         """Return metadata for a column resolved by base name.
 
@@ -2145,3 +2139,36 @@ class QTable():
             return next(iter(result.values()), 0)
 
         return result
+
+    def transpose(self, col_title="Attribute", row_title="Record", max_rows=10):
+        """Transpose rows into columns, using title as the first column header.
+
+        The number of rows must be less than max_rows.
+        """
+        max_rows = min(max_rows, len(self._data), qconst.TABLE_MAX_COLS - 1)
+        max_rows = max(max_rows, 0)
+        if type(max_rows) is not int or max_rows < 0:
+            raise ValueError('max_rows must be a positive integer')
+
+        if self.nrows > max_rows:
+            raise ValueError(
+                f'{self.name}: cannot transpose {self.nrows} rows; '
+                f'must be <= {max_rows}'
+            )
+
+        columns = (
+            [col_title] + ([row_title] if self.nrows == 1
+                           else [f'{row_title} {i}' for i in range(1, self.nrows + 1)])
+        )
+
+        data = [
+            [col] + [row[i] for row in self._data]
+            for i, col in enumerate(self._columns)
+        ]
+
+        return QTable(
+            {'columns': columns, 'data': data},
+            name=self.name,
+            validate=False,
+            case_sensitive=self.case_sensitive,
+        )

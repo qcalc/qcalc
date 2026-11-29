@@ -15,6 +15,8 @@ def qconvert(x, uom=None, data_type=None):
     value. Other text is returned with surrounding whitespace removed, and
     non-text input is returned unchanged.
     """
+    if data_type == str:  # 2 -> '2'
+        return str(x)
     if data_type == Qty:
         return Qty(x) if uom is None else Qty(x, uom)
 

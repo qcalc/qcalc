@@ -541,8 +541,8 @@ def test_schema_dict_reports_the_required_rule():
     table = QTable({'columns': ['a', 'b'], 'data': []},
                    schema={'a': str, 'b': {'type': float, 'required': False}})
 
-    assert table.schema_dict() == {'a': {'type': 'string', 'required': True},
-                                   'b': {'type': 'number', 'required': False}}
+    assert table.schema_dict() == {'a': {'type': 'str', 'required': True},
+                                   'b': {'type': 'float', 'required': False}}
 
 
 def test_validate_true_is_the_default_and_false_defers_checks():
@@ -2144,3 +2144,45 @@ def test_formula_skip_blank_false_raises():
             quantity=col('Quantity'),
             rate=[10, 20, 30]
         )
+
+
+def test_transpose():
+    qt = QTable(
+        [
+            ['Apple', 10, 5],
+            ['Orange', 20, 3],
+        ],
+        columns=['Item', 'Price', 'Qty']
+    )
+
+    result = qt.transpose('Value', max_rows=3)
+
+    assert result.columns == ['Value', 'Record 1', 'Record 2']
+    assert result.raw() == [
+        ['Item', 'Apple', 'Orange'],
+        ['Price', 10, 20],
+        ['Qty', 5, 3],
+    ]
+
+
+def test_transpose_single_row():
+    qt = QTable(
+        [['Apple', 10, 5]],
+        columns=['Item', 'Price', 'Qty']
+    )
+
+    result = qt.transpose('Value', max_rows=2)
+
+    assert result.columns == ['Value', 'Record']
+    assert result.raw() == [
+        ['Item', 'Apple'],
+        ['Price', 10],
+        ['Qty', 5],
+    ]
+
+
+def test_transpose_row_limit():
+    qt = QTable([[1], [2], [3]], columns=['A'])
+
+    with pytest.raises(ValueError):
+        qt.transpose('Value', max_rows=2)

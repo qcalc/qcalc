@@ -2186,3 +2186,27 @@ def test_transpose_row_limit():
 
     with pytest.raises(ValueError):
         qt.transpose('Value', max_rows=2)
+
+def test_row_conversion_without_validation():
+    qt = QTable(
+        [['123']],
+        columns=['Count'],
+        schema={'Count': 'int'},
+        validate=False,
+    )
+
+    assert isinstance(qt._data[0][0], str)
+    assert qt.row(0)['Count'] == 123
+    assert isinstance(qt.row(0)['Count'], int)
+
+
+def test_row_conversion_with_validation():
+    qt = QTable(
+        [['123']],
+        columns=['Count'],
+        schema={'Count': 'int'},
+        validate=True,
+    )
+
+    assert isinstance(qt._data[0][0], int)
+    assert qt.row(0)['Count'] == 123

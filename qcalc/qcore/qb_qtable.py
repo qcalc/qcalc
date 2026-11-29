@@ -39,7 +39,7 @@ def _pack_key(values):
 
 
 def _col_spec(raw):
-    return {'type': raw} if isinstance(raw, type) else dict(raw)
+    return {'type': raw} if not isinstance(raw, dict) else dict(raw)
 
 
 def _col_spec_type(spec, name='table', col=''):
@@ -205,13 +205,13 @@ class ColumnInfo:
     def convert(self, value, to_uom=None):
         """Convert a value using the column unit and optional target unit."""
         if isinstance(value, Qty):
-            qc = value
+            qc = value if to_uom is None else Qty(value, to_uom)
         else:
-            qc = qconvert(value, self.uom, data_type=self.col_schema.get('type'))
-
-        if to_uom and self.uom:
-            qc = Qty(qc, to_uom)
-
+            typ = _col_spec_type(self.col_schema)
+            qc = qconvert(value, self.uom, data_type=typ)
+            # qc = qconvert(value, self.uom, data_type=self.col_schema.get('type'))
+            if to_uom and self.uom:
+                qc = Qty(qc, to_uom)
         return qc
 
     def with_name(self, base_name):

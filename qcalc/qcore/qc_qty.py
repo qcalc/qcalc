@@ -62,9 +62,14 @@ class Qty(MQty):
             elif arg_cnt == 2 and isinstance(args[0], self.__class__) and isinstance(args[1], str):  # | h)
                 # deb@03.07.24
                 tounit = args[1]
-                temp = args[0].to(tounit)
-                self.value = temp.value
-                self.unit = temp.unit
+                if args[0].uom.lower() == tounit.lower():  # deb@29.11.26
+                    # already in target unit: skip conversion
+                    self.value = args[0].value
+                    self.unit = args[0].unit
+                else:
+                    temp = args[0].to(tounit)
+                    self.value = temp.value
+                    self.unit = temp.unit
             else:  # | (a) or (b) or (g) Qty
                 super().__init__(*args)
 

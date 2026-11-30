@@ -15,7 +15,7 @@ from qutil.mod_basic import (
     docstring_to_html, fchoices, iif, joinx, key_val, nzs, parameter_values, replace_parameter_values,
     replace_variables, replace_words, show_when, showhide_condition, sort_by_val, truncate, when_show, xpr_coeffs,
 )
-from qcore.qd_basic import css2floats, css2ints, css2set, css2values, nzv, vals2css
+from qcore.qd_data import css2floats, css2ints, css2set, css2values, nzv, vals2css
 
 
 def test_when_show_value_to_fields():

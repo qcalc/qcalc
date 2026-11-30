@@ -7,9 +7,9 @@ import operator
 import numpy as np
 from functools import lru_cache
 from types import MappingProxyType
-from qcore.qc_mbase import _base_names, _conv_names, _base_categories, _unit_operators, lmt_desc, dim_to_bname, _prefixes
-from qcore.qc_munit import MeasureUnit, isMeasureUnit
-from qcore.qc_units_subset import UNITS_SUBSET_KEYS
+from .qc_mbase import _base_names, _conv_names, _base_categories, _unit_operators, lmt_desc, dim_to_bname, _prefixes
+from .qc_munit import MeasureUnit, isMeasureUnit
+from .qc_units_subset import UNITS_SUBSET_KEYS
 from qutil import iif, to_python_expr, to_user_expr
 
 _BIN_OPS = {

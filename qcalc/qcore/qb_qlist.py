@@ -2,43 +2,9 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import operator
-from .qc_qty import Qty
-from .qd_data import str2val
+from .qd_data import qconvert
 
 __all__ = ['QList', 'qconvert']
-
-
-def qconvert(x, uom=None, data_type=None):
-    """Convert recognizable text into a calculator value.
-
-    Numeric, quantity, date, and time text is converted to the corresponding
-    value. Other text is returned with surrounding whitespace removed, and
-    non-text input is returned unchanged.
-    """
-    if data_type == str:  # 2 -> '2'
-        return str(x)
-    if data_type == Qty:
-        return Qty(x) if uom is None else Qty(x, uom)
-
-    if uom is None:
-        if not isinstance(x, str):  # 5 or Qty or date or bool
-            return x
-
-        q = Qty.parse(x)  # '5ft'
-        if q is not None:
-            return q
-
-        return str2val(x, data_type=data_type)  # date string, val string
-    else:
-        q = Qty.parse(f'{x} {uom}')  # '5', 'ft' or 5, 'ft'
-        if q is not None:
-            return q
-
-        q = Qty.parse(x, uom)  # '5ft', 'inch'
-        if q is not None:
-            return q
-        else:
-            raise TypeError(f"Error (QC): Can't convert '{x}' to '{uom}'")
 
 
 class QList(list):

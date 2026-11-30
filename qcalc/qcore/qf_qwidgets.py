@@ -11,7 +11,7 @@ from itertools import count
 from functools import cached_property
 from .qd_df import resize_df
 from .qb_qtable import QTable
-from qcore.qf_anno import is_qtbl, wrap_actions, fullscreen_button
+from .qf_anno import is_qtbl, wrap_actions, fullscreen_button
 from qconst import TOK_ROW, TOK_COL, TOK_TABLE_RESIZE, TOK_TABLE_ED, TOK_TABLE_UPDATE, TOK_ID_PREFIX, TOK_FIELD_SEP
 import re
 

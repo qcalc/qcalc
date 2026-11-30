@@ -660,9 +660,9 @@ def table_sop_scenarios(field_name):
 
 POULTRY_INGREDIENTS_SCHEMA = {
     'Ingredient': str,
-    'Price': _NON_NEGATIVE,
-    'Min Qty': _optional(float, min=0, default=0.0),
-    'Max Qty': _optional(float, min=0),
+    'Price': {'type': 'qty', 'min': 0},
+    'Min Qty': _optional('qty', min=0, default=0),
+    'Max Qty': _optional('qty', min=0),
 }
 POULTRY_NUTRIENT_SPECS_SCHEMA = {
     'Nutrient': str,

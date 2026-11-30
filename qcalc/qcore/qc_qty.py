@@ -4,7 +4,7 @@
 import json
 from functools import lru_cache
 from types import MappingProxyType
-from .qd_basic import css2strs
+from qutil import css2strs
 from .qc_mbase import _base_names, _fps_names, _cgs_names, _base_categories, powers_to_bname_lmt, _unit_operators
 from .qc_units import UnitRegistry, RegistryMeta
 from .qc_mquantity import MeasureQuantity as MQty

@@ -31,7 +31,7 @@ import textwrap
 from dataclasses import dataclass, field
 
 import qconst
-from .qd_basic import css2list
+from .qd_data import css2list
 from .qd_data import is_blank, to_bool
 from qutil.mod_basic import showhide_condition
 from qutil.mod_func import variable_to_title

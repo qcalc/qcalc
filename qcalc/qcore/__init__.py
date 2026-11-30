@@ -13,7 +13,7 @@ from .qc_qty import Qty, QtyRegistry, load_qty, base2qty
 from .qc_units import UnitRegistry
 from .qc_units_subset import *
 
-from .qd_basic import *
+from .qd_data import *
 from .qd_data import *
 from .qd_datetime import *
 from .qd_df import *

@@ -9,10 +9,10 @@ import re
 import numpy as np
 import qconst
 
-from qcore.qc_mbase import _base_names
-from qcore.qc_munit import isMeasureUnit
-from qcore.qc_power import _format_power_expression
-from qcore.qc_units import UnitRegistry
+from .qc_mbase import _base_names
+from .qc_munit import isMeasureUnit
+from .qc_power import _format_power_expression
+from .qc_units import UnitRegistry
 
 
 class MeasureQuantity:

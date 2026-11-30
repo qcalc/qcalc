@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from qutil import sort_by_val, category_slug
-from qcore.qc_power import _format_power_expression
+from .qc_power import _format_power_expression
 import re
 
 _base_names = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd', 'rad', 'sr', 'USD']  # SI, MKS

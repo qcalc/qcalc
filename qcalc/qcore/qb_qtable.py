@@ -8,10 +8,11 @@ in qtbl shape. qdf remains the separate, restricted pandas computation facade.
 """
 
 from dataclasses import dataclass
-from .qd_data import is_blank
+from .qd_data import is_blank, qconvert
 from .qb_df_proxy import qdf
 from .qc_qty import Qty
-from .qb_qlist import QList, qconvert
+from .qd_datetime import QDateTime
+from .qb_qlist import QList
 from .qf_anno import is_qtbl
 from qutil import safe_eval
 import qconst
@@ -25,9 +26,9 @@ from datetime import date, datetime, time as dt_time
 __all__ = ['QTable', 'col']
 
 _TYPE_NAMES = {'int': int, 'float': float, 'str': str, 'bool': bool,
-               'date': date, 'datetime': datetime, 'time': dt_time, 'qty': Qty}
+               'date': date, 'datetime': datetime, 'time': dt_time, 'qty': Qty, 'qdt': QDateTime}
 _TYPE_LABELS = {int: 'int', float: 'float', str: 'str', bool: 'bool',
-                date: 'date', datetime: 'datetime', dt_time: 'time', Qty: 'qty'}
+                date: 'date', datetime: 'datetime', dt_time: 'time', Qty: 'qty', QDateTime: 'qdt'}
 _SPEC_SET = {'type', 'cast', 'required', 'nullable', 'max', 'min', 'choices',
              'default', 'max_length', 'validator', 'strip'}  # set
 _NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
@@ -195,6 +196,7 @@ class ColumnInfo:
     name: str  # actual column name in the table
     base_name: str  # base name after stripping UOM
     col_schema: dict  # column schema
+    data_type: type | None = None
     uom: str | None = None  # unit string, None if no unit
     has_uom: bool = False  # whether unit was present
     index: int = 0  # column index
@@ -202,14 +204,13 @@ class ColumnInfo:
     def __repr__(self):
         return f"ColumnInfo(name={self.name!r}, base={self.base_name!r}, uom={self.uom!r})"
 
-    def convert(self, value, to_uom=None):
+    def convert(self, value, to_uom=None, data_type=None):
         """Convert a value using the column unit and optional target unit."""
         if isinstance(value, Qty):
             qc = value if to_uom is None else Qty(value, to_uom)
         else:
-            typ = _col_spec_type(self.col_schema)
+            typ = self.data_type if data_type is None else data_type
             qc = qconvert(value, self.uom, data_type=typ)
-            # qc = qconvert(value, self.uom, data_type=self.col_schema.get('type'))
             if to_uom and self.uom:
                 qc = Qty(qc, to_uom)
         return qc
@@ -885,14 +886,14 @@ class QTable():
         """
         idx = self._index(name)
         actual = self._columns[idx]
-        # idx, actual = self.actual_name(name)
         base, uom = self.split_column_title_uom(actual)
         col_schema = next(
             (spec for col, spec in self.schema.items()
              if self._normalize_name(col) == self._normalize_name(actual)), {})
         col_schema = _col_spec(col_schema)
-        # uom = col_schema.get('uom', uom)
-        return ColumnInfo(name=actual, base_name=base, col_schema=col_schema, uom=uom, has_uom=bool(uom), index=idx)
+        data_type = _col_spec_type(col_schema, self.name, actual)
+        return ColumnInfo(name=actual, base_name=base, col_schema=col_schema, data_type=data_type,
+                          uom=uom, has_uom=bool(uom), index=idx)
 
     def select(self, cols: None | list = None, where=None, convert=True, *,
                skip_blank=True, skip_header=True, strip=True, **criteria) -> list[_RowAccessor]:
@@ -1063,7 +1064,7 @@ class QTable():
 
         return None
 
-    def _schema_columns(self):
+    def _schema_columns(self, check_required=True):
         """Resolve schema column names to actual table headers."""
         resolved = {}
 
@@ -1072,15 +1073,17 @@ class QTable():
             idx = self._find_index(col)
 
             if idx is None:
-                if spec.get('required', True):
-                    raise ValueError(f'{self.name}: missing required column: {col}')
+                if check_required and spec.get('required', True):
+                    raise ValueError(
+                        f'{self.name}: missing required column: {col}'
+                    )
                 continue
 
             resolved[col] = self._columns[idx]
 
         return resolved
 
-    def _prepare(self, record, schema_columns=None):
+    def _prepare(self, record, schema_columns=None, check=True):
         """Coerce and check one record against the schema; return the prepared record."""
         if not isinstance(record, dict):
             raise TypeError('A row must be a dictionary')
@@ -1104,10 +1107,11 @@ class QTable():
             if is_blank(value):
                 if 'default' in spec:
                     value = rec[actual_col] = deepcopy(spec['default'])
-                if spec.get('required', True) and is_blank(value):
-                    raise ValueError(f'{self.name}: {col} is required')
-                if not spec.get('nullable', True) and is_blank(value):
-                    raise ValueError(f'{self.name}: {col} cannot be blank')
+                if check:
+                    if spec.get('required', True) and is_blank(value):
+                        raise ValueError(f'{self.name}: {col} is required')
+                    if not spec.get('nullable', True) and is_blank(value):
+                        raise ValueError(f'{self.name}: {col} cannot be blank')
                 if is_blank(value):
                     rec[actual_col] = '' if typ is str else None
                 continue
@@ -1115,21 +1119,16 @@ class QTable():
             try:
                 if caster:
                     value = caster(value)
-                elif typ is int and isinstance(value, float):
-                    if value != int(value):
-                        raise ValueError('not a whole number')
-                    value = int(value)
-                elif typ and not isinstance(value, typ):
-                    if typ is bool and isinstance(value, str):
-                        value = value.strip().casefold() in ('1', 'true', 'yes', 'on')
-                    else:
-                        # value = typ(value)
-                        value = qconvert(value, data_type=typ)
+                value = self.col_info(actual_col).convert(value, data_type=typ)
             except Exception as exc:
                 raise ValueError(f'{self.name}: invalid {col}: {value!r} ({exc})') from exc
             rec[actual_col] = value
             if spec.get('strip', typ is str) and isinstance(value, str):
                 value = rec[actual_col] = value.strip()
+
+            if not check:
+                continue
+
             if 'min' in spec or 'max' in spec:
                 actual = self._comparison_value(value, actual_col)
 
@@ -1173,7 +1172,7 @@ class QTable():
                     continue
                 raw = dict(zip(self._columns, values))
                 try:
-                    rows.append(self._prepare(raw, schema_columns))
+                    rows.append(self._prepare(raw, schema_columns, check=True))
                 except Exception as exc:
                     raise ValueError(f'row {i + 1}: {exc}') from exc
 
@@ -2156,14 +2155,25 @@ class QTable():
                 f'must be <= {max_rows}'
             )
 
+        # Work on a detached copy so the original table remains unchanged.
+        source = QTable(
+            self.to_dict(),
+            schema=self.schema,
+            name=self.name,
+            validate=False,
+            case_sensitive=self.case_sensitive,
+        )
+        source.to_uom = deepcopy(self.to_uom)
+        source.converted()
+
         columns = (
-            [col_title] + ([row_title] if self.nrows == 1
+            [col_title] + ([row_title] if source.nrows == 1
                            else [f'{row_title} {i}' for i in range(1, self.nrows + 1)])
         )
 
         data = [
-            [col] + [row[i] for row in self._data]
-            for i, col in enumerate(self._columns)
+            [source.col_info(col).base_name] + list(source.column(i))
+            for i, col in enumerate(source.columns)
         ]
 
         return QTable(

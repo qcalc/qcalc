@@ -8,7 +8,7 @@ import typing
 import pandas as pd
 from .mod_qfile import QFile
 from .qc_qty import Qty
-from qcore.qd_data import to_bool
+from .qd_data import to_bool
 
 logger = logging.getLogger(__name__)
 

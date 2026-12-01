@@ -375,7 +375,7 @@ class QTable():
         """
         self._data = []
         self._columns = []
-        self._to_uom: dict = {}
+        self._to_uom: dict | list | tuple = {}
 
         _missing_cols = []  # local
 
@@ -627,12 +627,10 @@ class QTable():
             return self.to_uom[index] if index < len(self.to_uom) else None
 
         if isinstance(self.to_uom, dict):
-            for name in (info.name, info.base_name):
-                key = self._column_key(name)
-
-                for col, uom in self.to_uom.items():
-                    if isinstance(col, str) and self._column_key(col) == key:
-                        return uom
+            key = self._column_key(info.base_name)
+            for col, uom in self.to_uom.items():
+                if isinstance(col, str) and self._column_key(col) == key:
+                    return uom
 
         return None
 
@@ -670,6 +668,12 @@ class QTable():
                 )
 
             self._base_column_index[key] = i
+
+        # Create metadata objects only when needed or when column count changes.
+        if not hasattr(self, '_col_infos') or len(self._col_infos) != self.ncols:
+            self._col_infos = [self._new_column_info(i) for i in range(self.ncols)]
+        else:
+            self._refresh_column_infos()
 
     def _find_index(self, col):
         """Return the column index by base name, or None if not found."""
@@ -773,7 +777,7 @@ class QTable():
         )
 
     def __setitem__(self, key, value):
-        if isinstance(key, str):
+        if isinstance(key, str):  # column assignment
             idx = self._index(key)
 
             if isinstance(value, (str, bytes)):
@@ -787,9 +791,11 @@ class QTable():
 
             for row, val in zip(self._data, values):
                 row[idx] = val
+
+            self._refresh_column_info(idx)
             return
 
-        if type(key) is int:
+        if type(key) is int:  # row assignment
             if isinstance(value, (str, bytes)):
                 raise TypeError('Expected an iterable of values, not a string')
 
@@ -800,18 +806,22 @@ class QTable():
                 )
 
             self._data[key] = values
+            self._refresh_column_infos()
             return
 
-        if isinstance(key, tuple) and len(key) == 2:
+        if isinstance(key, tuple) and len(key) == 2:  # cell assignment
             row, col = key
 
             if type(row) is int:
                 if type(col) is int:
-                    col = self._columns[col]
-                elif not isinstance(col, str):
+                    idx = col
+                elif isinstance(col, str):
+                    idx = self._index(col)
+                else:
                     raise TypeError('Column must be an integer index or name')
 
-                self._data[row][self._index(col)] = value
+                self._data[row][idx] = value
+                self._refresh_column_info(idx)
                 return
 
         raise TypeError(f'{self.name}: invalid assignment key: {key!r}')
@@ -869,31 +879,62 @@ class QTable():
         return QList([self._value(idx, value) for value in values])
 
     def col_info(self, name) -> ColumnInfo:
-        """Return metadata for a column resolved by base name.
+        """Return the persistent metadata object for a column."""
+        return self._col_infos[self._index(name)]
 
-        Example:
-        >>  info = qt.col_info('Quantity')
-        >>  info.name
-        'Quantity | kg'
-        >>  info.base_name
-        'Quantity'
-        >>  info.uom
-        'kg'
-        >>  info.has_uom
-        True
-        >>  info.index
-        0
-        """
-        idx = self._index(name)
-        actual = self._columns[idx]
+    def _column_info_values(self, index):
+        """Resolve metadata values for a column."""
+        actual = self._columns[index]
         base, uom = self.split_column_title_uom(actual)
+
         col_schema = next(
             (spec for col, spec in self.schema.items()
-             if self._normalize_name(col) == self._normalize_name(actual)), {})
+             if self._normalize_name(col) == self._normalize_name(actual)),
+            {}
+        )
         col_schema = _col_spec(col_schema)
         data_type = _col_spec_type(col_schema, self.name, actual)
-        return ColumnInfo(name=actual, base_name=base, col_schema=col_schema, data_type=data_type,
-                          uom=uom, has_uom=bool(uom), index=idx)
+
+        if not uom:
+            qty_data = self._column_qty_data(index)
+            if qty_data:
+                uom = qty_data[0]
+
+        return actual, base, col_schema, data_type, uom
+
+    def _new_column_info(self, index):
+        """Create the ColumnInfo object for a column."""
+        actual, base, schema, data_type, uom = self._column_info_values(index)
+
+        return ColumnInfo(
+            name=actual,
+            base_name=base,
+            col_schema=schema,
+            data_type=data_type,
+            uom=uom,
+            has_uom=bool(uom),
+            index=index,
+        )
+
+    def _refresh_column_info(self, index):
+        """Update an existing ColumnInfo object in place."""
+        actual, base, schema, data_type, uom = self._column_info_values(index)
+        info = self._col_infos[index]
+
+        info.name = actual
+        info.base_name = base
+        info.col_schema = schema
+        info.data_type = data_type
+        info.uom = uom
+        info.has_uom = bool(uom)
+        info.index = index
+
+        return info
+
+    def _refresh_column_infos(self):
+        """Refresh all existing column metadata objects."""
+        for index in range(self.ncols):
+            self._refresh_column_info(index)
 
     def select(self, cols: None | list = None, where=None, convert=True, *,
                skip_blank=True, skip_header=True, strip=True, **criteria) -> list[_RowAccessor]:
@@ -1178,6 +1219,7 @@ class QTable():
 
             if coerce:
                 self._data = [[r[c] for c in self._columns] for r in rows]
+                self._refresh_column_infos()
 
             if self.primary_key:
                 self.assert_primary_key()
@@ -1242,10 +1284,10 @@ class QTable():
             return
         rename = lambda cols: [rename_map.get(c, c) for c in cols]
         self._columns = rename(self._columns)
-        self._rebuild_column_index()
         self.schema = {rename_map.get(col, col): spec for col, spec in self.schema.items()}
         self.primary_key = rename(self.primary_key)
         self.unique = [rename(spec) for spec in self.unique]
+        self._rebuild_column_index()
 
     def assert_columns(self, required_cols, optional_cols=None,
                        columns_can_grow=True, required_col_uoms=None) -> dict:
@@ -1802,7 +1844,42 @@ class QTable():
             for row in self._data
         ]
         self._data = data
+        self._refresh_column_infos()
         return self
+
+    def _column_qty_data(self, index, unit_hint=None):
+        """Return (unit, parsed Qty values) if the column contains consistent quantities."""
+        unit = unit_hint or ''
+        qtys = [None] * self.nrows
+        has_qty = False
+
+        for i, row in enumerate(self._data):
+            value = row[index]
+
+            if is_blank(value):
+                continue
+
+            try:
+                qty = value if isinstance(value, Qty) else (
+                    Qty.parse(value.strip()) if isinstance(value, str) else None
+                )
+            except (ValueError, TypeError):
+                return None
+
+            if qty is None:
+                return None
+
+            qtys[i] = qty
+            has_qty = True
+
+            uom = str(qty.uom).strip()
+            if uom:
+                if not unit:
+                    unit = uom
+                elif uom != unit:
+                    return None
+
+        return (unit, qtys) if has_qty else None
 
     def normalized(self, formatter=None) -> 'QTable':
         """Normalize table values and headers in place.
@@ -1820,29 +1897,12 @@ class QTable():
         ``formatter(value, unit_hint=<unit>, val_only=True)``.
         """
         qty_cols = {}  # column index -> (unit, [Qty | None] per row)
-        for j in range(len(self._columns)):
-            unit = ''
-            qtys = [None] * len(self._data)
-            has_qty = False
-            for i, row in enumerate(self._data):
-                value = row[j]
-                if is_blank(value):
-                    continue
-                qty = value if isinstance(value, Qty) else (
-                    Qty.parse(value.strip()) if isinstance(value, str) else None)
-                if qty is None:
-                    break
-                qtys[i] = qty
-                has_qty = True
-                uom = str(qty.uom).strip()
-                if uom:
-                    if not unit:
-                        unit = uom
-                    elif uom != unit:
-                        break
-            else:  # loop completes without encountering a break
-                if has_qty:
-                    qty_cols[j] = (unit, qtys)
+        for j, col in enumerate(self._columns):
+            _, header_uom = self.split_column_title_uom(col)
+            qty_data = self._column_qty_data(j, unit_hint=header_uom)
+
+            if qty_data:
+                qty_cols[j] = qty_data
 
         if not qty_cols and formatter is None:
             return self
@@ -1925,6 +1985,7 @@ class QTable():
     def apply_row(self, index, func, args=None):
         results = self._apply(func, self._data[index], args)
         self._data[index] = results
+        self._refresh_column_infos()
         return self
 
     def _column_values(self, expression, *args, **kwargs):
@@ -2001,6 +2062,7 @@ class QTable():
 
         if type(position) is not int:
             raise TypeError('position must be an integer or None')
+        position = max(0, min(position, self.ncols))
 
         # Calculate before modifying the table.
         new_values = self._column_values(expression, *args, **kwargs)
@@ -2012,10 +2074,25 @@ class QTable():
             )
 
         self._columns.insert(position, name)
-        self._rebuild_column_index()
 
         for row, value in zip(self._data, new_values):
             row.insert(position, value)
+
+        # Create metadata for the new column.
+        new_info = self._new_column_info(position)
+
+        # Insert it while preserving existing ColumnInfo objects.
+        self._col_infos.insert(position, new_info)
+
+        # Update indexes of columns following the insertion.
+        for i in range(position + 1, self.ncols):
+            self._col_infos[i].index = i
+
+        # Rebuild only the name-to-index lookup.
+        self._base_column_index = {
+            self._normalize_name(col): i
+            for i, col in enumerate(self._columns)
+        }
 
         return self
 
@@ -2046,7 +2123,7 @@ class QTable():
 
         for row, value in zip(self._data, new_values):
             row[idx] = value
-
+        self._refresh_column_info(idx)
         return self
 
     def formula(self, expression, skip_blank=True, **variables):

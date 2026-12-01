@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from qcore.qf_anno import *
-
+from qcore import str2val
 
 def demo_input__info():
     ptrn = r'^\w{3,5}$'
@@ -171,3 +171,13 @@ def demo_input(
     uuid_input = '12345678-1234-5678-1234-567812345678',
 ):
     return locals()
+
+def demo_str2val(x: str = '5 ft'):
+    t, v = str2val(x)
+    return {'type': t.__name__, 'value': v}
+
+
+def demo_str2val__info():
+    return {
+        'title': 'Demo Str2val',
+    }

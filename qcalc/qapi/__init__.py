@@ -70,12 +70,14 @@ _api('datetime', 'datetime QDateTime QTimezone today now spellnow time2float')
 from qcore import (
     css2floats, css2ints, css2values, css2set, css2dict, css2list, vals2css,
     is_blank, normalize_name, to_float, as_float, to_bool, pct2fraction, val2fraction, nzv,
+    str2type, str2val,
 )
 from qutil import css2strs, iif, joinx, nzs
 
 _api('parsing', """
     css2floats css2ints css2values css2strs css2set css2dict css2list vals2css
     is_blank normalize_name to_float as_float to_bool pct2fraction val2fraction nzv nzs iif joinx minimum
+    str2type str2val
 """)
 
 # | Expressions and variables

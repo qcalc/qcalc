@@ -80,11 +80,18 @@ class Qty(MQty):
     def __str__(self):
         return f'{self.val} {self.uom}'
 
+    # def __cmp__(self, other):
+    #     if other == '' or other is None:
+    #         return 1
+    #     else:
+    #         return super().__cmp__(other)
+
     def __cmp__(self, other):
-        if other == '' or other is None:
+        if other == '':
             return 1
-        else:
-            return super().__cmp__(other)
+        if other is None:
+            raise TypeError("Cannot compare quantity with None")
+        return super().__cmp__(other)
 
     @property
     def val(self):

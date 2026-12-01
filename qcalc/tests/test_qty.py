@@ -83,6 +83,37 @@ class TestQtyBasics(unittest.TestCase):
         self.assertFalse(Qty('5 ft') != Qty('60 inch'))
         self.assertEqual(len(quantities), 2)
 
+import pytest
+def test_qty_none_operations():
+    q = Qty(10, 'm')
+
+    # Arithmetic
+    assert q + None is None
+    assert q - None is None
+    assert q * None is None
+    assert q / None is None
+
+    # Reverse arithmetic
+    assert None + q is None
+    assert None - q is None
+    assert None * q is None
+    assert None / q is None
+
+    # Comparisons
+    assert (q == None) is False
+    assert (q != None) is True
+
+    with pytest.raises(TypeError):
+        q < None
+
+    with pytest.raises(TypeError):
+        q <= None
+
+    with pytest.raises(TypeError):
+        q > None
+
+    with pytest.raises(TypeError):
+        q >= None
 
 if __name__ == '__main__':
     unittest.main()

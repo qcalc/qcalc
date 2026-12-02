@@ -317,10 +317,10 @@ class QTable():
         else:
             self._check_structure()
 
-    def _col_key(self, name):
+    def _col_key(self, name) -> str:
         return self.base_name(name).casefold()
 
-    def _col_index(self, col, available):
+    def _col_index(self, col, available) -> int | None:
         # | Match column names case-insensitively while preserving their original names.
         key = self._col_key(col)
         matches = [
@@ -331,11 +331,11 @@ class QTable():
             raise ValueError(f'Ambiguous column selection: {col}')
         return matches[0] if matches else None
 
-    def _row_accessor(self, row, indexes=None, convert=True):
+    def _row_accessor(self, row, indexes=None, convert=True) -> _RowAccessor:
         return _RowAccessor(self, row, indexes=indexes, convert=convert)
 
     @classmethod
-    def optional(cls, value, **kwargs):
+    def optional(cls, value, **kwargs) -> 'QTable | None':
         """Build a validated table, or return None when the input is missing or has no rows.
 
         Use it for optional table inputs; ``kwargs`` are the usual ``QTable`` arguments.
@@ -348,7 +348,7 @@ class QTable():
         table.validate(raise_exception=True)
         return table
 
-    def _check_structure(self):
+    def _check_structure(self) -> None:
         """Check the table's structure for consistency, including column names, row lengths, and key constraints."""
         if not all(isinstance(c, str) and c.strip() for c in self._columns):
             raise TypeError(f'{self.name}: column names must be non-empty strings')
@@ -386,18 +386,18 @@ class QTable():
             _col_spec_check(_col_spec(raw_spec), self.name, col)
 
     @property
-    def to_uom(self):
+    def to_uom(self) -> dict | list | tuple:
         return self._to_uom
 
     @to_uom.setter
-    def to_uom(self, value):
+    def to_uom(self, value: dict | list | tuple | None) -> None:
         if value is None:
             value = {}
         if not isinstance(value, (dict, list, tuple)):
             raise TypeError('to_uom must be a dict, list, or tuple')
         self._to_uom = value
 
-    def _to_uom_by_index(self, index):
+    def _to_uom_by_index(self, index: int) -> str | None:
         """Resolve target unit without triggering column metadata inference."""
         if isinstance(self.to_uom, (list, tuple)):
             return self.to_uom[index] if index < len(self.to_uom) else None
@@ -411,7 +411,7 @@ class QTable():
 
         return None
 
-    def _values(self, index, values=None):
+    def _values(self, index, values=None) -> QList:
         """Return the interpreted values of a column."""
         if values is None:
             values = (row[index] for row in self._data)
@@ -440,7 +440,7 @@ class QTable():
         # | to_uom not used at this point
         return info.convert(value)
 
-    def _rebuild_column_index(self):
+    def _rebuild_column_index(self) -> None:
         """Build a case-insensitive index using column base names."""
         self._base_column_index = {}
 
@@ -459,11 +459,11 @@ class QTable():
         else:
             self._refresh_column_infos()
 
-    def _find_index(self, col):
+    def _find_index(self, col) -> int | None:
         """Return the column index by base name, or None if not found."""
         return self._base_column_index.get(self._col_key(col))
 
-    def _index(self, col):
+    def _index(self, col) -> int:
         """Resolve a column by its case-insensitive base name."""
         idx = self._find_index(col)
         if idx is None:
@@ -475,7 +475,7 @@ class QTable():
         """Return the list of column names in the table."""
         return list(self._columns)
 
-    def raw(self, index=None, col=None):
+    def raw(self, index=None, col=None) -> list | None:
         """Return original, unconverted table data."""
         if index is None:
             return [row.copy() for row in self._data]
@@ -504,7 +504,7 @@ class QTable():
         """Return the number of columns in the table."""
         return len(self._columns)
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the number of rows in the table."""
         return self.nrows
 
@@ -637,14 +637,14 @@ class QTable():
             out[col] = spec
         return out
 
-    def row(self, index, convert=True):
+    def row(self, index, convert=True) -> _RowAccessor:
         """Return the row at the given index as a row accessor."""
         return self._row_accessor(
             self._data[index],
             convert=convert,
         )
 
-    def column(self, name, convert=True):
+    def column(self, name, convert=True) -> list:
         """Return a column by name or index as a QList."""
         if type(name) is int:
             try:
@@ -663,7 +663,7 @@ class QTable():
         """Return the persistent metadata object for a column."""
         return self._col_infos[self._index(name)]
 
-    def _column_info_values(self, index):
+    def _column_info_values(self, index) -> tuple[str, str, dict, type | None, str | None]:
         """Resolve metadata values for a column."""
         actual = self._columns[index]
         base, uom = split_column_title_uom(actual)
@@ -683,7 +683,7 @@ class QTable():
 
         return actual, base, col_schema, data_type, uom
 
-    def _new_column_info(self, index):
+    def _new_column_info(self, index) -> ColumnInfo:
         """Create the ColumnInfo object for a column."""
         actual, base, schema, data_type, uom = self._column_info_values(index)
 
@@ -697,7 +697,7 @@ class QTable():
             index=index,
         )
 
-    def _refresh_column_info(self, index):
+    def _refresh_column_info(self, index) -> ColumnInfo:
         """Update an existing ColumnInfo object in place."""
         actual, base, schema, data_type, uom = self._column_info_values(index)
         info = self._col_infos[index]
@@ -712,7 +712,7 @@ class QTable():
 
         return info
 
-    def _refresh_column_infos(self):
+    def _refresh_column_infos(self) -> None:
         """Refresh all existing column metadata objects."""
         for index in range(self.ncols):
             self._refresh_column_info(index)
@@ -820,7 +820,7 @@ class QTable():
 
         return result
 
-    def to_map(self, key, value, unique=True):
+    def to_map(self, key, value, unique=True) -> _CaseAwareMap:
         key_fields = [self._columns[self._index(c)] for c in _fields(key)]
         value_fields = [self._columns[self._index(c)] for c in _fields(value)]
         value_indexes = [self._index(c) for c in value_fields]
@@ -854,7 +854,7 @@ class QTable():
 
         return _CaseAwareMap(out, key_func=self._key)
 
-    def _check_key_filled(self, rec, key_fields):
+    def _check_key_filled(self, rec, key_fields) -> None:
         """Raise when any key cell of a record is empty."""
         if any(is_blank(rec[c]) for c in key_fields):
             raise ValueError(f'{self.name}: blank key {key_fields} in row {rec}')
@@ -923,7 +923,7 @@ class QTable():
 
         return None
 
-    def _schema_columns(self, check_required=True):
+    def _schema_columns(self, check_required=True) -> dict:
         """Resolve schema column names to actual table headers."""
         resolved = {}
 
@@ -942,7 +942,7 @@ class QTable():
 
         return resolved
 
-    def _prepare(self, record, schema_columns=None, check=True):
+    def _prepare(self, record, schema_columns=None, check=True) -> dict:
         """Coerce and check one record against the schema; return the prepared record."""
         if not isinstance(record, dict):
             raise TypeError('A row must be a dictionary')
@@ -1058,12 +1058,12 @@ class QTable():
             return value if self.case_sensitive else value.casefold()
         return value
 
-    def _key(self, values):
+    def _key(self, values) -> tuple:
         """Return a normalized scalar or composite comparison key."""
         return _pack_key([self._vkey(v) for v in values])
 
     @staticmethod
-    def _strict_table_input_enabled():
+    def _strict_table_input_enabled() -> bool:
         try:
             from qutil import QThread
             return bool(QThread.get_pref('strict_table_input', False))
@@ -1071,18 +1071,18 @@ class QTable():
             return False
 
     @staticmethod
-    def base_name(column_name):
+    def base_name(column_name) -> str:
         base, _ = split_column_title_uom(column_name)
         return base
 
     @staticmethod
-    def proper_name(column_name):
+    def proper_name(column_name) -> str:
         base, uom = split_column_title_uom(column_name)
         if uom:  # proper uom name
             uom = ur.find(uom).name()
         return join_column_title_uom(base.title(), uom)
 
-    def format_column_names(self, rename_map=None, proper_case=True):
+    def format_column_names(self, rename_map=None, proper_case=True) -> None:
         """Rename columns and keep the schema and key definitions in sync."""
         if not rename_map:
             rename_map = {}
@@ -1096,8 +1096,8 @@ class QTable():
         self.unique = [rename(spec) for spec in self.unique]
         self._rebuild_column_index()
 
-    def assert_columns(self, required_cols, optional_cols=None,
-                       columns_can_grow=True, required_col_uoms=None) -> None:
+    def assert_columns(self, required_cols: str | list[str], optional_cols: str | list[str] | None = None,
+                       columns_can_grow: bool = True, required_col_uoms: dict | None = None) -> None:
         """Validate table headers against a required/optional schema.
 
         Column names are matched case-insensitively. Unit suffixes are ignored during base-name matching
@@ -1240,7 +1240,7 @@ class QTable():
                     f"Strict Table Input mode: {found}. Allowed columns: {allowed}."
                 )
 
-    def assert_unique(self, columns, ignore_blank=False):
+    def assert_unique(self, columns: str | list[str], ignore_blank=False) -> list:
         """Assert that values or combinations of values are unique.
 
         Values are compared per the table's ``case_sensitive`` setting.
@@ -1309,7 +1309,7 @@ class QTable():
 
         return keys
 
-    def assert_primary_key(self):
+    def assert_primary_key(self) -> list:
         indexes = [self._index(col) for col in self.primary_key]
 
         for row_num, row in enumerate(self._data, start=1):
@@ -1323,31 +1323,7 @@ class QTable():
 
         return self.assert_unique(self.primary_key)
 
-    def assert_unique_pairs(self, left_col, right_col):
-        """Ensure each ``(left_col, right_col)`` combination appears at most once.
-
-        A pair with an empty side is ignored, like a unique key containing NULL.
-
-        Returns:
-            Set of normalized pair keys suitable for downstream membership checks.
-
-        Example:
-            table.assert_unique_pairs('From', 'To')
-        """
-        # Use assert_unique with 2 columns and ignore_blank=True to skip blank pairs
-        keys = self.assert_unique([left_col, right_col], ignore_blank=True)
-
-        # Convert list of tuples to set of tuples, case-folding the keys
-        # (using _vkey for normalization, matching the old assert_unique_pairs behavior)
-        normalized_keys = set()
-        for key in keys:
-            # key is a tuple of stripped values; case-fold for normalization
-            normalized_key = tuple(self._vkey(k) for k in key)
-            normalized_keys.add(normalized_key)
-
-        return normalized_keys
-
-    def _canonical_values(self, values, label):
+    def _canonical_values(self, values, label) -> dict:
         """Map each comparison key to the first-seen spelling; reject spellings that differ only by case."""
         canonical = {}
         for value in values:
@@ -1412,8 +1388,10 @@ class QTable():
                 right_values=destinations,
             )
         """
-        observed_pairs = self.assert_unique_pairs(left_col, right_col)
-
+        observed_pairs = {
+            self._key(pair)
+            for pair in self.assert_unique([left_col, right_col], ignore_blank=True)
+        }
         left_lookup = self._canonical_values(left_values, f'{left_label or left_col} values')
         right_lookup = self._canonical_values(right_values, f'{right_label or right_col} values')
 
@@ -1529,11 +1507,11 @@ class QTable():
 
         return list(master_lookup.values())
 
-    def to_qdf(self):
+    def to_qdf(self) -> 'qdf':
         """Return qCalc's restricted qdf facade (never a raw DataFrame); safe for user calculators."""
         return qdf(self.to_dict())
 
-    def to_df(self):
+    def to_df(self) -> pd.DataFrame:
         """Return a new pandas DataFrame of the table (trusted, built-in calculators only).
 
         The method name is on the ``dangerous_attributes`` blocklist, so user
@@ -1544,7 +1522,7 @@ class QTable():
         """
         return pd.DataFrame(self._data, columns=self._columns)
 
-    def copy(self, deep=False):
+    def copy(self, deep=False) -> 'QTable':
         """Return an independent copy of the table.
 
         By default, row structures and metadata are copied, but cell objects
@@ -1566,7 +1544,7 @@ class QTable():
 
         return obj
 
-    def _converters(self, columns=None):
+    def _converters(self, columns=None) -> list[tuple[ColumnInfo, str]]:
         """Return (ColumnInfo, target unit) pairs for selected columns."""
         columns = self._columns if columns is None else columns
 
@@ -1599,7 +1577,7 @@ class QTable():
         self._refresh_column_infos()
         return self
 
-    def _column_qty_data(self, index, to_uom=None):
+    def _column_qty_data(self, index, to_uom=None) -> tuple[str, list] | None:
         base, head_uom = split_column_title_uom(self._columns[index])
 
         info = ColumnInfo(
@@ -1741,7 +1719,7 @@ class QTable():
             return dict(value, columns=list(value['columns']), data=[list(r) for r in value['data']])
         return None
 
-    def _apply(self, func, values, args=None):
+    def _apply(self, func, values, args=None) -> list:
         if args is None:
             return [func(value) for value in values]
 
@@ -1760,13 +1738,12 @@ class QTable():
             for value, arg in zip(values, args)
         ]
 
-    def apply_row(self, index, func, args=None):
+    def apply_row(self, index, func, args=None) -> None:
         results = self._apply(func, self._data[index], args)
         self._data[index] = results
         self._refresh_column_infos()
-        return self
 
-    def _column_values(self, expression, *args, **kwargs):
+    def _column_values(self, expression, *args, **kwargs) -> list:
         """Calculate column values from a formula, callable, or iterable."""
 
         if isinstance(expression, str):
@@ -1810,7 +1787,7 @@ class QTable():
                 'Expected a formula, callable, or iterable of values'
             ) from None
 
-    def add_column(self, name, expression, *args, position=None, **kwargs):
+    def add_column(self, name, expression, *args, position=None, **kwargs) -> None:
         """Add a new column using a formula, callable, or iterable of values.
 
         Args:
@@ -1872,8 +1849,6 @@ class QTable():
             for i, col in enumerate(self._columns)
         }
 
-        return self
-
     def modify_column(self, name, expression, *args, **kwargs) -> None:
         """Recalculate an existing column using a formula or callable.
 
@@ -1900,7 +1875,7 @@ class QTable():
             row[idx] = value
         self._refresh_column_info(idx)
 
-    def formula(self, expression, skip_blank=True, **variables):
+    def formula(self, expression, skip_blank=True, **variables) -> list:
         """Evaluate an expression for each row and return a list of results.
 
         Variables can reference columns using cref(), contain row-wise
@@ -1957,7 +1932,7 @@ class QTable():
 
         return results
 
-    def total(self, cols=None):
+    def total(self, cols=None) -> float | dict:
         """Return totals for one or more columns."""
         single = isinstance(cols, str)
 
@@ -1984,7 +1959,7 @@ class QTable():
 
         return result
 
-    def transpose(self, col_title="Attribute", row_title="Record", max_rows=10):
+    def transpose(self, col_title="Attribute", row_title="Record", max_rows=10) -> 'QTable':
         """Transpose rows into columns, using title as the first column header.
 
         The number of rows must be less than max_rows.

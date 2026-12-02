@@ -113,8 +113,8 @@ def test_assert_unique_pairs_raises_on_duplicate_pair():
     })
 
     with pytest.raises(Exception, match='duplicate'):
-        _df_table(pair_table, 'ship_cost').assert_unique_pairs('Source', 'Destination')
-    QTable(pair_table, name='ship_cost', case_sensitive=True).assert_unique_pairs('Source', 'Destination')
+        _df_table(pair_table, 'ship_cost').assert_unique(['Source', 'Destination'])
+    QTable(pair_table, name='ship_cost', case_sensitive=True).assert_unique(['Source', 'Destination'])
 
 
 def test_assert_complete_cross_join_raises_on_missing_pair():
@@ -983,10 +983,7 @@ def test_modify_column_does_not_modify_table_if_function_fails():
 
 def test_apply_row_unary_function():
     qt = _apply_table()
-
-    result = qt.apply_row(0, lambda x: str(x).upper())
-
-    assert result is qt
+    qt.apply_row(0, lambda x: str(x).upper())
     assert qt.row(0).to_list() == ['A', 10, 1.5]
     assert qt.row(1).to_list() == ['B', 20, 2.0]
 
@@ -1147,9 +1144,7 @@ def qt():
 # ----------------------------------------------------------------------
 
 def test_add_column_with_values(qt):
-    result = qt.add_column('Stock', [100, 200, 300])
-
-    assert result is qt
+    qt.add_column('Stock', [100, 200, 300])
     assert qt['Stock'] == [100, 200, 300]
 
 

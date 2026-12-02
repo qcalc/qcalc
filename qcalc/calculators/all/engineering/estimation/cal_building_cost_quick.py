@@ -110,7 +110,7 @@ def building_cost_quick(plot_length='37 ft', plot_width='27 ft', floors=1, cover
         'Factor': {'cast': _num},
     })
     factors_qt.assert_columns(['Category', 'Key', 'Label', 'Factor'])
-    factors_qt.assert_unique_pairs('Category', 'Key')
+    factors_qt.assert_unique(['Category', 'Key'])
     factors_map = factors_qt.to_map(['Category', 'Key'], ['Label', 'Factor'])
     for category, key in factors_map:
         if category not in {'quality', 'location', 'soil'}:

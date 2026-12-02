@@ -80,7 +80,7 @@ def _extract_previous_plan(sop_previous_plan, products, periods):
     if previous is None:
         return {}, False
 
-    previous.assert_unique_pairs('Period', 'Product')
+    previous.assert_unique(['Period', 'Product'])
     lookup = previous.to_map(['Product', 'Period'], 'Previous Production')
     for product in products:
         for period in periods:
@@ -133,7 +133,7 @@ def _attach_procurement_model(
     if supplier_items is None:
         raise Exception('supplier_item_cost must contain at least one row when procurement is enabled')
 
-    bom.assert_unique_pairs('Product', 'Material')
+    bom.assert_unique(['Product', 'Material'])
     supplier_master.assert_unique('Supplier')
     supplier_items.assert_foreign_key(supplier_master, 'Supplier', 'Supplier')
     bom.assert_foreign_key(supplier_items, 'Material', 'Item')

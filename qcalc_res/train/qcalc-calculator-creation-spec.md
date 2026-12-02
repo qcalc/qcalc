@@ -99,8 +99,7 @@ e.g. you do not ever require "from qcore import Qty" statement for frontend calc
 
 - Table validation is class-based: create a `QTable` and call methods such as
   `assert_columns`, `assert_unique`, `assert_foreign_key`, `assert_in`,
-  `assert_unique_pairs`, `assert_complete_cross_join`, and
-  `assert_columns_match_domain`.
+  `assert_complete_cross_join`, and `assert_columns_match_domain`.
 - Typical input handling is one line per table: declare the schema and validate, e.g.
   `supply = QTable(supply, name='supply', schema={'Plant': str, 'Capacity': float}, validate=True)`.
   This accepts a DataFrame or a qtbl dict, matches headers case/space-insensitively,

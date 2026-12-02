@@ -46,7 +46,7 @@ def optima_production_inventory(
     items = item_master.assert_unique('Item')
     demand_table.assert_foreign_key(item_master, 'Item', 'Item')
     production.assert_foreign_key(item_master, 'Item', 'Item')
-    production.assert_unique_pairs('Period', 'Item')
+    production.assert_unique(['Period', 'Item'])
 
     initial_inventory = item_master.to_map('Item', 'Initial Inventory')
     holding_cost = item_master.to_map('Item', 'Holding Cost')

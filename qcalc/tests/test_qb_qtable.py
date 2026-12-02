@@ -9,24 +9,14 @@ import inspect
 
 import pandas as pd
 import pytest
-from qcore import as_float, Qty, to_float, QList, QTable, col
-from qcore.qb_qtable import _looks_like_alias, _RowAccessor
+from qcore import as_float, Qty, to_float, QList, QTable, cref, join_column_title_uom
+from qcore.qb_table_helper import _looks_like_alias, _RowAccessor
 from qutil.mod_code_security import UnsafeCodeError, dangerous_attributes, validate_expression_security
 from calc import QThread
 
 
 def _df_table(df, name):
     return QTable(df, name=name)
-
-
-# def test_assert_columns_is_always_case_insensitive_even_when_values_are_case_sensitive():
-#     df = pd.DataFrame({'SOURCE': ['P1'], 'Capacity': [10]})
-#
-#     table = QTable(df, name='supply', case_sensitive=True)
-#     resolved = table.assert_columns(['Source', 'Capacity'])
-#
-#     assert resolved == {'Source': 'Source', 'Capacity': 'Capacity'}
-#     assert table.columns == ['Source', 'Capacity']
 
 
 def test_assert_columns_rejects_headers_differing_only_by_case():
@@ -572,16 +562,6 @@ def test_sum_by_groups_and_totals_like_sql():
     assert table.sum_by('Product', 'Demand') == {'A': 13.0, 'B': 2.0}
 
 
-# def test_foreign_key_rewrites_child_values_to_the_parent_spelling():
-#     parent = QTable({'columns': ['Plant'], 'data': [['P1'], ['P2']]}, name='supply')
-#     child = QTable({'columns': ['Plant', 'Cost'], 'data': [['p1', 1], [' P2 ', 2], ['P1', 3]]}, name='cost')
-#
-#     child.assert_foreign_key(parent, 'Plant', 'Plant')
-#
-#     assert child.column('Plant') == ['P1', 'P2', 'P1']
-#     assert parent.column('Plant') == ['P1', 'P2']
-
-
 def test_strict_mode_does_not_rewrite_and_reports_the_mismatch():
     parent = QTable({'columns': ['Plant'], 'data': [['P1']]}, name='supply')
     child = QTable({'columns': ['Plant'], 'data': [['p1']]}, name='cost', case_sensitive=True)
@@ -882,7 +862,7 @@ def test_constructor_rejects_ambiguous_unitized_columns():
 
 
 def test_join_column_title_uom_none():
-    assert QTable.join_column_title_uom('Quantity', None) == 'Quantity'
+    assert join_column_title_uom('Quantity', None) == 'Quantity'
 
 
 def test_select_convert_uses_column_unit():
@@ -1206,7 +1186,7 @@ def test_add_column_rejects_wrong_length(qt):
 def test_formula_basic(qt):
     result = qt.formula(
         'qty * price',
-        qty=col('Quantity'),
+        qty=cref('Quantity'),
         price=('Unit Price')
     )
 
@@ -1216,8 +1196,8 @@ def test_formula_basic(qt):
 def test_formula_column_names_case_insensitive(qt):
     result = qt.formula(
         'qty * price',
-        qty=col('QUANTITY'),
-        price=col('unit price')
+        qty=cref('QUANTITY'),
+        price=cref('unit price')
     )
 
     assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1226,8 +1206,8 @@ def test_formula_column_names_case_insensitive(qt):
 def test_formula_supports_base_column_names(qt):
     result = qt.formula(
         'qty * price',
-        qty=col('quantity'),
-        price=col('unit price')
+        qty=cref('quantity'),
+        price=cref('unit price')
     )
 
     assert result == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1236,8 +1216,8 @@ def test_formula_supports_base_column_names(qt):
 def test_formula_multiple_expressions(qt):
     result = qt.formula(
         "(qty * price) + Qty('30 USD')",
-        qty=col('Quantity'),
-        price=col('Unit Price')
+        qty=cref('Quantity'),
+        price=cref('Unit Price')
     )
 
     assert result == [Qty(55.0, 'USD'), Qty(90.0, 'USD'), Qty(90.0, 'USD')]
@@ -1245,7 +1225,7 @@ def test_formula_multiple_expressions(qt):
 
 def test_formula_unknown_column(qt):
     with pytest.raises(KeyError):
-        qt.formula('qty * price', qty=col('Unknown'), price=col('Unit Price'))
+        qt.formula('qty * price', qty=cref('Unknown'), price=cref('Unit Price'))
 
 
 # ----------------------------------------------------------------------
@@ -1255,8 +1235,8 @@ def test_formula_unknown_column(qt):
 def test_formula_add_column(qt):
     values = qt.formula(
         'qty * price',
-        qty=col('Quantity'),
-        price=col('Unit Price')
+        qty=cref('Quantity'),
+        price=cref('Unit Price')
     )
 
     qt.add_column('Total Cost | USD', values)
@@ -1267,12 +1247,12 @@ def test_formula_add_column(qt):
 def test_formula_add_multiple_calculated_columns(qt):
     qt.add_column(
         'Total Cost',
-        qt.formula('qty * price', qty=col('Quantity'), price=col('Unit Price'))
+        qt.formula('qty * price', qty=cref('Quantity'), price=cref('Unit Price'))
     )
 
     qt.add_column(
         'Tax',
-        qt.formula('cost * 0.05', cost=col('Total Cost'))
+        qt.formula('cost * 0.05', cost=cref('Total Cost'))
     )
 
     assert qt['Total Cost'] == [Qty(25.0, 'USD'), Qty(60.0, 'USD'), Qty(60.0, 'USD')]
@@ -1282,7 +1262,7 @@ def test_formula_add_multiple_calculated_columns(qt):
 def test_formula_does_not_modify_table(qt):
     original_columns = qt.columns.copy()
     original_data = qt.raw()
-    qt.formula('qty * price', qty=col('Quantity'), price=col('Unit Price'))
+    qt.formula('qty * price', qty=cref('Quantity'), price=cref('Unit Price'))
     assert qt.columns == original_columns
     assert qt.raw() == original_data
 
@@ -1293,7 +1273,7 @@ def test_add_column_formula():
         'data': [[2, 10], [3, 20]]
     })
 
-    qt.add_column('Amount', 'q * p', q=col('Qty'), p=col('Price'))
+    qt.add_column('Amount', 'q * p', q=cref('Qty'), p=cref('Price'))
 
     assert qt['Amount'] == [20, 60]
 
@@ -1318,7 +1298,7 @@ def test_modify_column_formula():
         'data': [[2, 10, 0], [3, 20, 0]]
     })
 
-    qt.modify_column('Amount', 'q * p', q=col('Qty'), p=col('Price'))
+    qt.modify_column('Amount', 'q * p', q=cref('Qty'), p=cref('Price'))
 
     assert qt['Amount'] == [20, 60]
 
@@ -1353,7 +1333,7 @@ def test_modify_column_preserves_position():
         'data': [[2, 0, 10]]
     })
 
-    qt.modify_column('amount', 'q * p', q=col('Qty'), p=col('Price'))
+    qt.modify_column('amount', 'q * p', q=cref('Qty'), p=cref('Price'))
 
     assert qt.columns == ['Qty', 'Amount', 'Price']
     assert qt['Amount'] == [20]
@@ -1410,7 +1390,7 @@ def test_select_strip_behavior():
         {'Name': 'Ann'}
     ]
 
-    assert table.select(['Name'], Dept='IT', strip=False) == []
+    assert table.select(['Name'], Dept='IT', strip=False, convert=False) == []
 
 
 def test_select_skip_blank_checks_only_selected_columns():
@@ -1842,8 +1822,8 @@ def test_formula_basic():
 
     assert qt.formula(
         'qty * price',
-        qty=col('Quantity'),
-        price=col('Price')
+        qty=cref('Quantity'),
+        price=cref('Price')
     ) == [20, 60, 120]
 
 
@@ -1860,8 +1840,8 @@ def test_formula_skip_blank_default():
 
     result = qt.formula(
         'qty * price',
-        qty=col('Quantity'),
-        price=col('Price')
+        qty=cref('Quantity'),
+        price=cref('Price')
     )
 
     assert result == [20, None, 120, None]
@@ -1882,7 +1862,7 @@ def test_formula_skip_blank_false():
     result = qt.formula(
         'qty or 0',
         skip_blank=False,
-        qty=col('Quantity')
+        qty=cref('Quantity')
     )
 
     assert result == [2, 0, 0, 5]
@@ -1900,8 +1880,8 @@ def test_formula_blank_string():
 
     result = qt.formula(
         'qty * price',
-        qty=col('Quantity'),
-        price=col('Price')
+        qty=cref('Quantity'),
+        price=cref('Price')
     )
 
     assert result == [20, None, 120]
@@ -1918,8 +1898,8 @@ def test_formula_skip_blank_only_referenced_columns():
 
     result = qt.formula(
         'qty * price',
-        qty=col('Quantity'),
-        price=col('Price')
+        qty=cref('Quantity'),
+        price=cref('Price')
     )
 
     assert result == [20, 60]
@@ -1935,7 +1915,7 @@ def test_formula_invalid_skip_blank():
         qt.formula(
             'qty + 1',
             skip_blank=1,
-            qty=col('Quantity')
+            qty=cref('Quantity')
         )
 
 
@@ -1955,8 +1935,8 @@ def test_formula_with_callable():
 
     result = qt.formula(
         'calculate(qty, price, multiplier)',
-        qty=col('Quantity'),
-        price=col('Price'),
+        qty=cref('Quantity'),
+        price=cref('Price'),
         multiplier=3,
         calculate=calculate_factor
     )
@@ -1984,7 +1964,7 @@ def test_formula_column_and_qty_constant():
 
     result = qt.formula(
         'length * rate',
-        length=col('Length'),
+        length=cref('Length'),
         rate=Qty('5 USD/m')
     )
 
@@ -2018,7 +1998,7 @@ def test_formula_rowwise_list():
 
     result = qt.formula(
         'quantity * rate',
-        quantity=col('Quantity'),
+        quantity=cref('Quantity'),
         rate=[10, 20, 30]
     )
 
@@ -2033,7 +2013,7 @@ def test_formula_rowwise_tuple():
 
     result = qt.formula(
         'quantity * rate',
-        quantity=col('Quantity'),
+        quantity=cref('Quantity'),
         rate=(10, 20, 30)
     )
 
@@ -2048,7 +2028,7 @@ def test_formula_column_and_rowwise_and_constant():
 
     result = qt.formula(
         'quantity * rate * factor',
-        quantity=col('Quantity'),
+        quantity=cref('Quantity'),
         rate=[10, 20, 30],
         factor=2
     )
@@ -2064,8 +2044,8 @@ def test_formula_multiple_columns():
 
     result = qt.formula(
         'quantity * price * discount',
-        quantity=col('Quantity'),
-        price=col('Price'),
+        quantity=cref('Quantity'),
+        price=cref('Price'),
         discount=[1.0, 0.9, 0.8]
     )
 
@@ -2081,7 +2061,7 @@ def test_formula_rowwise_length_mismatch():
     with pytest.raises(ValueError, match='expected 3 values, got 2'):
         qt.formula(
             'quantity * rate',
-            quantity=col('Quantity'),
+            quantity=cref('Quantity'),
             rate=[10, 20]
         )
 
@@ -2094,7 +2074,7 @@ def test_formula_skip_blank_with_rowwise_values():
 
     result = qt.formula(
         'quantity * rate',
-        quantity=col('Quantity'),
+        quantity=cref('Quantity'),
         rate=[10, 20, 30]
     )
 
@@ -2111,7 +2091,7 @@ def test_formula_skip_blank_false_raises():
         qt.formula(
             'quantity * rate',
             skip_blank=False,
-            quantity=col('Quantity'),
+            quantity=cref('Quantity'),
             rate=[10, 20, 30]
         )
 
@@ -2221,7 +2201,7 @@ def test_normalized_mixed_units_with_target():
     )
     qt.to_uom = {'Length': 'ft'}
 
-    qt.normalized()
+    qt.formatted()
 
     assert qt.columns == ['Length | ft']
     assert qt.raw()[0][0] == pytest.approx(Qty(1, 'm').to('ft').val)
@@ -2238,7 +2218,7 @@ def test_normalized_mixed_units_without_target():
         validate=False,
     )
 
-    qt.normalized()
+    qt.formatted()
 
     # Inconsistent units: leave the column unchanged.
     assert qt.columns == ['Length']
@@ -2257,8 +2237,115 @@ def test_converted_then_normalized_with_target():
     qt.to_uom = {'Length': 'ft'}
 
     qt.converted()
-    qt.normalized()
+    qt.formatted()
 
     assert qt.columns == ['Length | ft']
     assert qt.raw()[0][0] == pytest.approx(Qty(1, 'm').to('ft').val)
     assert qt.raw()[1][0] == pytest.approx(Qty(2, 'm').to('ft').val)
+
+def test_select_where_expression_with_column_refs():
+    qt = QTable(
+        [
+            ['A', 150, 20],
+            ['A', 80, 10],
+            ['B', 200, 60],
+            ['A', 120, 40],
+        ],
+        columns=['Category', 'Unit Price', 'Opening Stock'],
+    )
+
+    result = qt.select(
+        where='x > a and y < b',
+        x=cref('Unit Price'),
+        a=100,
+        y=cref('Opening Stock'),
+        b=50,
+    )
+
+    assert [r['Unit Price'] for r in result] == [150, 120]
+
+
+def test_select_where_expression_with_equality_criteria():
+    qt = QTable(
+        [
+            ['A', 'Open', 150],
+            ['A', 'Closed', 200],
+            ['B', 'Open', 250],
+            ['A', 'Open', 80],
+        ],
+        columns=['Category', 'Status', 'Price'],
+    )
+
+    result = qt.select(
+        where='x > limit',
+        x=cref('Price'),
+        limit=100,
+        Category='A',
+        Status='Open',
+    )
+
+    assert len(result) == 1
+    assert result[0]['Price'] == 150
+
+
+def test_select_where_expression_with_constant_only():
+    qt = QTable(
+        [[10], [20], [30]],
+        columns=['Value'],
+    )
+
+    result = qt.select(
+        where='x > limit',
+        x=cref('Value'),
+        limit=15,
+    )
+
+    assert [r['Value'] for r in result] == [20, 30]
+
+
+def test_select_where_expression_with_rowwise_arguments():
+    qt = QTable(
+        [[10], [20], [30]],
+        columns=['Value'],
+    )
+
+    result = qt.select(
+        where='x > limit',
+        x=cref('Value'),
+        limit=[5, 25, 15],
+    )
+
+    assert [r['Value'] for r in result] == [10, 30]
+
+
+def test_select_where_expression_preserves_callable():
+    qt = QTable(
+        [[10, 'A'], [20, 'B'], [30, 'A']],
+        columns=['Value', 'Category'],
+    )
+
+    result = qt.select(
+        where=lambda r: r['Value'] > 15,
+        Category='A',
+    )
+
+    assert [r['Value'] for r in result] == [30]
+
+
+def test_select_where_expression_with_no_matches():
+    qt = QTable([[10], [20]], columns=['Value'])
+
+    result = qt.select(
+        where='x > limit',
+        x=cref('Value'),
+        limit=100,
+    )
+
+    assert result == []
+
+@pytest.mark.parametrize('data', [None, [], ()])
+def test_empty_table_initialization(data): # {} won't work
+    qt = QTable(data, columns=['A', 'B'])
+
+    assert qt.columns == ['A', 'B']
+    assert qt.shape == (0, 2)

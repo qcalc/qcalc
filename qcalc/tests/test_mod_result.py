@@ -26,7 +26,7 @@ from qutil import QThread
 class TestQTableNormalized(unittest.TestCase):
     @staticmethod
     def _normalize(df, formatter=None):
-        return QTable(df, validate=False).normalized(formatter=formatter,proper_case=False).to_df()
+        return QTable(df, validate=False).formatted(formatter=formatter,proper_case=False).to_df()
 
     def test_converts_qty_column_and_appends_unit_to_header(self):
         df = pd.DataFrame({
@@ -50,7 +50,7 @@ class TestQTableNormalized(unittest.TestCase):
             'data': [[Qty('10 N')], [Qty('20 N')]],
         }
 
-        out = QTable(table).normalized().to_df()
+        out = QTable(table).formatted().to_df()
         force_col = f'Force {qconst.TBL_UOM_SEP} N'
 
         self.assertIsInstance(out, pd.DataFrame)
@@ -211,7 +211,7 @@ class TestQTableNormalized(unittest.TestCase):
         })
 
         def qtable_normalized(df):
-            return QTable(df, validate=False).normalized().to_df()
+            return QTable(df, validate=False).formatted().to_df()
 
         expected = baseline_df2normalized(df)
         actual = qtable_normalized(df)

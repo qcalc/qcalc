@@ -3,7 +3,7 @@
 
 import pandas as pd
 from .mod_result import result_values
-from qcore import Qty, QChart, QDateTime, QTable
+from qcore import Qty, QChart, QDateTime, join_column_title_uom
 from qutil import css2strs, variable_to_title, title_to_variable, specified_args
 
 
@@ -25,7 +25,6 @@ class QResults:
         table_units: Comma-separated units whose columns should be included
             in the table.
         show: ``'table'``, ``'chart'``, or ``'both'``.
-        title: Chart title.
     """
 
     def __init__(self, results, xvals=None, variable='',
@@ -276,7 +275,7 @@ class QResults:
         """Split ``self._all_y_columns`` into table/chart column lists and their display titles.
 
         A column is kept for the table when it matches a table/chart column or
-        unit filter (or no table/chart filter was given), and additionally kept
+        unit filter (or no table/chart filter was given). Additionally kept
         for the chart when it matches a chart column or unit filter (or no
         chart filter was given). ``x_name``, when given, is always kept in both.
         """
@@ -315,7 +314,7 @@ class QResults:
                 data_columns.append(rkey)
                 y = variable_to_title(rkey, self._proper_words)
                 if rkey in ruoms:
-                    y = QTable.join_column_title_uom(y, ruoms[rkey])
+                    y = join_column_title_uom(y, ruoms[rkey])
                 data_changed_titles.append(y)
 
                 if chart_ok:

@@ -3,7 +3,7 @@
 
 import pandas as pd
 from qcore import as_float, to_float
-from qcore.qb_qtable import QTable
+from qcore import QTable, join_column_title_uom, split_column_title_uom
 from qutil import css2strs, specified_args
 from .mod_result_chart import QResults
 
@@ -20,7 +20,7 @@ def _select_metric_columns(df, metric_columns: str, metric_units: str,
     by_unit = []
     if unit_keys:
         for column in base_columns:
-            _, unit = QTable.split_column_title_uom(column)
+            _, unit = split_column_title_uom(column)
             if unit and unit.lower() in unit_keys:
                 by_unit.append(column)
 
@@ -37,9 +37,9 @@ def _select_metric_columns(df, metric_columns: str, metric_units: str,
 
 
 def _delta_column_name(column, delta_type):
-    title, unit = QTable.split_column_title_uom(column)
+    title, unit = split_column_title_uom(column)
     if delta_type == 'absolute':
-        return QTable.join_column_title_uom(f'{title} Delta', unit) if unit else f'{title} Delta'
+        return join_column_title_uom(f'{title} Delta', unit) if unit else f'{title} Delta'
     if delta_type == 'percent':
         return f'{title} Delta (%)'
     return f'{title} Index'
@@ -76,7 +76,7 @@ def _resolve_metric(metric_columns: list[str], metric_name: str, field_name='met
     selector_low = selector.lower()
 
     for metric in metric_columns:
-        title, _ = QTable.split_column_title_uom(metric)
+        title, _ = split_column_title_uom(metric)
         if selector_low == str(metric).strip().lower() or selector_low == title.lower():
             return metric
 
@@ -282,7 +282,7 @@ def _resolve_metric_map(metric_columns: list[str], raw_map: dict):
         selector_low = selector.lower()
         keys = []
         for metric in metric_columns:
-            title, _ = QTable.split_column_title_uom(metric)
+            title, _ = split_column_title_uom(metric)
             if selector_low == str(metric).strip().lower() or selector_low == title.lower():
                 keys.append(metric)
 

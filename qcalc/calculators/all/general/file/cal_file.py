@@ -289,7 +289,7 @@ def csv_editor(upload_csv: qfile = None, csv_url: qurl = demo_url('emp.csv'),
         raise Exception(f'Error (CR): A valid CSV File or URL is not found')
 
     if normalize_units:
-        df = QTable(df, validate=False).normalized().to_df()
+        df = QTable(df, validate=False).formatted().to_df()
 
     return df
 

@@ -146,7 +146,8 @@ def _add_all_units(_add_unit, find_unit):
     _add_unit('N', 'm*kg/s**2', 'newton')
     _add_unit('Pa', 'N/m**2', 'pascal')
     # _add_unit('J', 'N*m', 'joule')  # j is used for complex number deb@14.11.26
-    _add_unit('joule', 'N*m', 'joule') # '3joule' will not be accepted in console (as 3j is a complex number), write '3 joule' instead
+    _add_unit('joule', 'N*m',
+              'joule')  # '3joule' will not be accepted in console (as 3j is a complex number), write '3 joule' instead
     _add_unit('W', 'joule/s', 'watt')
     _add_unit('kW', '1000*W', 'kilowatt')
     _add_unit('MW', '1000*kW', 'megawatt')
@@ -947,11 +948,12 @@ class UnitRegistry(metaclass=RegistryMeta):
         return unit
 
     @classmethod
-    def parse(cls, uname: str):
+    def parse(cls, uname: str) -> MeasureUnit | None:
         """The unit of a unit expression such as 'ft/s', or None when it is not one."""
         try:
             unit = safe_eval_unit(uname, cls._table)
             return unit if isMeasureUnit(unit) else None
+            # | do not use: return cls.find(uname), then '30m/s' will return as an uom
         except Exception:
             return None
 

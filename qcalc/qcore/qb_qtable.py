@@ -22,6 +22,7 @@ from copy import deepcopy
 import pandas as pd
 from collections.abc import Mapping
 from datetime import date, datetime, time as dt_time
+from .qc_units import UnitRegistry as ur
 
 __all__ = ['QTable', 'col']
 
@@ -204,7 +205,7 @@ class ColumnInfo:
     def __repr__(self):
         return f"ColumnInfo(name={self.name!r}, base={self.base_name!r}, uom={self.uom!r})"
 
-    def convert(self, value, to_uom=None, data_type=None):
+    def convert0(self, value, to_uom=None, data_type=None):
         """Convert a value using the column unit and optional target unit."""
         if isinstance(value, Qty):
             qc = value if to_uom is None else Qty(value, to_uom)
@@ -213,6 +214,19 @@ class ColumnInfo:
             qc = qconvert(value, self.uom, data_type=typ)
             if to_uom and self.uom:
                 qc = Qty(qc, to_uom)
+        return qc
+
+    def convert(self, value, to_uom=None, data_type=None):
+        """Convert a value using the column unit and optional target unit."""
+        if isinstance(value, Qty):
+            qc = value
+        else:
+            typ = self.data_type if data_type is None else data_type
+            qc = qconvert(value, self.uom, data_type=typ)
+
+        if to_uom and isinstance(qc, Qty):
+            qc = Qty(qc, to_uom)
+
         return qc
 
     def with_name(self, base_name):
@@ -379,17 +393,6 @@ class QTable():
 
         _missing_cols = []  # local
 
-        # | Match column names case-insensitively while preserving their original names.
-        def _col_index(col, available):
-            key = QTable._normalize_name(col)
-            matches = [
-                i for i, item in enumerate(available)
-                if QTable._normalize_name(item) == key
-            ]
-            if len(matches) > 1:
-                raise ValueError(f'Ambiguous column selection: {col}')
-            return matches[0] if matches else None
-
         if isinstance(data, dict) and is_qtbl(data):
             schema = data.get('schema') if schema is None else schema
             primary_key = data.get('primary_key') if primary_key is None else primary_key
@@ -406,7 +409,7 @@ class QTable():
                 _columns = source_columns
                 _data = data['data']
             else:
-                indices = [_col_index(col, source_columns) for col in columns]
+                indices = [self._col_index(col, source_columns) for col in columns]
                 _missing_cols = [
                     col for col, idx in zip(columns, indices) if idx is None
                 ]
@@ -424,7 +427,7 @@ class QTable():
                 _data = data.astype(object).values.tolist()
             else:
                 source_columns = list(data.columns)
-                indices = [_col_index(col, source_columns) for col in columns]
+                indices = [self._col_index(col, source_columns) for col in columns]
                 _missing_cols = [
                     col for col, idx in zip(columns, indices) if idx is None
                 ]
@@ -443,7 +446,7 @@ class QTable():
                 _data = [[row.get(col) for col in _columns] for row in data]
             else:
                 source_columns = list(dict.fromkeys(k for row in data for k in row))
-                indices = [_col_index(col, source_columns) for col in columns]
+                indices = [self._col_index(col, source_columns) for col in columns]
                 _missing_cols = [
                     col for col, idx in zip(columns, indices) if idx is None
                 ]
@@ -454,7 +457,7 @@ class QTable():
                         row_keys = list(row.keys())
                         row_values = list(row.values())
                         row_indices = [
-                            _col_index(col, row_keys) for col in _columns
+                            self._col_index(col, row_keys) for col in _columns
                         ]
                         _data.append([
                             row_values[i] if i is not None else None
@@ -471,7 +474,7 @@ class QTable():
                 values = list(data.values())
             else:
                 source_columns = list(data.keys())
-                indices = [_col_index(col, source_columns) for col in columns]
+                indices = [self._col_index(col, source_columns) for col in columns]
                 _missing_cols = [
                     col for col, idx in zip(columns, indices) if idx is None
                 ]
@@ -553,6 +556,20 @@ class QTable():
         else:
             self._check_structure()
 
+    def _col_key(self, name):
+        return self.base_name(name).casefold()
+
+    def _col_index(self, col, available):
+        # | Match column names case-insensitively while preserving their original names.
+        key = self._col_key(col)
+        matches = [
+            i for i, item in enumerate(available)
+            if self._col_key(item) == key
+        ]
+        if len(matches) > 1:
+            raise ValueError(f'Ambiguous column selection: {col}')
+        return matches[0] if matches else None
+
     def _row_accessor(self, row, indexes=None, convert=True):
         return _RowAccessor(self, row, indexes=indexes, convert=convert)
 
@@ -576,7 +593,7 @@ class QTable():
             raise TypeError(f'{self.name}: column names must be non-empty strings')
 
         # Column names must be unique, ignoring case and surrounding whitespace.
-        keys = [self._column_key(c) for c in self._columns]
+        keys = [self._col_key(c) for c in self._columns]
         if len(keys) != len(set(keys)):
             raise ValueError(
                 f'{self.name}: column names must be unique (case-insensitive)'
@@ -619,28 +636,40 @@ class QTable():
             raise TypeError('to_uom must be a dict, list, or tuple')
         self._to_uom = value
 
-    def _target_uom(self, info):
-        """Resolve target unit by column name or column position."""
-
+    def _to_uom_by_index(self, index):
+        """Resolve target unit without triggering column metadata inference."""
         if isinstance(self.to_uom, (list, tuple)):
-            index = info.index
             return self.to_uom[index] if index < len(self.to_uom) else None
 
         if isinstance(self.to_uom, dict):
-            key = self._column_key(info.base_name)
+            key = self._col_key(self._columns[index])
+
             for col, uom in self.to_uom.items():
-                if isinstance(col, str) and self._column_key(col) == key:
+                if isinstance(col, str) and self._col_key(col) == key:
                     return uom
 
         return None
+
+    def _values(self, index, values=None):
+        """Return the interpreted values of a column."""
+        if values is None:
+            values = (row[index] for row in self._data)
+
+        info = self.col_info(self._columns[index])
+        to_uom = self._to_uom_by_index(index)
+
+        return QList([
+            info.convert(value, to_uom) if not is_blank(value) else value
+            for value in values
+        ])
 
     def _value(self, index, value):
         """Return the interpreted value of a cell."""
         if is_blank(value):
             return value
         info = self.col_info(self._columns[index])
-        target = self._target_uom(info)
-        return info.convert(value, target)
+        to_uom = self._to_uom_by_index(index)
+        return info.convert(value, to_uom)
 
     def _comparison_value(self, value, col):
         """Return an interpreted value for schema min/max comparisons."""
@@ -650,23 +679,17 @@ class QTable():
         # | to_uom not used at this point
         return info.convert(value)
 
-    def _column_key(self, name):
-        base, uom = self.split_column_title_uom(name)
-        return self.join_column_title_uom(base, uom).casefold()  # | column matching always case-insensitive
-
     def _rebuild_column_index(self):
         """Build a case-insensitive index using column base names."""
         self._base_column_index = {}
 
         for i, name in enumerate(self._columns):
-            key = self._normalize_name(name)
-
+            key = self._col_key(name)
             if key in self._base_column_index:
                 raise ValueError(
                     f'{self.name}: duplicate column base name: '
                     f'{self.base_name(name)}'
                 )
-
             self._base_column_index[key] = i
 
         # Create metadata objects only when needed or when column count changes.
@@ -677,7 +700,7 @@ class QTable():
 
     def _find_index(self, col):
         """Return the column index by base name, or None if not found."""
-        return self._base_column_index.get(self._normalize_name(col))
+        return self._base_column_index.get(self._col_key(col))
 
     def _index(self, col):
         """Resolve a column by its case-insensitive base name."""
@@ -871,12 +894,9 @@ class QTable():
                 ) from None
 
         idx = self._index(name)
-        values = [row[idx] for row in self._data]
-
         if not convert:
-            return values
-
-        return QList([self._value(idx, value) for value in values])
+            return [row[idx] for row in self._data]
+        return self._values(idx)
 
     def col_info(self, name) -> ColumnInfo:
         """Return the persistent metadata object for a column."""
@@ -889,7 +909,7 @@ class QTable():
 
         col_schema = next(
             (spec for col, spec in self.schema.items()
-             if self._normalize_name(col) == self._normalize_name(actual)),
+             if self._col_key(col) == self._col_key(actual)),
             {}
         )
         col_schema = _col_spec(col_schema)
@@ -1233,10 +1253,6 @@ class QTable():
             raise ValueError('; '.join(errors))
         return {'valid': not errors, 'errors': errors}
 
-    @staticmethod
-    def _normalize_name(name):
-        return QTable.base_name(name).strip().casefold()
-
     def _vkey(self, value):
         """Return a scalar for one value or a tuple for multiple values."""
         if isinstance(value, str):
@@ -1258,31 +1274,35 @@ class QTable():
 
     @staticmethod
     def split_column_title_uom(column_name):
-        text = str(column_name).strip()
-        if qconst.TBL_UOM_SEP not in text:
-            return text, None
-
-        base, uom = text.split(qconst.TBL_UOM_SEP, 1)
+        base, sep, uom = str(column_name).partition(qconst.TBL_UOM_SEP)
         return base.strip(), uom.strip() or None
 
     @staticmethod
     def join_column_title_uom(base_name, uom):
-        base_name = str(base_name).strip()
-        uom = str(uom or '').strip()
-        if not uom:
-            return base_name
-        return f'{base_name} {qconst.TBL_UOM_SEP} {uom}'
+        base = str(base_name).strip()
+        unit = str(uom or '').strip()
+        return f'{base} {qconst.TBL_UOM_SEP} {unit}' if unit else base
 
     @staticmethod
     def base_name(column_name):
         base, _ = QTable.split_column_title_uom(column_name)
         return base
 
-    def _modify_column_renames(self, rename_map):
+    @staticmethod
+    def proper_name(column_name):
+        base, uom = QTable.split_column_title_uom(column_name)
+        if uom:  # proper uom name
+            uom = ur.find(uom).name()
+        return QTable.join_column_title_uom(base.title(), uom)
+
+    def format_column_names(self, rename_map=None, proper_case=True):
         """Rename columns and keep the schema and key definitions in sync."""
         if not rename_map:
-            return
-        rename = lambda cols: [rename_map.get(c, c) for c in cols]
+            rename_map = {}
+        if proper_case:
+            rename = lambda cols: [QTable.proper_name(rename_map.get(c, c)) for c in cols]
+        else:
+            rename = lambda cols: [rename_map.get(c, c) for c in cols]
         self._columns = rename(self._columns)
         self.schema = {rename_map.get(col, col): spec for col, spec in self.schema.items()}
         self.primary_key = rename(self.primary_key)
@@ -1290,7 +1310,7 @@ class QTable():
         self._rebuild_column_index()
 
     def assert_columns(self, required_cols, optional_cols=None,
-                       columns_can_grow=True, required_col_uoms=None) -> dict:
+                       columns_can_grow=True, required_col_uoms=None) -> None:
         """Validate table headers against a required/optional schema.
 
         Column names are matched case-insensitively. Unit suffixes are ignored during base-name matching
@@ -1305,9 +1325,6 @@ class QTable():
             required_col_uoms: Optional ``{column: expected_uom}`` map to allow
                 unitized headers like ``"Flow :: m3/hr"`` and verify unit
                 compatibility.
-
-        Returns:
-            Mapping of canonical expected names to actual/resolved column names.
 
         Example:
             a) table.assert_columns(['Customer', 'Demand'])
@@ -1326,16 +1343,16 @@ class QTable():
         required_cols = _fields(required_cols)
         optional_cols = _fields(optional_cols) if optional_cols is not None else []
 
-        required_keys = {self._normalize_name(c) for c in required_cols}
+        required_keys = {self._col_key(c) for c in required_cols}
         expected_cols = required_cols + [
             c for c in optional_cols
-            if self._normalize_name(c) not in required_keys
+            if self._col_key(c) not in required_keys
         ]
-        expected_keys = {self._normalize_name(c) for c in expected_cols}
+        expected_keys = {self._col_key(c) for c in expected_cols}
 
         # Resolve all headers into ColumnInfo.
         actual_meta = [
-            (self.col_info(col), self._normalize_name(col))
+            (self.col_info(col), self._col_key(col))
             for col in self._columns
         ]
 
@@ -1359,7 +1376,7 @@ class QTable():
 
         # Validate explicitly requested units.
         canonical_required_uoms = {
-            self._normalize_name(col): str(uom).strip()
+            self._col_key(col): str(uom).strip()
             for col, uom in (required_col_uoms or {}).items()
         }
 
@@ -1381,7 +1398,7 @@ class QTable():
         # Check required columns.
         missing = [
             col for col in required_cols
-            if self._normalize_name(col) not in lookup
+            if self._col_key(col) not in lookup
         ]
 
         if missing:
@@ -1435,24 +1452,6 @@ class QTable():
                     f"{self.name} has unexpected column(s) under "
                     f"Strict Table Input mode: {found}. Allowed columns: {allowed}."
                 )
-
-        # Rename matched headers to canonical expected names.
-        # Preserve the original header unit.
-        rename_map = {}
-        resolved = {}
-
-        for col in expected_cols:
-            info = lookup.get(self._normalize_name(col))
-            if info is None:
-                continue
-
-            canonical = info.with_name(self.base_name(col))
-            resolved[col] = canonical
-            if info.name != canonical:
-                rename_map[info.name] = canonical
-
-        self._modify_column_renames(rename_map)
-        return resolved
 
     def assert_unique(self, columns, ignore_blank=False):
         """Assert that values or combinations of values are unique.
@@ -1574,46 +1573,30 @@ class QTable():
                 )
         return canonical
 
-    # def _use_canonical_spelling(self, col, canonical):
-    #     """Rewrite cells that differ only by case to the canonical spelling (tolerant mode only)."""
-    #     if self.case_sensitive:
-    #         return
-    #     idx = self._index(col)
-    #     for row in self._data:
-    #         if is_blank(row[idx]):
-    #             continue
-    #         spelling = canonical.get(self._vkey(row[idx]))
-    #         if spelling is not None and str(row[idx]).strip() != str(spelling).strip():
-    #             row[idx] = spelling
-
     def assert_allowed_values(self, column_name, allowed, label=None) -> None:
         """Ensure each non-blank value of a column is one of the ``allowed`` values.
 
         Use it like SQL ``column IN (...)``. Values are compared per the table's
-        ``case_sensitive`` setting. When case is ignored, matching cells are
-        rewritten to the spelling used in ``allowed`` so later exact lookups work.
+        ``case_sensitive`` setting.
 
         Example:
             cost.assert_in('From', plants + dcs, label='plants or DCs')
         """
-        col = self.assert_columns([column_name]).get(column_name, column_name)
+        self.assert_columns([column_name])
         canonical = self._canonical_values(allowed, label or 'the allowed values')
-        found = {self._vkey(v): str(v).strip() for v in self.column(col) if not is_blank(v)}
+        found = {self._vkey(v): str(v).strip() for v in self.column(column_name) if not is_blank(v)}
         unknown = sorted(key for key in found if key not in canonical)
         if unknown:
             raise ValueError(
-                f"{self.name} '{col}' has value(s) not found in {label or 'the allowed values'}: "
+                f"{self.name} '{column_name}' has value(s) not found in {label or 'the allowed values'}: "
                 f"{', '.join(found[key] for key in unknown[:10])}"
             )
-        # self._use_canonical_spelling(col, canonical)
 
-    def assert_foreign_key(self, parent, child_col, parent_col):
+    def assert_foreign_key(self, parent, child_col, parent_col) -> None:
         """Ensure each non-blank child value exists in the parent value set.
 
         Use this for foreign-key style checks between two input tables.
         Values are compared per this (child) table's ``case_sensitive`` setting.
-        When case is ignored, the child column is rewritten to the parent's
-        spelling (the parent table is never changed).
 
         Example:
             child_table.assert_foreign_key(
@@ -1622,7 +1605,7 @@ class QTable():
                 parent_col='Project',
             )
         """
-        parent_col = parent.assert_columns([parent_col]).get(parent_col, parent_col)
+        parent.assert_columns([parent_col])
         self.assert_allowed_values(child_col, parent.column(parent_col), label=f"{parent.name} '{parent_col}'")
 
     def assert_complete_cross_join(self, left_col, right_col, left_values,
@@ -1661,14 +1644,12 @@ class QTable():
                 f"{self.name} missing {left_title}-{right_title} pair(s): {preview}"
             )
 
-        resolved = self.assert_columns([left_col, right_col])
-        # self._use_canonical_spelling(resolved.get(left_col, left_col), left_lookup)
-        # self._use_canonical_spelling(resolved.get(right_col, right_col), right_lookup)
+        self.assert_columns([left_col, right_col])
 
     def assert_columns_match_domain(self, master, master_value_col,
                                     matrix_reserved_cols=None,
                                     require_master_in_matrix=True,
-                                    require_matrix_in_master=True) -> dict:
+                                    require_matrix_in_master=True) -> list:
         """Validate matrix value-columns against a master key list.
 
         Typical use: matrix table where dynamic columns represent entities listed
@@ -1689,13 +1670,12 @@ class QTable():
             )
         """
         matrix_reserved_cols = matrix_reserved_cols or []
-        master_resolved = master.assert_columns([master_value_col])
-        master_col_name = master_resolved.get(master_value_col, master_value_col)
+        master.assert_columns([master_value_col])
 
         # Master domain values.
         master_values = [
             str(value).strip()
-            for value in master.column(master_col_name)
+            for value in master.column(master_value_col)
             if not is_blank(value)
         ]
 
@@ -1706,7 +1686,7 @@ class QTable():
 
             if key in master_lookup:
                 raise ValueError(
-                    f"Duplicate values in {master.name} '{master_col_name}': "
+                    f"Duplicate values in {master.name} '{master_value_col}': "
                     f"{master_lookup[key]}, {value}"
                 )
 
@@ -1714,7 +1694,7 @@ class QTable():
 
         # Resolve matrix headers, excluding reserved columns.
         reserved_keys = {
-            self._normalize_name(col)
+            self._col_key(col)
             for col in _fields(matrix_reserved_cols)
         } if matrix_reserved_cols else set()
 
@@ -1723,7 +1703,7 @@ class QTable():
         for col in self.columns:
             info = self.col_info(col)
 
-            if self._normalize_name(info.base_name) in reserved_keys:
+            if self._col_key(info.base_name) in reserved_keys:
                 continue
 
             key = self._vkey(info.base_name)
@@ -1744,7 +1724,7 @@ class QTable():
             ]
             if missing:
                 raise ValueError(
-                    f"Values from {master.name} '{master_col_name}' must exist as columns in "
+                    f"Values from {master.name} '{master_value_col}' must exist as columns in "
                     f"{self.name}. Missing column(s): {', '.join(missing)}"
                 )
 
@@ -1757,25 +1737,10 @@ class QTable():
             if unknown:
                 raise ValueError(
                     f"Value column(s) in {self.name} must exist in "
-                    f"{master.name} '{master_col_name}'. Unknown column(s): {', '.join(unknown)}"
+                    f"{master.name} '{master_value_col}'. Unknown column(s): {', '.join(unknown)}"
                 )
 
-        rename_map = {}
-
-        for key, info in matrix_lookup.items():
-            if key not in master_lookup:
-                continue
-
-            canonical = info.with_name(master_lookup[key])
-            if info.name != canonical:
-                rename_map[info.name] = canonical
-
-        self._modify_column_renames(rename_map)
-
-        return {
-            'master_values': list(master_lookup.values()),
-            'renamed_columns': rename_map,
-        }
+        return list(master_lookup.values())
 
     def to_qdf(self):
         """Return qCalc's restricted qdf facade (never a raw DataFrame); safe for user calculators."""
@@ -1821,7 +1786,7 @@ class QTable():
         result = []
         for col in columns:
             info = self.col_info(col)
-            result.append((info, self._target_uom(info)))
+            result.append((info, self._to_uom_by_index(info.index)))
 
         return result
 
@@ -1847,9 +1812,18 @@ class QTable():
         self._refresh_column_infos()
         return self
 
-    def _column_qty_data(self, index, unit_hint=None):
-        """Return (unit, parsed Qty values) if the column contains consistent quantities."""
-        unit = unit_hint or ''
+    def _column_qty_data(self, index, to_uom=None):
+        base, head_uom = self.split_column_title_uom(self._columns[index])
+
+        info = ColumnInfo(
+            name=self._columns[index],
+            base_name=base,
+            col_schema={},
+            uom=head_uom,
+        )  # | do not call _col_infos[index] to avoid recursion
+
+        target = to_uom or head_uom
+        unit = None
         qtys = [None] * self.nrows
         has_qty = False
 
@@ -1860,46 +1834,50 @@ class QTable():
                 continue
 
             try:
-                qty = value if isinstance(value, Qty) else (
-                    Qty.parse(value.strip()) if isinstance(value, str) else None
-                )
+                qty = info.convert(value, target)
             except (ValueError, TypeError):
                 return None
 
-            if qty is None:
+            if not isinstance(qty, Qty):
                 return None
+
+            if not target:
+                if unit is None:
+                    unit = qty.uom
+                elif qty.uom != unit:
+                    return None
 
             qtys[i] = qty
             has_qty = True
 
-            uom = str(qty.uom).strip()
-            if uom:
-                if not unit:
-                    unit = uom
-                elif uom != unit:
-                    return None
+        if not has_qty:
+            return None
 
-        return (unit, qtys) if has_qty else None
+        return (target or unit or '', qtys)
 
-    def normalized(self, formatter=None) -> 'QTable':
+    def normalized(self, formatter=None, proper_case=True) -> 'QTable':
         """Normalize table values and headers in place.
+
         Qty columns become scalar values with units in their titles.
 
-        A column converts only when every non-blank cell is a ``Qty`` or a qty
-        string such as ``'2 m'`` (parsed with ``Qty.parse``) and all its values
-        share one unit; the column is then replaced by its scalar values and
-        renamed to ``'<name> | <unit>'``. Blank cells (None, NaN, whitespace-only
-        strings) are ignored and kept as they are; other columns pass through
-        unchanged.
+        A column converts only when every non-blank cell is a ``Qty`` or a
+        quantity string such as ``'2 m'``.
+
+        Without a target unit, all quantities must have the same unit.
+        When ``to_uom`` specifies a target unit, quantities are converted to
+        that unit before their scalar values are extracted.
 
         With ``formatter`` (a callable such as ``QFormatter().df``), every
-        non-blank cell is string-formatted for display, converted values using
-        ``formatter(value, unit_hint=<unit>, val_only=True)``.
+        non-blank cell is string-formatted for display. Converted quantity
+        values use ``formatter(value, unit_hint=<unit>, val_only=True)``.
         """
+
         qty_cols = {}  # column index -> (unit, [Qty | None] per row)
+
+        # Identify quantity columns and apply preferred to_uom
         for j, col in enumerate(self._columns):
-            _, header_uom = self.split_column_title_uom(col)
-            qty_data = self._column_qty_data(j, unit_hint=header_uom)
+            to_uom = self._to_uom_by_index(j)
+            qty_data = self._column_qty_data(j, to_uom=to_uom)
 
             if qty_data:
                 qty_cols[j] = qty_data
@@ -1907,9 +1885,12 @@ class QTable():
         if not qty_cols and formatter is None:
             return self
 
+        # Update headers to reflect the resulting quantity units.
         columns = []
+
         for j, col in enumerate(self._columns):
             entry = qty_cols.get(j)
+
             if entry and entry[0]:
                 columns.append(
                     QTable.join_column_title_uom(self.base_name(col), entry[0])
@@ -1917,33 +1898,45 @@ class QTable():
             else:
                 columns.append(col)
 
+        # Extract scalar values and optionally format them.
         rows = []
+
         for i, row in enumerate(self._data):
             out_row = []
+
             for j, value in enumerate(row):
                 entry = qty_cols.get(j)
+
                 if entry:
                     qty = entry[1][i]
+
                     if qty is None:
                         out_row.append(value)
                     elif formatter is not None:
-                        out_row.append(formatter(qty.val, unit_hint=entry[0], val_only=True))
+                        out_row.append(
+                            formatter(qty.val, unit_hint=entry[0], val_only=True)
+                        )
                     else:
                         out_row.append(qty.val)
+
                 elif formatter is None or is_blank(value):
                     out_row.append(value)
                 else:
                     out_row.append(formatter(value))
+
             rows.append(out_row)
 
-        keys = [self._column_key(col) for col in columns]
+        # Check for duplicate headers before modifying the table.
+        keys = [self._col_key(col) for col in columns]
+
         if len(keys) != len(set(keys)):
             raise ValueError(
                 f'{self.name}: normalization produces duplicate column names'
             )
+
         self._columns = columns
         self._data = rows
-        self._rebuild_column_index()
+        self.format_column_names(proper_case=proper_case)  # | calls self._rebuild_column_index()
         return self
 
     @staticmethod
@@ -2053,7 +2046,7 @@ class QTable():
             )
 
         name = name.strip()
-        key = self._normalize_name(name)
+        key = self._col_key(name)
         if key in self._base_column_index:
             raise ValueError(f'{self.name}: column already exists: {name}')
 
@@ -2090,13 +2083,13 @@ class QTable():
 
         # Rebuild only the name-to-index lookup.
         self._base_column_index = {
-            self._normalize_name(col): i
+            self._col_key(col): i
             for i, col in enumerate(self._columns)
         }
 
         return self
 
-    def modify_column(self, name, expression, *args, **kwargs):
+    def modify_column(self, name, expression, *args, **kwargs) -> None:
         """Recalculate an existing column using a formula or callable.
 
         Args:
@@ -2106,9 +2099,6 @@ class QTable():
             **kwargs:
                 Formula: Variable-to-column mappings.
                 Callable: Keyword arguments passed to the function.
-
-        Returns:
-            self
         """
         idx = self._index(name)
 
@@ -2124,7 +2114,6 @@ class QTable():
         for row, value in zip(self._data, new_values):
             row[idx] = value
         self._refresh_column_info(idx)
-        return self
 
     def formula(self, expression, skip_blank=True, **variables):
         """Evaluate an expression for each row and return a list of results.
@@ -2199,13 +2188,7 @@ class QTable():
         for col in cols:
             idx = self._index(col)
             name = self.columns[idx]
-
-            values = [
-                self._value(idx, row[idx])
-                for row in self._data
-                if not is_blank(row[idx])
-            ]
-
+            values = self._values(idx)
             try:
                 result[name] = sum(values)
             except TypeError:

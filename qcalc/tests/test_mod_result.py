@@ -26,7 +26,7 @@ from qutil import QThread
 class TestQTableNormalized(unittest.TestCase):
     @staticmethod
     def _normalize(df, formatter=None):
-        return QTable(df, validate=False).normalized(formatter=formatter).to_df()
+        return QTable(df, validate=False).normalized(formatter=formatter,proper_case=False).to_df()
 
     def test_converts_qty_column_and_appends_unit_to_header(self):
         df = pd.DataFrame({

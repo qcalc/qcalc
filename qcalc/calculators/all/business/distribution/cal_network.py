@@ -324,7 +324,7 @@ def facility_opt(
     facility.assert_columns(['Location', 'Capacity', 'Fixed Cost'], columns_can_grow=False)
 
     try:
-        matched = cost.assert_columns_match_domain(
+        facilities = cost.assert_columns_match_domain(
             master=facility,
             master_value_col='Location',
             matrix_reserved_cols=['Location', 'Demand'],
@@ -332,7 +332,6 @@ def facility_opt(
     except Exception as e:
         return str(e)
 
-    facilities = matched['master_values']
     demand = cost.to_map('Location', 'Demand')
     capacity = facility.to_map('Location', 'Capacity')
     fixed_cost = facility.to_map('Location', 'Fixed Cost')

@@ -8,7 +8,7 @@ import qapi
 from asteval import make_symbol_table
 from qcore import Qty, UnitRegistry, QtyRegistry, registered
 from qcore.mod_qcalc import SANDBOX
-from qutil import to_python_expr, safe_execute
+from qutil import safe_execute, safe_eval
 
 logger = logging.getLogger(__name__)
 
@@ -35,25 +35,18 @@ class CalcSandbox:
 
     @classmethod
     def eval(cls, qxpr, gdict=None, ldict=None):
-        xpr = to_python_expr(qxpr)
-        if ldict is None:
-            ldict = {}
-        # | merge dictionaries doesn't involve copying overhead.
-        return eval(xpr, {**cls.symbols} if gdict is None else {**gdict}, ldict)  # direct eval() on purpose
+        return safe_eval(
+            qxpr,
+            safe_globals={**cls.symbols} if gdict is None else gdict,
+            safe_locals=ldict,
+        )
 
     @classmethod
-    def exec(cls, code, gdict=None, ldict=None):
-        code = to_python_expr(code)
-        if ldict is None:
-            ldict = {}
-        return safe_execute(code, cls.symbols.copy() if gdict is None else gdict, ldict)
-
-    @classmethod
-    def exec_with_context(cls, code, scope, username='', item_id=''):
+    def exec(cls, code, scope, username='', item_id=''):
         gdict = {**cls.symbols, SANDBOX: True}
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", SyntaxWarning)
-            local_dict = cls.exec(code, gdict)
+            local_dict = safe_execute(code, gdict, {})
 
         for warning_item in caught:
             if issubclass(warning_item.category, SyntaxWarning):

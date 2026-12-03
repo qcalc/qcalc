@@ -178,7 +178,7 @@ class UCals:
         clash = next((i for i in uc_list if i.lower() == cal_id.lower() and i != cal_id), None)
         if clash:  # | search ignores case, so names that differ only by case would hide each other
             raise Exception(f"Error (SUC): '{cal_name}' differs only by case from your calculator '{clash}'")
-        CalcSandbox.exec_with_context(
+        CalcSandbox.exec(
             code,
             scope='edit-mycal',
             username=self.cal_owner,

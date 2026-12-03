@@ -81,7 +81,7 @@ class CatalogBuilder:
             if record is None:
                 continue
             try:
-                local_dict = CalcSandbox.exec_with_context(
+                local_dict = CalcSandbox.exec(
                     record.item,
                     scope=scope,
                     username=record.user.username,

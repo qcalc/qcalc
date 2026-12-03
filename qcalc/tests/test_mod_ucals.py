@@ -63,11 +63,11 @@ def env(monkeypatch):
     monkeypatch.setattr(mu, 'QCache', env.schema)
     monkeypatch.setattr(mu, 'user_name', lambda request=None: env.owner)
 
-    def exec_with_context(code, **kwargs):
+    def exec(code, **kwargs):
         env.executed.append(code)
         return {}
 
-    sandbox = SimpleNamespace(exec_with_context=exec_with_context)
+    sandbox = SimpleNamespace(exec=exec)
     qcals = SimpleNamespace(
         func_title_desc_tags=lambda func_id, scope='': (f'Title {func_id}', f'Desc {func_id}', 'tag1'),
         func_title_desc_tags_folder=lambda func_id, scope='': (
@@ -198,7 +198,7 @@ def test_invalid_code_is_not_stored(env):
     def boom(code, **kwargs):
         raise RuntimeError('bad code')
 
-    env.sandbox.exec_with_context = boom
+    env.sandbox.exec = boom
 
     with pytest.raises(RuntimeError, match='bad code'):
         UCals().edit_cal('mycal', CODE)

@@ -61,7 +61,7 @@ class PubCals:
 
     @classmethod
     def update_cal(cls, cal_id, cal_owner, code) -> bool:
-        local_dict = CalcSandbox.exec_with_context(
+        local_dict = CalcSandbox.exec(
             code,
             scope='update-public-cal',
             username=cal_owner,

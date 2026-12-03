@@ -363,7 +363,7 @@ def validate_calculator_stages(user_code):
         raise CalculatorValidationError('structure', error) from error
 
     try:
-        local_dict = CalcSandbox.exec_with_context(
+        local_dict = CalcSandbox.exec(
             user_code,
             scope='validate-mycal',
             item_id=calculator_name,

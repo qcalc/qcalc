@@ -767,10 +767,11 @@ class QTable():
             where = None
 
         # Resolve remaining equality criteria once.
-        checks = [
-            (self._index(col), value)
-            for col, value in criteria.items()
-        ]
+        checks = []
+        for col, value in criteria.items():
+            idx = self._index(col)
+            expected = self._value(idx, value) if convert else value
+            checks.append((idx, expected))
 
         def cell(value):
             return value.strip() if strip and isinstance(value, str) else value
@@ -785,13 +786,12 @@ class QTable():
             # Apply equality criteria directly against the row.
             if any(
                 (
-                    self._value(idx, row[idx]) != self._value(idx, value)
-                    if convert else cell(row[idx]) != value
+                    self._value(idx, row[idx]) != expected
+                    if convert else cell(row[idx]) != expected
                 )
-                for idx, value in checks
+                for idx, expected in checks
             ):
                 continue
-
             # Check selected values without building a dictionary.
             values = [cell(row[idx]) for idx in col_indexes]
 

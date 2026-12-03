@@ -70,7 +70,7 @@ show(y)
 
     expr = to_python_expr(code)
     try:
-        validate_expression_security(expr, syms)
+        validate_expression_security(expr)
     except Exception as e:
         return {'result': f'{e}'}
 

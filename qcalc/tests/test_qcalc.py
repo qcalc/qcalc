@@ -52,14 +52,14 @@ def test_sandbox_registers_own_renamed_and_api_functions():
         "    return x\n"
         "qcalc(qconvert)\n"
     )
-    local = CalcSandbox.exec_with_context(code, 'test')
+    local = CalcSandbox.exec(code, 'test')
     assert local['conv'].__name__ == 'addlen' and local['conv__info']()['title'] == 'Conv'
     assert local['qconvert'] is qapi.qconvert and local['qconvert__info']()['title'] == 'Qconvert'
 
 
 def test_explicit_info_wins_over_marker():
     code = "@qcalc(title='Generated')\ndef f(): pass\ndef f__info(): return {'title': 'Mine'}\n"
-    assert CalcSandbox.exec_with_context(code, 'test')['f__info']()['title'] == 'Mine'
+    assert CalcSandbox.exec(code, 'test')['f__info']()['title'] == 'Mine'
 
 
 def test_a_misspelled_hint_suggests_the_right_one():
@@ -89,4 +89,4 @@ def test_every_hint_build_info_reads_is_a_known_qcalc_hint():
 def test_sandbox_rejects(code, monkeypatch):
     monkeypatch.setitem(CalcSandbox.symbols, 'secret', secret)
     with pytest.raises(Exception, match='QCM'):
-        CalcSandbox.exec_with_context(code, 'test')
+        CalcSandbox.exec(code, 'test')

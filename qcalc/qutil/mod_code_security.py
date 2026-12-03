@@ -3,6 +3,7 @@
 
 import ast
 import importlib
+from functools import lru_cache
 from .mod_func import to_python_expr
 import qconst
 
@@ -53,7 +54,11 @@ dangerous_attributes = {
 allowed_dunder_attributes = {'__annotations__', '__name__'}
 
 
-def validate_expression_security(code, gdict=None):
+def _root_module(name):
+    return name.split('.', 1)[0] if name else ''
+
+
+def validate_expression_security(code):
     """Common AST-based security validation shared across evaluator entry points."""
     try:
         tree = ast.parse(code)
@@ -83,13 +88,19 @@ def validate_expression_security(code, gdict=None):
                 if func.attr in dangerous_attributes or func.attr.startswith('_'):
                     raise UnsafeCodeError(func.attr)
 
+        # Import validation section
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name in disallowed_modules:
-                    raise ImportError(f"Importing '{alias.name}' is disallowed.")
+                if _root_module(alias.name) in disallowed_modules:
+                    raise ImportError(
+                        f"Importing '{alias.name}' is disallowed."
+                    )
+
         elif isinstance(node, ast.ImportFrom):
-            if node.module in disallowed_modules:
-                raise ImportError(f"Importing from '{node.module}' is disallowed.")
+            if _root_module(node.module) in disallowed_modules:
+                raise ImportError(
+                    f"Importing from '{node.module}' is disallowed."
+                )
 
     return True
 
@@ -102,21 +113,30 @@ class UnsafeCodeError(Exception):
         super().__init__(f"Unsafe code detected: '{keyword}' is not allowed.")
 
 
-def is_code_safe(code, gdict):
-    """Check if the provided code is safe to execute."""
+def _prepare_safe_globals(gdict):
+    import builtins
 
-    def safe_import(name, *args, **kwargs):
-        # Check if module is explicitly disallowed
-        if name in disallowed_modules:
-            raise ImportError(f"Import of '{name}' is disallowed for security reasons.")
+    def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+        root = _root_module(name)
 
-        if not qconst.ALLOW_UNSAFE_USER_CALCULATOR_IMPORTS and name not in preloaded_modules + allowed_modules:
+        if root in disallowed_modules:
             raise ImportError(
-                f"Import of '{name}' is not available in user calculators. "
-                "Remove it or use qmodules() to see the allowed modules."
+                f"Import of '{name}' is disallowed for security reasons."
             )
 
-        return importlib.import_module(name)
+        if not qconst.ALLOW_UNSAFE_USER_CALCULATOR_IMPORTS:
+            allowed = preloaded_modules + allowed_modules
+
+            if root not in allowed:
+                raise ImportError(
+                    f"Import of '{name}' is not available in user calculators. "
+                    "Remove it or use qmodules() to see the allowed modules."
+                )
+
+        if level:
+            raise ImportError("Relative imports are not supported.")
+
+        return builtins.__import__(name, globals, locals, fromlist, level)
 
     # Preload modules and the calculator API's explicit public names into globals.
     for module_name in preloaded_modules:
@@ -128,49 +148,57 @@ def is_code_safe(code, gdict):
     # Restrict imports to allowed modules only
     gdict['__builtins__'] = {'__import__': safe_import}
 
-    # Shared security validation across evaluator entry points.
-    validate_expression_security(code, gdict)
 
-    return True
+@lru_cache(maxsize=512)
+def _compile_safe_expr(expr):
+    validate_expression_security(expr)
+    return compile(expr, '<safe_eval>', 'eval')
+
+
+def check_code_safety(code, gdict) -> None:
+    """Check if the provided code is safe to execute."""
+    _prepare_safe_globals(gdict)
+    # Shared security validation across evaluator entry points.
+    validate_expression_security(code)
 
 
 def safe_eval(expr, safe_globals=None, safe_locals=None):
     """
     Evaluate a single Python expression in a restricted environment.
-    Light-weight equivalent of CalcSandbox.eval()
+    Light-weight equivalent of CalcSandbox.eval().
+    Compile and cache expressions in safe_eval().
     """
     expr = to_python_expr(expr)
-    if safe_locals is None:
-        safe_locals = {}
-    if safe_globals is None:
-        safe_globals = {}
+    safe_globals = {} if safe_globals is None else {**safe_globals}
+    safe_locals = {} if safe_locals is None else safe_locals
 
-    if is_code_safe(expr, safe_globals):
-        # # Parse and evaluate as a single expression
-        # tree = ast.parse(expr, mode='eval')
-        # code = compile(tree, '<safe_eval>', 'eval')
-        # return eval(code, gdict, safe_globals)
-        return eval(expr, {**safe_globals}, safe_locals)  # direct eval() on purpose
-    else:
-        raise ValueError("Unsafe code detected")
+    _prepare_safe_globals(safe_globals)
+
+    compiled_expr = _compile_safe_expr(expr)
+    return eval(compiled_expr, safe_globals, safe_locals)  # direct eval() on purpose
 
 
 def safe_execute(code, safe_globals=None, safe_locals=None):
-    """Main function to sanitize and execute code in a restricted environment."""
+    """
+    Main function to sanitize and execute code in a restricted environment.
+    No explicit compilation and also leave safe_execute() uncached.
+    """
+    # | Doesn't use to_python_expr(code), so it assumes pure Python code,
+    # | So, no qcalc handling of ^ and implicit multiplication
+    # | Unlike safe_eval(), calculator code execution may define functions, classes, or variables.
+    # | Each execution must create fresh runtime objects and execute the statements again.
     if safe_globals is None:
         safe_globals = {}
 
     if safe_locals is None:
         safe_locals = {}
 
-    if is_code_safe(code, safe_globals):
-        exec(code, safe_globals, safe_locals)
-        # Functions resolve names through their globals, so expose sibling
-        # helpers and other user-defined values after execution.
-        safe_globals.update(safe_locals)
-        return safe_locals
-    else:
-        raise ValueError("Unsafe code detected")
+    check_code_safety(code, safe_globals)
+    exec(code, safe_globals, safe_locals)
+    # Functions resolve names through their globals, so expose sibling
+    # helpers and other user-defined values after execution.
+    safe_globals.update(safe_locals)
+    return safe_locals
 
 
 if __name__ == '__main__':

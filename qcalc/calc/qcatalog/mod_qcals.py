@@ -160,7 +160,7 @@ class QCals:
     def _load_cal(cls, request, cal_id, code, scope, owner, package_name) -> bool:
         if not code:
             return False
-        local_dict = CalcSandbox.exec_with_context(code, scope=scope, username=owner, item_id=cal_id)
+        local_dict = CalcSandbox.exec(code, scope=scope, username=owner, item_id=cal_id)
         CatalogBuilder.build_func_dict(local_dict.items(), owner, package_name, request.ufunc_dict)
         return True
 

@@ -239,7 +239,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
         return "Usage: find <name>", stdout
 
     def validate_and_aeval(expr):
-        validate_expression_security(expr, syms)
+        # validate_expression_security(expr, syms)
+        validate_expression_security(expr)
         return aeval(expr)
 
     # command: to

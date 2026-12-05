@@ -69,10 +69,14 @@ class _RowAccessor(Mapping):
     def __init__(self, table, row, indexes=None, convert=True):
         self._table = table
         self._row = tuple(row)
-        self._indexes = (
-            list(range(table.ncols)) if indexes is None else list(indexes)
-        )
-        self._index_set = set(self._indexes)
+
+        if indexes is None:
+            self._indexes = range(table.ncols)
+            self._index_set = self._indexes
+        else:
+            self._indexes = tuple(indexes)
+            self._index_set = frozenset(self._indexes)
+
         self._convert = convert
 
     def __getitem__(self, col):
@@ -148,6 +152,7 @@ class ColumnInfo:
     uom: str | None = None  # unit string, None if no unit
     has_uom: bool = False  # whether unit was present
     index: int = 0  # column index
+    mode: str = 'auto'
 
     def __repr__(self):
         return f"ColumnInfo(name={self.name!r}, base={self.base_name!r}, uom={self.uom!r})"

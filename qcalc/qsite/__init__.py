@@ -1,4 +1,4 @@
-__version__ = "v1.6.27.723-rc"  # @2026.12.03
+__version__ = "v1.6.27.725-rc"  # @2026.12.03
 __author__ = "Debasish C Saha"
 __version_info__ = tuple(
     [

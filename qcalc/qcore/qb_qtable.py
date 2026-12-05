@@ -25,6 +25,8 @@ from .qb_table_helper import (
     _RowAccessor, ColumnInfo, _CaseAwareMap, ColumnRef,
     _col_spec, _col_spec_check, _col_spec_type, _TYPE_LABELS
 )
+from datetime import date, datetime, time as dt_time
+from .qd_datetime import QDateTime
 
 __all__ = ['QTable', 'cref']
 
@@ -411,26 +413,38 @@ class QTable():
 
         return None
 
+    def _value(self, index, value):
+        """Return the interpreted value of a cell."""
+        if is_blank(value):
+            return value
+
+        info = self._resolve_column_info(index)
+        to_uom = self._to_uom_by_index(index)
+
+        if info.mode == 'plain' and not to_uom:
+            return value.strip() if isinstance(value, str) else value
+
+        return info.convert(value, to_uom)
+
     def _values(self, index, values=None) -> QList:
         """Return the interpreted values of a column."""
         if values is None:
             values = (row[index] for row in self._data)
 
-        info = self.col_info(self._columns[index])
+        info = self._resolve_column_info(index)
         to_uom = self._to_uom_by_index(index)
+
+        if info.mode == 'plain' and not to_uom:
+            return QList(
+                value.strip() if isinstance(value, str) and not is_blank(value)
+                else value
+                for value in values
+            )
 
         return QList([
             info.convert(value, to_uom) if not is_blank(value) else value
             for value in values
         ])
-
-    def _value(self, index, value):
-        """Return the interpreted value of a cell."""
-        if is_blank(value):
-            return value
-        info = self.col_info(self._columns[index])
-        to_uom = self._to_uom_by_index(index)
-        return info.convert(value, to_uom)
 
     def _comparison_value(self, value, col):
         """Return an interpreted value for schema min/max comparisons."""
@@ -661,10 +675,10 @@ class QTable():
 
     def col_info(self, name) -> ColumnInfo:
         """Return the persistent metadata object for a column."""
-        return self._col_infos[self._index(name)]
+        return self._resolve_column_info(self._index(name))
 
-    def _column_info_values(self, index) -> tuple[str, str, dict, type | None, str | None]:
-        """Resolve metadata values for a column."""
+    def _column_info_values(self, index):
+        """Resolve declared metadata values for a column."""
         actual = self._columns[index]
         base, uom = split_column_title_uom(actual)
 
@@ -676,16 +690,22 @@ class QTable():
         col_schema = _col_spec(col_schema)
         data_type = _col_spec_type(col_schema, self.name, actual)
 
-        if not uom:
-            qty_data = self._column_qty_data(index)
-            if qty_data:
-                uom = qty_data[0]
+        if uom or data_type is Qty:
+            mode = 'unit'
+        elif data_type in (date, datetime, dt_time, QDateTime):
+            mode = 'datetime'
+        elif data_type is not None:
+            mode = 'typed'
+        else:
+            mode = 'auto'
 
-        return actual, base, col_schema, data_type, uom
+        return actual, base, col_schema, data_type, uom, mode
 
     def _new_column_info(self, index) -> ColumnInfo:
         """Create the ColumnInfo object for a column."""
-        actual, base, schema, data_type, uom = self._column_info_values(index)
+        actual, base, schema, data_type, uom, mode = (
+            self._column_info_values(index)
+        )
 
         return ColumnInfo(
             name=actual,
@@ -695,11 +715,14 @@ class QTable():
             uom=uom,
             has_uom=bool(uom),
             index=index,
+            mode=mode,
         )
 
     def _refresh_column_info(self, index) -> ColumnInfo:
         """Update an existing ColumnInfo object in place."""
-        actual, base, schema, data_type, uom = self._column_info_values(index)
+        actual, base, schema, data_type, uom, mode = (
+            self._column_info_values(index)
+        )
         info = self._col_infos[index]
 
         info.name = actual
@@ -709,6 +732,7 @@ class QTable():
         info.uom = uom
         info.has_uom = bool(uom)
         info.index = index
+        info.mode = mode
 
         return info
 
@@ -1577,48 +1601,111 @@ class QTable():
         self._refresh_column_infos()
         return self
 
-    def _column_qty_data(self, index, to_uom=None) -> tuple[str, list] | None:
-        base, head_uom = split_column_title_uom(self._columns[index])
-
+    def _column_data(self, index, to_uom=None, *, collect=False):
+        """Scan a column using qconvert's type inference."""
+        actual = self._columns[index]
+        base, head_uom = split_column_title_uom(actual)
         info = ColumnInfo(
-            name=self._columns[index],
+            name=actual,
             base_name=base,
             col_schema={},
             uom=head_uom,
-        )  # | do not call _col_infos[index] to avoid recursion
-
+        )
         target = to_uom or head_uom
-        unit = None
-        qtys = [None] * self.nrows
-        has_qty = False
+        value_types = set()
+        qty_units = set()
+        values = [None] * self.nrows if collect else None
+        has_value = False
 
         for i, row in enumerate(self._data):
-            value = row[index]
-
-            if is_blank(value):
+            raw = row[index]
+            if is_blank(raw):
                 continue
-
             try:
-                qty = info.convert(value, target)
+                value = info.convert(raw, target)
             except (ValueError, TypeError):
-                return None
+                return 'mixed', None, None, values
 
-            if not isinstance(qty, Qty):
-                return None
+            has_value = True
+            if collect:
+                values[i] = value
+            if isinstance(value, Qty):
+                value_types.add(Qty)
+                qty_units.add(value.uom)
+            else:
+                value_types.add(type(value))
 
-            if not target:
-                if unit is None:
-                    unit = qty.uom
-                elif qty.uom != unit:
-                    return None
+        if not has_value:
+            return 'plain', None, None, values
 
-            qtys[i] = qty
-            has_qty = True
+        # All values are quantities.
+        if value_types == {Qty}:
+            if target:
+                uom = target
+            elif len(qty_units) == 1:
+                uom = next(iter(qty_units))
+            else:
+                uom = None
 
-        if not has_qty:
+            return 'unit', None, uom, values
+
+        # Different inferred types: retain dynamic qconvert behaviour.
+        if len(value_types) != 1:
+            return 'mixed', None, None, values
+
+        data_type = next(iter(value_types))
+
+        # qconvert() already returns trimmed strings. Keep data_type=None
+        # so subsequent conversions retain that behaviour.
+        if data_type is str:
+            return 'plain', None, None, values
+
+        if data_type in (date, datetime, dt_time, QDateTime):
+            return 'datetime', data_type, None, values
+
+        return 'typed', data_type, None, values
+
+    def _column_qty_data(self, index, to_uom=None):
+        """Return quantity data only when a common unit is available."""
+
+        mode, data_type, uom, values = self._column_data(
+            index, to_uom=to_uom, collect=True
+        )
+
+        if mode != 'unit' or not uom:
             return None
 
-        return (target or unit or '', qtys)
+        return uom, values
+
+    def _infer_column_mode(self, index, info):
+        """Infer the conversion mode for an undeclared column."""
+        target = self._to_uom_by_index(index)
+
+        mode, data_type, uom, _ = self._column_data(
+            index,
+            to_uom=target,
+        )
+
+        info.mode = mode
+
+        if mode == 'unit':
+            # Without a requested target, retain the inferred source unit.
+            # A target unit must not replace the source unit.
+            if not target:
+                info.uom = uom
+                info.has_uom = bool(uom)
+
+        elif mode in ('typed', 'datetime'):
+            info.data_type = data_type
+
+        # For plain and mixed, retain data_type=None.
+
+    def _resolve_column_info(self, index):
+        info = self._col_infos[index]
+        if info.mode == 'auto':
+            self._infer_column_mode(index, info)
+
+        return info
 
     def formatted(self, formatter=None, proper_case=True) -> 'QTable':
         """Normalize table values and headers in place.

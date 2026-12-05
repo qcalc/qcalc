@@ -392,7 +392,7 @@ def str2val(text: str, data_type=None, time2val: str = ''):
             else:
                 return data_type, parsed
 
-        return QDateTime, parsed
+        return QDateTime, qdate_time
 
     return str, text
 

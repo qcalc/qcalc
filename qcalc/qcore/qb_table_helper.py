@@ -105,7 +105,8 @@ class _RowAccessor(Mapping):
             return default
 
     def keys(self):
-        return [self._table.columns[i] for i in self._indexes]
+        columns = self._table._columns
+        return [columns[i] for i in self._indexes]
 
     def values(self):
         return [self[col] for col in self.keys()]

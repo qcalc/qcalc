@@ -828,20 +828,14 @@ class QTable():
             ):
                 continue
 
+            row_values = [cell(v) for v in row]
             # Only build a row accessor when the predicate is needed.
             if where is not None:
-                if not where(self._row_accessor([cell(v) for v in row], convert=convert)):
+                if not where(self._row_accessor(row_values, convert=convert)):
                     continue
 
             # Build the result only for accepted rows.
-            result.append(
-                self._row_accessor(
-                    [cell(v) for v in row],
-                    indexes=col_indexes,
-                    convert=convert,
-                )
-            )
-
+            result.append(self._row_accessor(row_values, indexes=col_indexes, convert=convert))
         return result
 
     def to_map(self, key, value, unique=True) -> _CaseAwareMap:
@@ -1575,7 +1569,8 @@ class QTable():
         result = []
         for col in columns:
             info = self.col_info(col)
-            result.append((info, self._to_uom_by_index(info.index)))
+            to_uom = self._to_uom_by_index(info.index)
+            result.append((info, to_uom))
 
         return result
 
@@ -1592,8 +1587,8 @@ class QTable():
         converters = self._converters()
         data = [
             [
-                info.convert(value, target) if not is_blank(value) else value
-                for (info, target), value in zip(converters, row)
+                info.convert(value, to_uom) if not is_blank(value) else value
+                for (info, to_uom), value in zip(converters, row)
             ]
             for row in self._data
         ]
@@ -1665,39 +1660,21 @@ class QTable():
 
         return 'typed', data_type, None, values
 
-    def _column_qty_data(self, index, to_uom=None):
-        """Return quantity data only when a common unit is available."""
-
-        mode, data_type, uom, values = self._column_data(
-            index, to_uom=to_uom, collect=True
-        )
-
-        if mode != 'unit' or not uom:
-            return None
-
-        return uom, values
-
     def _infer_column_mode(self, index, info):
         """Infer the conversion mode for an undeclared column."""
-        target = self._to_uom_by_index(index)
-
-        mode, data_type, uom, _ = self._column_data(
-            index,
-            to_uom=target,
-        )
-
+        to_uom = self._to_uom_by_index(index)
+        mode, data_type, uom, _ = self._column_data(index, to_uom=to_uom)
         info.mode = mode
 
         if mode == 'unit':
-            # Without a requested target, retain the inferred source unit.
+            # Without a requested to_uom, retain the inferred source unit.
             # A target unit must not replace the source unit.
-            if not target:
+            if not to_uom:
                 info.uom = uom
                 info.has_uom = bool(uom)
 
         elif mode in ('typed', 'datetime'):
             info.data_type = data_type
-
         # For plain and mixed, retain data_type=None.
 
     def _resolve_column_info(self, index):
@@ -1710,83 +1687,69 @@ class QTable():
     def formatted(self, formatter=None, proper_case=True) -> 'QTable':
         """Normalize table values and headers in place.
 
-        Qty columns become scalar values with units in their titles.
-
-        A column converts only when every non-blank cell is a ``Qty`` or a
-        quantity string such as ``'2 m'``.
-
-        Without a target unit, all quantities must have the same unit.
-        When ``to_uom`` specifies a target unit, quantities are converted to
-        that unit before their scalar values are extracted.
-
-        With ``formatter`` (a callable such as ``QFormatter().df``), every
-        non-blank cell is string-formatted for display. Converted quantity
-        values use ``formatter(value, unit_hint=<unit>, val_only=True)``.
+        Quantity columns become scalar values with units in their titles.
+        An optional formatter formats individual cell values for display.
         """
-
-        qty_cols = {}  # column index -> (unit, [Qty | None] per row)
-
-        # Identify quantity columns and apply preferred to_uom
+        col_data = {}
+        # Analyse columns and collect inferred values.
         for j, col in enumerate(self._columns):
-            to_uom = self._to_uom_by_index(j)
-            qty_data = self._column_qty_data(j, to_uom=to_uom)
+            col_data[j] = self._column_data(
+                j,
+                to_uom=self._to_uom_by_index(j),
+                collect=True,
+            )
 
-            if qty_data:
-                qty_cols[j] = qty_data
+        # Identify homogeneous quantity columns.
+        qty_cols = {
+            j: (uom, values)
+            for j, (mode, data_type, uom, values) in col_data.items()
+            if mode == 'unit' and uom
+        }
 
         if not qty_cols and formatter is None:
             return self
 
-        # Update headers to reflect the resulting quantity units.
-        columns = []
+        # Update headers to reflect quantity units.
+        columns = [
+            join_column_title_uom(self.base_name(col), qty_cols[j][0])
+            if j in qty_cols else col
+            for j, col in enumerate(self._columns)
+        ]
 
-        for j, col in enumerate(self._columns):
-            entry = qty_cols.get(j)
-
-            if entry and entry[0]:
-                columns.append(join_column_title_uom(self.base_name(col), entry[0]))
-            else:
-                columns.append(col)
-
-        # Extract scalar values and optionally format them.
+        # Extract quantity values and optionally format all cells.
         rows = []
 
         for i, row in enumerate(self._data):
             out_row = []
 
-            for j, value in enumerate(row):
-                entry = qty_cols.get(j)
+            for j, raw in enumerate(row):
+                if is_blank(raw):
+                    out_row.append(raw)
+                    continue
 
-                if entry:
-                    qty = entry[1][i]
+                if j in qty_cols:
+                    uom, values = qty_cols[j]
+                    value = values[i].val
 
-                    if qty is None:
-                        out_row.append(value)
-                    elif formatter is not None:
-                        out_row.append(
-                            formatter(qty.val, unit_hint=entry[0], val_only=True)
-                        )
-                    else:
-                        out_row.append(qty.val)
+                    if formatter is not None:
+                        value = formatter(value, unit_hint=uom, val_only=True)
 
-                elif formatter is None or is_blank(value):
-                    out_row.append(value)
+                elif formatter is not None:
+                    value = formatter(raw)
                 else:
-                    out_row.append(formatter(value))
+                    value = raw
 
+                out_row.append(value)
             rows.append(out_row)
 
         # Check for duplicate headers before modifying the table.
         keys = [self._col_key(col) for col in columns]
-
         if len(keys) != len(set(keys)):
-            raise ValueError(
-                f'{self.name}: normalization produces duplicate column names'
-            )
+            raise ValueError(f'{self.name}: normalization produces duplicate column names')
 
         self._columns = columns
         self._data = rows
-        self.format_column_names(proper_case=proper_case)  # | calls self._rebuild_column_index()
+        self.format_column_names(proper_case=proper_case)
         return self
 
     @staticmethod
@@ -2034,7 +1997,7 @@ class QTable():
 
         for col in cols:
             idx = self._index(col)
-            name = self.columns[idx]
+            name = self._columns[idx]
             values = self._values(idx)
             try:
                 result[name] = sum(values)

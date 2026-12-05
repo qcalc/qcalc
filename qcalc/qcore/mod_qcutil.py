@@ -143,8 +143,28 @@ class QFormatter:
 
     def df(self, var, unit_hint=None, val_only=False):
         """Format any dataframe cell: Qty, complex, quantity string, number; others unchanged."""
+        if isinstance(var, numbers.Real) and not isinstance(var, bool):
+            if unit_hint:
+                return self.qty(Qty(var, unit_hint), val_only=val_only)
+            return self.value(var)
+
         if isinstance(var, Qty):
             return self.qty(var, val_only=val_only)
+
+        if isinstance(var, str):
+            qty = Qty.parse(var.strip())
+            if qty is not None:
+                if unit_hint:
+                    qty = Qty(qty, unit_hint)
+                return self.qty(qty, val_only=val_only)
+
+            try:
+                var = float(var.strip())
+                if unit_hint:
+                    return self.qty(Qty(var, unit_hint), val_only=val_only)
+                return self.value(var)
+            except Exception:
+                return var
 
         if isinstance(var, numbers.Complex) and not isinstance(var, numbers.Real):
             real = float(var.real)
@@ -159,19 +179,4 @@ class QFormatter:
             sign = '+' if imag >= 0 else '-'
             return f"{self.value(real)}{sign}{self.value(abs(imag))}j"
 
-        if isinstance(var, str):
-            qty = Qty.parse(var.strip())
-            if qty is not None:
-                if unit_hint:
-                    qty = Qty(qty, unit_hint)
-                return self.qty(qty, val_only=val_only)
-            try:
-                var = float(var.strip())
-            except Exception:
-                return var
-
-        if isinstance(var, numbers.Real) and not isinstance(var, bool):
-            if unit_hint:
-                return self.qty(Qty(var, unit_hint), val_only=val_only)
-            return self.value(var)
         return var  # preserve None

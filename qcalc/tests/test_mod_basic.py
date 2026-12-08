@@ -150,7 +150,8 @@ def test_qconvert_converts_one_value_without_splitting():
     assert qconvert('06:00') == time(6, 0)
     assert isinstance(qconvert('3 m'), Qty)
     assert qconvert('1,2') == '1,2'
-    assert qconvert('') == ''
+    assert qconvert('') == None
+    assert qconvert('', data_type=str) == ''
     assert qconvert(7) == 7
 
 

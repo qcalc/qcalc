@@ -19,7 +19,7 @@ _NON_NEGATIVE = {'type': float, 'min': 0}
 
 
 def _optional(typ, **extra):
-    return {'type': typ, 'required': False, **extra}
+    return {'type': typ, 'value_required': False, **extra}
 
 
 # QTable schemas shared by the form validators below and by the calculators that read these
@@ -86,7 +86,7 @@ BLEND_MATERIALS_SCHEMA = {
     'Min Qty': _optional(float, min=0, default=0.0),
     'Max Qty': _optional(float, min=0),
 }
-BLEND_SPECS_SCHEMA = {'Property': str, 'Min %': {'required': False}, 'Max %': {'required': False}}
+BLEND_SPECS_SCHEMA = {'Property': str, 'Min %': {'value_required': False}, 'Max %': {'value_required': False}}
 FERT_NUTRIENTS_SCHEMA = {
     'Nutrient': str,
     'Required': _NON_NEGATIVE,
@@ -125,7 +125,7 @@ SOP_SCENARIOS_SCHEMA = {
     'Scenario': str,
     **{f'{name} Multiplier': {'type': float, 'default': 1.0} for name in (
         'Demand', 'Capacity', 'Production Cost', 'Holding Cost', 'Backlog Penalty')},
-    **{f'{name} Multiplier': _optional(float, default=1.0) for name in (
+    **{f'{name} Multiplier': _optional(float, default=1.0, column_required=False) for name in (
         'Opening Inventory', 'Safety Stock', 'Setup Cost')},
 }
 

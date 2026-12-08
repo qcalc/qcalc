@@ -356,7 +356,7 @@ def test_select_skips_blank_and_header_rows_unless_disabled():
                     'data': [['Name', 'Dept'], [' Ann ', 'IT'], ['', None]]}, name='t', validate=False)
 
     assert table.select() == [{'Name': 'Ann', 'Dept': 'IT'}]
-    assert len(table.select(skip_blank=False, skip_header=False, strip=False)) == 3
+    assert len(table.select(skip_blank=False, skip_header=False)) == 3
     assert table.select(['Name'], Dept='IT') == [{'Name': 'Ann'}]
 
 
@@ -488,24 +488,25 @@ def test_validation_drops_spare_blank_rows_but_keeps_blank_cells():
     assert untouched.nrows == 5
 
 
-def test_schema_columns_are_required_unless_marked_optional():
-    schema = {'a': str, 'b': {'type': float, 'required': False}}
+def test_value_required():
+    schema = {'a': str, 'b': {'type': float, 'value_required': False}}
 
     table = QTable({'columns': ['a', 'b'], 'data': [['P1', 5], ['', None], ['P2', None]]}, schema=schema)
     assert table.to_map('a', 'b') == {'P1': 5.0, 'P2': None}
 
-    with pytest.raises(ValueError, match='row 2: t: a is required'):
+    schema = {'a': {'type': str, 'value_required': True}, 'b': {'type': float, 'value_required': True}}
+    with pytest.raises(ValueError, match='row 2: t: a cannot be blank'):
         QTable({'columns': ['a', 'b'], 'data': [['P1', 5], ['', 7]]}, name='t', schema=schema)
-    with pytest.raises(ValueError, match='row 1: t: b is required'):
-        QTable({'columns': ['a', 'b'], 'data': [['P1', None]]}, name='t', schema={'a': str, 'b': float})
+    with pytest.raises(ValueError, match='row 1: t: b cannot be blank'):
+        QTable({'columns': ['a', 'b'], 'data': [['P1', None]]}, name='t', schema=schema)
 
 
 def test_schema_dict_reports_the_required_rule():
     table = QTable({'columns': ['a', 'b'], 'data': []},
-                   schema={'a': str, 'b': {'type': float, 'required': False}})
+                   schema={'a': str, 'b': {'type': float, 'column_required': False}})
 
-    assert table.schema_dict() == {'a': {'type': 'str', 'required': True},
-                                   'b': {'type': 'float', 'required': False}}
+    assert table.schema_dict() == {'a': {'type': 'str', 'column_required': True, 'value_required': False},
+                                   'b': {'type': 'float', 'column_required': False, 'value_required': False}}
 
 
 def test_validate_true_is_the_default_and_false_defers_checks():
@@ -528,7 +529,7 @@ def test_assert_allowed_values_checks_values_against_allowed_list():
 
 
 def test_optional_schema_columns_may_be_absent_and_blank_numbers_become_none():
-    schema = {'Product': str, 'Setup Cost': {'type': float, 'required': False}}
+    schema = {'Product': str, 'Setup Cost': {'type': float, 'column_required': False}}
 
     without = QTable({'columns': ['Product'], 'data': [['A']]}, schema=schema)
     assert without.columns == ['Product']
@@ -548,9 +549,9 @@ def test_schema_default_fills_blank_cells():
 def test_nan_from_a_dataframe_counts_as_blank():
     df = pd.DataFrame({'a': ['x', 'y', None], 'n': [1.0, float('nan'), float('nan')]})
 
-    with pytest.raises(ValueError, match='row 2: t: n is required'):
-        QTable(df, name='t', schema={'a': str, 'n': float})
-    assert QTable(df, schema={'a': str, 'n': {'type': float, 'required': False}}).nrows == 2
+    with pytest.raises(ValueError, match='row 2: t: n cannot be blank'):
+        QTable(df, name='t', schema={'a': str, 'n': {'type': float, 'value_required': True}})
+    assert QTable(df, schema={'a': str, 'n': {'type': float, 'value_required': False}}).nrows == 2
 
 
 def test_sum_by_groups_and_totals_like_sql():
@@ -604,10 +605,10 @@ def test_lookups_after_foreign_key_check_use_one_spelling():
     assert cost.to_map('Plant', 'Cost')[supply.column('Plant')[0]] == 7.0
 
 
-def test_optional_text_column_blanks_become_empty_strings():
+def test_optional_text_column_blanks_become_empty_string():
     df = pd.DataFrame({'Worker': ['W1', 'W2', 'W3'], 'Skills': ['a,b', None, float('nan')]})
 
-    table = QTable(df, schema={'Worker': str, 'Skills': {'type': str, 'required': False}})
+    table = QTable(df, schema={'Worker': str, 'Skills': {'type': str, 'column_required': False}})
 
     assert table.column('Skills') == ['a,b', '', '']
 
@@ -634,7 +635,7 @@ def test_dataframe_columns_keep_their_own_types():
     assert all(type(v) is int for v in table.column('Period'))
     assert table.column('Capacity') == [120.5, 115.0]
     assert table.column('Flag') == [True, False]
-    assert QTable(df, schema={'Period': str, 'Capacity': float}).column('Period') == [1, 2]
+    assert QTable(df, schema={'Period': int, 'Capacity': float}).column('Period') == [1, 2]
 
 
 def test_is_blank_canbe_structural_and_keeps_text_codes():
@@ -799,7 +800,7 @@ def test_schema_allows_missing_optional_column():
         'Ingredient': str,
         'Max Qty': {
             'type': float,
-            'required': False,
+            'column_required': False,
             'min': 0,
         },
     }
@@ -865,13 +866,13 @@ def test_join_column_title_uom_none():
     assert join_column_title_uom('Quantity', None) == 'Quantity'
 
 
-def test_select_convert_uses_column_unit():
+def test_select_uses_column_unit():
     qt = QTable({
         'columns': ['Quantity | kg'],
         'data': [[10]]
     })
 
-    result = qt.select(convert=True)
+    result = qt.select()
     assert result[0]['Quantity | kg'] is not None
 
 
@@ -978,52 +979,52 @@ def test_modify_column_does_not_modify_table_if_function_fails():
 
 
 # ---------------------------------------------------------------------------
-# apply_row
+# modify_row
 # ---------------------------------------------------------------------------
 
-def test_apply_row_unary_function():
+def test_modify_row_unary_function():
     qt = _apply_table()
-    qt.apply_row(0, lambda x: str(x).upper())
+    qt.modify_row(0, lambda x: str(x).upper())
     assert qt.row(0).to_list() == ['A', 10, 1.5]
     assert qt.row(1).to_list() == ['B', 20, 2.0]
 
 
-def test_apply_row_binary_function_with_args():
+def test_modify_row_binary_function_with_args():
     qt = _apply_table()
 
-    qt.apply_row(
+    qt.modify_row(
         0,
         lambda value, suffix: f'{value}{suffix}',
-        args=['!', ' kg', ' USD'],
+        ['!', ' kg', ' USD'],
     )
 
     assert qt.row(0).to_list() == ['A!', Qty(10.0, 'kg'), Qty(1.5, 'USD')]
     assert qt.row(1).to_list() == ['B', 20, 2.0]
 
 
-def test_apply_row_broadcasts_string_arg():
+def test_modify_row_broadcasts_string_arg():
     qt = _apply_table()
 
-    qt.apply_row(
+    qt.modify_row(
         0,
         lambda value, suffix: f'{value}{suffix}',
-        args='!',
+        suffix='!',
     )
 
     assert qt.row(0).to_list() == ['A!', '10!', '1.5!']
 
 
-def test_apply_row_rejects_wrong_args_length():
+def test_modify_row_rejects_wrong_args_length():
     qt = _apply_table()
     original = qt.row(0)
 
     with pytest.raises(ValueError, match='expected 3 arguments'):
-        qt.apply_row(0, lambda x, y: x + y, args=[1, 2])
+        qt.modify_row(0, lambda x, y: x + y, [1, 2])
 
     assert qt.row(0) == original
 
 
-def test_apply_row_does_not_modify_table_if_function_fails():
+def test_modify_row_does_not_modify_table_if_function_fails():
     qt = _apply_table()
     original = qt.row(0)
 
@@ -1033,15 +1034,15 @@ def test_apply_row_does_not_modify_table_if_function_fails():
         return value * 2
 
     with pytest.raises(ValueError, match='invalid value'):
-        qt.apply_row(0, transform)
+        qt.modify_row(0, transform)
 
     assert qt.row(0) == original
 
 
-def test_apply_row_supports_negative_index():
+def test_modify_row_supports_negative_index():
     qt = _apply_table()
 
-    qt.apply_row(-1, lambda x: str(x))
+    qt.modify_row(-1, lambda x: str(x))
 
     assert qt.row(2).to_list() == ['C', 30, 2.5]
 
@@ -1051,21 +1052,16 @@ def test_converted_returns_qty_values():
         [[5], [10]],
         columns=['Length | m'],
     )
-
-    result = qt.converted()
-
-    assert isinstance(result[0, 'Length'], Qty)
-    assert result[0, 'Length'].uom == 'm'
+    assert isinstance(qt[0, 'Length'], Qty)
+    assert qt[0, 'Length'].uom == 'm'
 
 
-def test_converted_target_unit():
+def test_target_unit():
     qt = QTable(
         [[5], [10]],
         columns=['Length | m'],
     )
     qt.to_uom = {'Length': 'cm'}
-
-    qt.converted()
 
     assert qt[0, 'Length'].uom == 'cm'
     assert qt[0, 'Length'].val == pytest.approx(500)
@@ -1077,13 +1073,8 @@ def test_converted_is_idempotent():
         columns=['Length | m'],
     )
     qt.to_uom = {'Length': 'cm'}
-
-    qt.converted()
     first = qt[0, 'Length']
-
-    qt.converted()
     second = qt[0, 'Length']
-
     assert second.uom == first.uom
     assert second.val == pytest.approx(first.val)
 
@@ -1385,8 +1376,6 @@ def test_select_strip_behavior():
         {'Name': 'Ann'}
     ]
 
-    assert table.select(['Name'], Dept='IT', strip=False, convert=False) == []
-
 
 def test_select_skip_blank_checks_only_selected_columns():
     table = QTable({
@@ -1421,16 +1410,16 @@ def test_get_uses_raw_primary_key_values():
     assert qt.get(2)['Weight'] == qt[1, 'Weight']
 
 
-def test_select_convert_uses_central_conversion():
+def test_select_convert_validate_false():
     qt = QTable(
         [[2], [None]],
         columns=['Length | m'],
         validate=False  # otherwise blank row will be removed by validation
     )
 
-    result = qt.select(convert=True, skip_blank=False)
+    result = qt.select(skip_blank=False)
 
-    assert result[0]['Length | m'] == Qty('2m')
+    assert result[0]['Length | m'] == 2
     assert result[1]['Length | m'] is None
 
 
@@ -1503,21 +1492,6 @@ def test_row_accessor_to_list(qt):
 
     assert isinstance(row.to_list(), QList)
     assert row.to_list() == [row['Name'], row['Price']]
-
-
-def test_select_conversion(qt):
-    qt = QTable(
-        [
-            ['Alice', 100],
-            ['Bob', 200],
-        ],
-        columns=['Name', 'Price'],
-    )
-    raw = qt.select(convert=False, strip=False)[0]
-    converted = qt.select(convert=True, strip=False)[0]
-
-    assert isinstance(raw, _RowAccessor)
-    assert isinstance(converted, _RowAccessor)
 
 
 def test_select_accessor_constructor(qt):
@@ -1614,15 +1588,15 @@ def test_column_by_index(qt):
 
 def test_column_by_index_raw(qt):
     qt = tbl()
-    assert qt.column(2, convert=False) == [100, 200, 300]
+    assert qt.column(2) == [100, 200, 300]
 
 
 def test_column_index_out_of_range(qt):
     qt = tbl()
-    with pytest.raises(IndexError):
+    with pytest.raises(KeyError):
         qt.column(qt.ncols)
 
-    with pytest.raises(IndexError):
+    with pytest.raises(KeyError):
         qt.column(-qt.ncols - 1)
 
 
@@ -2100,11 +2074,10 @@ def test_transpose():
         columns=['Item', 'Price', 'Qty']
     )
 
-    result = qt.transpose('Value', max_rows=3)
+    result = qt.transpose(max_rows=3)
 
-    assert result.columns == ['Value', 'Record 1', 'Record 2']
+    assert result.columns == ['Item', 'Apple', 'Orange']
     assert result.raw() == [
-        ['Item', 'Apple', 'Orange'],
         ['Price', 10, 20],
         ['Qty', 5, 3],
     ]
@@ -2116,11 +2089,10 @@ def test_transpose_single_row():
         columns=['Item', 'Price', 'Qty']
     )
 
-    result = qt.transpose('Value', max_rows=2)
+    result = qt.transpose(max_rows=2)
 
-    assert result.columns == ['Value', 'Record']
+    assert result.columns == ['Item', 'Apple']
     assert result.raw() == [
-        ['Item', 'Apple'],
         ['Price', 10],
         ['Qty', 5],
     ]
@@ -2130,7 +2102,7 @@ def test_transpose_row_limit():
     qt = QTable([[1], [2], [3]], columns=['A'])
 
     with pytest.raises(ValueError):
-        qt.transpose('Value', max_rows=2)
+        qt.transpose(max_rows=2)
 
 
 def test_row_conversion_without_validation():
@@ -2142,8 +2114,8 @@ def test_row_conversion_without_validation():
     )
 
     assert isinstance(qt._data[0][0], str)
-    assert qt.row(0)['Count'] == 123
-    assert isinstance(qt.row(0)['Count'], int)
+    assert qt.row(0)['Count'] == '123'
+    assert isinstance(qt.row(0)['Count'], str)
 
 
 def test_row_conversion_with_validation():
@@ -2173,15 +2145,12 @@ def test_transpose_converts_values():
         validate=False,
     )
 
-    result = qt.transpose('Value')
+    result = qt.transpose()
 
-    assert result.columns == ['Value', 'Record 1', 'Record 2']
-
-    assert isinstance(result.raw(0, 'Record 1'), Qty)
-    assert result[0, 'Record 1'] == Qty('2 m')
+    assert result.columns == ['Length | m', '2 m', '3 m']
 
     # Original table remains unchanged.
-    assert qt.raw(0, 'Length') == '2 m'
+    assert qt.raw(0, 'Date') == '2025-01-01'
     assert qt.raw(0, 'Count') == '10'
 
 
@@ -2230,13 +2199,11 @@ def test_converted_then_normalized_with_target():
         validate=False,
     )
     qt.to_uom = {'Length': 'ft'}
-
-    qt.converted()
     qt.formatted()
-
     assert qt.columns == ['Length | ft']
     assert qt.raw()[0][0] == pytest.approx(Qty(1, 'm').to('ft').val)
     assert qt.raw()[1][0] == pytest.approx(Qty(2, 'm').to('ft').val)
+
 
 def test_select_where_expression_with_column_refs():
     qt = QTable(
@@ -2338,9 +2305,19 @@ def test_select_where_expression_with_no_matches():
 
     assert result == []
 
+
 @pytest.mark.parametrize('data', [None, [], ()])
-def test_empty_table_initialization(data): # {} won't work
+def test_empty_table_initialization(data):  # {} won't work
     qt = QTable(data, columns=['A', 'B'])
 
     assert qt.columns == ['A', 'B']
     assert qt.shape == (0, 2)
+
+
+def test_schema_data_type_str():
+    x = [['1', '2', '2.5ft', ' fAlse', '12:30']]
+    qt = QTable(x, schema={'2': str})
+    assert qt[0, 2] == '2.5ft'
+    assert qt[0, 3] == False
+    qt = QTable(x)
+    assert qt[0, 2] == Qty('2.5ft')

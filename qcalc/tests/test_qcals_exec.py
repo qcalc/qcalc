@@ -66,13 +66,13 @@ def test_qlist_quantities_and_errors():
     assert QList(['2 m', '30 cm']).sum() == Qty('2.3 m')
     assert QList([]).sum() == 0
     assert QList([1, 2]).binary(10, operator.sub, reverse=True) == [9, 8]
-    assert QList(['2', '30']).apply(lambda a: a + 50) == [52, 80]
+    assert QList(['2', '30']).formula(lambda a: a + 50) == [52, 80]
     with pytest.raises(ValueError):
         QList([1, 2]).add([1])
     with pytest.raises(TypeError):
         QList('abc')
     with pytest.raises(TypeError):
-        QList([1]).apply(5)
+        QList([1]).formula(5)
 
 
 def test_safe_execute_exposes_qapi_annotations_as_globals():

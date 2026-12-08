@@ -11,11 +11,12 @@ from .qd_data import qconvert
 from .qc_qty import Qty
 from .qb_qlist import QList
 
+type ColID = str | int
 _TYPE_NAMES = {'int': int, 'float': float, 'str': str, 'bool': bool,
                'date': date, 'datetime': datetime, 'time': dt_time, 'qty': Qty, 'qdt': QDateTime}
 _TYPE_LABELS = {int: 'int', float: 'float', str: 'str', bool: 'bool',
                 date: 'date', datetime: 'datetime', dt_time: 'time', Qty: 'qty', QDateTime: 'qdt'}
-_SPEC_SET = {'type', 'cast', 'required', 'nullable', 'max', 'min', 'choices',
+_SPEC_SET = {'type', 'cast', 'column_required', 'value_required', 'max', 'min', 'choices',
              'default', 'max_length', 'validator', 'strip'}  # set
 _NAME_ALIASES = {'minimum': 'min', 'maximum': 'max', 'quantity': 'qty'}
 
@@ -66,20 +67,15 @@ class _CaseAwareMap(Mapping):
 class _RowAccessor(Mapping):
     """Dictionary-like row accessor using QTable column resolution."""
 
-    def __init__(self, table, row, indexes=None, convert=True):
+    def __init__(self, table, row, indexes=None):
         self._table = table
         self._row = tuple(row)
+        self._indexes = (
+            list(range(table.ncols)) if indexes is None else list(indexes)
+        )
+        self._index_set = set(self._indexes)
 
-        if indexes is None:
-            self._indexes = range(table.ncols)
-            self._index_set = self._indexes
-        else:
-            self._indexes = tuple(indexes)
-            self._index_set = frozenset(self._indexes)
-
-        self._convert = convert
-
-    def __getitem__(self, col):
+    def __getitem__(self, col: ColID):
         if isinstance(col, int):
             try:
                 idx = self._indexes[col]
@@ -95,14 +91,7 @@ class _RowAccessor(Mapping):
                     f'{self._table.name}: column not selected: {col}'
                 )
 
-        value = self._row[idx]
-        return self._table._value(idx, value) if self._convert else value
-
-    def get(self, col, default=None):
-        try:
-            return self[col]
-        except KeyError:
-            return default
+        return self._row[idx]
 
     def keys(self):
         columns = self._table._columns
@@ -129,7 +118,7 @@ class _RowAccessor(Mapping):
 
     def to_list(self):
         """Return the row values as a QList."""
-        return QList(self.values())
+        return QList.from_converted(self.values())
 
 
 @dataclass
@@ -144,19 +133,32 @@ class ColumnInfo:
         >>  qt.col_info('Quantity')
 
     Typical output:
-        ColumnInfo(name='Quantity | kg', base_name='Quantity', uom='kg', has_uom=True, index=0)
+        ColumnInfo(name='Quantity | kg', base_name='Quantity', uom='kg', index=0)
     """
     name: str  # actual column name in the table
     base_name: str  # base name after stripping UOM
     col_schema: dict  # column schema
     data_type: type | None = None
     uom: str | None = None  # unit string, None if no unit
-    has_uom: bool = False  # whether unit was present
     index: int = 0  # column index
-    mode: str = 'auto'
 
     def __repr__(self):
         return f"ColumnInfo(name={self.name!r}, base={self.base_name!r}, uom={self.uom!r})"
+
+    def to_dict(self):
+        """Return column metadata as a dictionary."""
+        return {
+            'name': self.name,
+            'base_name': self.base_name,
+            'col_schema': dict(self.col_schema),
+            'data_type': self.data_type,
+            'uom': self.uom,
+            'index': self.index,
+        }
+
+    @property
+    def has_uom(self):
+        return bool(self.uom)
 
     def convert(self, value, to_uom=None, data_type=None):
         """Convert a value using the column unit and optional target unit."""
@@ -217,9 +219,9 @@ def _col_spec_check(spec, name='table', col=''):
         raise ValueError(f"Invalid table schema keys: {', '.join(invalid)}")
 
 
-def _fields(value):
-    """Normalize a column or list of columns into a list of strings."""
-    return [value] if isinstance(value, str) else list(value)
+def _fields(value: ColID | list[ColID]):
+    """Normalize a column or list of columns into a list."""
+    return [value] if isinstance(value, ColID.__value__) else list(value)
 
 
 def _trimmed(fields):

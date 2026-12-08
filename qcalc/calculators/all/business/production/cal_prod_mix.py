@@ -94,7 +94,6 @@ def production_mix_profit(
         "Current Production Quantity": 'unit/mo',
         "Max Ramp Change": 'unit/mo',
     }
-    products_qt.converted()
     product_names = []
     margin_per_unit = {}
     machine_time_hr_per_unit = {}

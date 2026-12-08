@@ -106,7 +106,7 @@ def building_cost_quick(plot_length='37 ft', plot_width='27 ft', floors=1, cover
     factors_qt = QTable(factors_table, name='factors_table', schema={
         'Category': {'cast': lambda v: _txt(v).lower()},
         'Key': str,
-        'Label': {'type': str, 'required': False},
+        'Label': {'type': str, 'value_required': False},
         'Factor': {'cast': _num},
     })
     factors_qt.assert_columns(['Category', 'Key', 'Label', 'Factor'])

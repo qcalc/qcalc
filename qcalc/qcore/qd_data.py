@@ -5,6 +5,8 @@ import json
 import math
 import numbers
 import re
+from typing import Any
+
 from .qc_qty import Qty
 from .qd_datetime import QDateTime
 from datetime import date, datetime, time as dt_time
@@ -258,45 +260,49 @@ def val2type(arg_value):  # not used
     return float, arg_value
 
 
-def str2type(value: str):
-    def num_type(value: str):
+def str2type(text: str):
+    def num_type(text: str):
         try:
-            v = int(value)
+            v = int(text)
             return int, v
         except ValueError:
             pass
 
         try:
-            v = float(value)
+            v = float(text)
             return float, v
         except ValueError:
             pass
 
         try:  # should be after int/float so that numbers convert first
-            v = to_bool(value)
+            v = to_bool(text)
             return bool, v
         except ValueError:
             pass
 
-        qt = Qty.parse(value)
+        qt = Qty.parse(text)
         if qt:
             return Qty, qt
-        return str, value
 
-    value = value.strip()
+        if is_blank(text):
+            return None, None
+
+        return str, text
+
+    text = text.strip()
     # | if string length is >32 it will quickly return as a non-qty/date string
-    if not (5 <= len(value) <= 32):
-        t, v = num_type(value)
+    if not (5 <= len(text) <= 32):
+        t, v = num_type(text)
         return t, v
     else:
-        qt = Qty.parse(value)
+        qt = Qty.parse(text)
         if qt:
             return Qty, qt
 
         # | a potential iso datetime string can be between 5-32 characters
-        qdate = QDateTime.parse(value)
+        qdate = QDateTime.parse(text)
         if qdate is None:
-            t, v = num_type(value)
+            t, v = num_type(text)
             return t, v
         elif qdate.is_date:
             return date, qdate.val
@@ -305,7 +311,7 @@ def str2type(value: str):
         elif qdate.is_datetime:
             return datetime, qdate.val
     # | check again
-    t, v = num_type(value)
+    t, v = num_type(text)
     return t, v
 
 
@@ -316,14 +322,15 @@ def qconvert(x, uom=None, data_type=None):
     value. Other text is returned with surrounding whitespace removed, and
     non-text input is returned unchanged.
     """
-
+    if x is None:
+        return '' if data_type == str else None
     if uom is None:
-        if isinstance(x, str):
+        if isinstance(x, str):  # must be first check
             t, v = str2val(x, data_type=data_type)  # date string, val string
             return v
-        # 5 or Qty or date or bool
         if data_type is None:
             return x
+        # 5 or Qty or date or bool
         if isinstance(x, data_type):
             return x
         if data_type == str:  # 2 -> '2'
@@ -368,7 +375,7 @@ def str2val(text: str, data_type=None, time2val: str = ''):
         return data_type, to_bool(text)
 
     if data_type == Qty:
-        return Qty(text)
+        return data_type, Qty(text)
 
     if data_type in (date, datetime, dt_time, QDateTime):
         qdate_time = QDateTime.parse(text)
@@ -434,7 +441,8 @@ def vals2css(vals: list, separator=', '):
     return separator.join(map(str, vals))
 
 
-def css2values(cs_string, separator=',', time2val='hr', data_type=None):  # '', ('hr','min','s', 'ms', or 'mics')
+def css2values(cs_string, separator=',',
+               time2val='hr', data_type: Any = 0):  # '', ('hr','min','s', 'ms', or 'mics')
     """
     Parse separated values and return ``(values, data_type)``.
 
@@ -448,8 +456,9 @@ def css2values(cs_string, separator=',', time2val='hr', data_type=None):  # '', 
     if cs_string == '': return [], float
     try:
         list_strings = [x.strip() for x in cs_string.split(separator)]
-        if data_type is None:
+        if data_type == 0:
             data_type, data_val = str2type(list_strings[0])
+        # else data_type: None, int, float, bool, date, datettime, time, 'qdt', 'qty', str, QDateTime, Qty
         list_values = [v for x in list_strings for _, v in [str2val(x, data_type, time2val)]]
         if data_type == dt_time and time2val != '':
             data_type = float

@@ -184,8 +184,8 @@ def _read_table(materials_table):
     qt = QTable(materials_table, name='materials_table', schema={
         'Group': {'cast': lambda x: _txt(x).lower()},
         'Key': {'cast': lambda x: _txt(x).lower()},
-        'Label': {'type': str, 'required': False},
-        'Default': {'type': str, 'required': False},
+        'Label': {'type': str, 'value_required': False},
+        'Default': {'type': str, 'value_required': False},
         'Value': {'cast': _cell_num},
     })
     qt.assert_columns(['Group', 'Key', 'Value'], optional_cols=['Label', 'Default'])

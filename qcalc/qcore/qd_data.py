@@ -64,132 +64,163 @@ def is_blank(value, *, null_tokens={'none', 'null', 'nan', 'n/a'},
 def _coerce_float(value, *, allow_qty=True, strip_commas=False,
                   extract=False, finite=False):
     """Return a float, or None when the value cannot be converted."""
-    if is_blank(value) or isinstance(value, bool):
+
+    if value is None or isinstance(value, bool):
         return None
 
-    if allow_qty:
-        if isinstance(value, Qty):
-            try:
-                number = float(value.val)
-            except (TypeError, ValueError, OverflowError):
-                return None
-            return None if math.isnan(number) else number
+    # Blank / NaN
+    if isinstance(value, str):
+        if not value.strip():
+            return None
+    elif isinstance(value, float) and math.isnan(value):
+        return None
 
-    if isinstance(value, numbers.Real):
+    # Qty, return Qty.val but never treats qty strings e.g. '5ft'
+    if allow_qty and isinstance(value, Qty):
+        try:
+            number = float(value.val)
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    # Real numbers
+    elif isinstance(value, numbers.Real):
         try:
             number = float(value)
         except (TypeError, ValueError, OverflowError):
             return None
-        return None if math.isnan(number) else number
 
-    if not isinstance(value, str):
-        return None
+    # Strings
+    elif isinstance(value, str):
+        text = value.strip()
 
-    text = value.strip()
-    if strip_commas:
-        text = text.replace(",", "")
+        if strip_commas:
+            text = text.replace(",", "")
 
-    if extract:
-        match = re.search(
-            r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?",
-            text,
-        )
-        if match is None:
+        has_percent_suffix = text.endswith('%')
+        if has_percent_suffix:
+            text = text[:-1].strip()
+
+        if extract:
+            match = re.search(
+                r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?",
+                text,
+            )
+            if match is None:
+                return None
+            text = match.group(0)
+
+        try:
+            number = float(text)
+        except (TypeError, ValueError, OverflowError):
             return None
-        text = match.group(0)
 
-    try:
-        number = float(text)
-    except (TypeError, ValueError, OverflowError):
+        if math.isnan(number):
+            return None
+
+        if has_percent_suffix:
+            number /= 100.0
+
+    else:
         return None
 
     if math.isnan(number) or (finite and not math.isfinite(number)):
         return None
+
     return number
+
+
+def to_int(value, field_name="value", *, allow_qty=True,
+           strip_commas=False, extract=False, finite=False) -> int:
+    """Strictly convert a value to int; truncate decimals toward zero."""
+    return int(to_float(
+        value,
+        field_name=field_name,
+        allow_qty=allow_qty,
+        strip_commas=strip_commas,
+        extract=extract,
+        finite=finite,
+    ))
 
 
 def to_float(value, field_name="value", *, allow_qty=True,
              strip_commas=False, extract=False, finite=False) -> float:
-    """Strictly convert a value to float; raise ValueError on blank or invalid input.
+    """Strictly convert a value to float; raise ValueError on invalid input."""
 
-    Args:
-        value: Number, numeric string, or (when enabled) a qCalc Qty.
-        field_name: Name included in the conversion error.
-        allow_qty: Accept Qty values by converting their ``.val``.
-        strip_commas: Remove commas before parsing (e.g. ``"1,250.5"``).
-        extract: Extract the first numeric token from surrounding text.
+    # Fast path: built-in float
+    if type(value) is float:
+        if not math.isnan(value) and (not finite or math.isfinite(value)):
+            return value
 
-    Examples:
-        to_float("12.5")                         -> 12.5
-        to_float("1,250.5", strip_commas=True)  -> 1250.5
-        to_float("12.5 kg", extract=True)       -> 12.5
-        to_float("not available")               -> raises ValueError
-    """
-    number = _coerce_float(
-        value, allow_qty=allow_qty, strip_commas=strip_commas,
-        extract=extract, finite=finite,
-    )
-    if finite:
+    # Fast path: built-in int
+    elif type(value) is int:
         try:
-            if not math.isfinite(float(value)):
-                raise ValueError(f"{field_name} must be finite")
-        except (TypeError, ValueError, OverflowError):
+            return float(value)
+        except OverflowError:
             pass
+
+    # Fast path: ordinary numeric strings
+    elif isinstance(value, str):
+        try:
+            number = float(value)
+        except ValueError:
+            pass
+        else:
+            if not math.isnan(number) and (not finite or math.isfinite(number)):
+                return number
+
+    number = _coerce_float(
+        value,
+        allow_qty=allow_qty,
+        strip_commas=strip_commas,
+        extract=extract,
+        finite=finite,
+    )
+
     if number is None:
         if is_blank(value):
             raise ValueError(f"{field_name} cannot be blank")
         raise ValueError(f"Invalid numeric value for {field_name}: {value}")
+
     return number
 
 
 def as_float(value, field_name="value", *, default=None, allow_qty=True,
              strip_commas=False, extract=False, finite=False) -> float | None:
-    """Forgivingly convert a value to float; return ``default`` on failure.
+    """Forgivingly convert a value to float; return default on failure."""
 
-    Args:
-        value: Number, numeric string, or (when enabled) a qCalc Qty.
-        default: Value returned for blank or invalid input.
-        field_name: Retained for API symmetry; errors are not raised.
-        allow_qty: Accept Qty values by converting their ``.val``.
-        strip_commas: Remove commas before parsing.
-        extract: Extract the first numeric token from surrounding text.
+    # Fast path: built-in float
+    if type(value) is float:
+        if not math.isnan(value) and (not finite or math.isfinite(value)):
+            return value
+        return default
 
-    Examples:
-        as_float("12.5")                       -> 12.5
-        as_float("not available")              -> None
-        as_float("not available", default=0)   -> 0
-    """
+    # Fast path: built-in int
+    elif type(value) is int:
+        try:
+            return float(value)
+        except OverflowError:
+            return default
+
+    # Fast path: ordinary numeric strings
+    elif isinstance(value, str):
+        try:
+            number = float(value)
+        except ValueError:
+            pass
+        else:
+            if not math.isnan(number) and (not finite or math.isfinite(number)):
+                return number
+            return default
+
     number = _coerce_float(
-        value, allow_qty=allow_qty, strip_commas=strip_commas,
-        extract=extract, finite=finite,
+        value,
+        allow_qty=allow_qty,
+        strip_commas=strip_commas,
+        extract=extract,
+        finite=finite,
     )
+
     return default if number is None else number
-
-
-def pct2fraction(value, field_name="value", required=True):
-    """Convert a percentage with a ``%`` suffix to its fractional value.
-
-    ``pct2fraction('12.5%')`` returns ``0.125``. A number or numeric text
-    without ``%`` is returned as a float without dividing it by 100, so
-    ``pct2fraction('12.5')`` returns ``12.5``. Blank input returns ``None``
-    only when ``required=False``; invalid input raises an error containing
-    ``field_name``.
-    """
-    has_percent_suffix = False
-    parse_value = value
-    if isinstance(value, str):
-        trimmed = value.strip()
-        if trimmed.endswith('%'):
-            has_percent_suffix = True
-            parse_value = trimmed[:-1].strip()
-    if is_blank(parse_value):
-        if required:
-            raise ValueError(f"{field_name} cannot be blank")
-        return None
-    raw = to_float(parse_value, field_name=field_name)
-    if has_percent_suffix:
-        return raw / 100.0
-    return raw
 
 
 def val2fraction(value, field_name="value", required=True):
@@ -263,13 +294,13 @@ def val2type(arg_value):  # not used
 def str2type(text: str):
     def num_type(text: str):
         try:
-            v = int(text)
+            v = int(text)  # | do not use to_int() which will convert float to int
             return int, v
         except ValueError:
             pass
 
         try:
-            v = float(text)
+            v = to_float(text)
             return float, v
         except ValueError:
             pass
@@ -366,9 +397,9 @@ def str2val(text: str, data_type=None, time2val: str = ''):
         return data_type, data_val
 
     if data_type == float:
-        return data_type, float(text)
+        return data_type, to_float(text)
     if data_type == int:
-        return data_type, int(text)
+        return data_type, to_int(text)
     if data_type == str:
         return data_type, text
     if data_type == bool:
@@ -451,7 +482,6 @@ def css2values(cs_string, separator=',',
     otherwise they are converted to float using ``time2float`` with
     ``time2val`` units ('hr', 'min', 's', 'ms', or 'mics').
     """
-    if isinstance(cs_string, list): return cs_string, type(cs_string[0]) if len(cs_string) > 0 else float
     cs_string = cs_string.strip()
     if cs_string == '': return [], float
     try:
@@ -488,7 +518,6 @@ def css2dict(cs_string, separator=',', pair_separator='='):
     A later duplicate key overrides an earlier one. Returns the input as-is when a dict is provided
     and ``{}`` for blank/None input.
     """
-    if isinstance(cs_string, dict): return cs_string
     if cs_string is None: return {}
     result = {}
     for item in str(cs_string).split(separator):
@@ -519,21 +548,19 @@ def css2floats(cs_string, separator=','):
 
     Returns ``[]`` for blank input and passes through a provided list.
     """
-    if isinstance(cs_string, list): return cs_string
     cs_string = cs_string.strip()
     if cs_string == '': return []
-    list_floats = [float(x.strip()) for x in cs_string.split(separator)]
+    list_floats = [to_float(x) for x in cs_string.split(separator)]
     return list_floats
 
 
 def css2ints(cs_string, separator=','):
     """Parse separated numeric text into a list of ints.
 
-    Each token is converted via ``int(float(token))`` to accept values such as
+    Each token is converted via ``to_int(token))`` to accept values such as
     ``"2.0"``.
     """
-    if isinstance(cs_string, list): return cs_string
     cs_string = cs_string.strip()
     if cs_string == '': return []
-    list_ints = [int(float(x.strip())) for x in cs_string.split(separator)]
+    list_ints = [to_int(x) for x in cs_string.split(separator)]
     return list_ints

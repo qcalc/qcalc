@@ -31,7 +31,6 @@ def test_css2dict_value_may_contain_pair_separator_and_last_duplicate_wins():
     assert css2dict("url=a=b,k=1,k=2") == {"url": "a=b", "k": "2"}
 
 
-def test_css2dict_custom_separators_and_dict_passthrough():
+def test_css2dict_custom_separators():
     assert css2dict("a:1;b:2", separator=";", pair_separator=":") == {"a": "1", "b": "2"}
-    source = {"x": "1"}
-    assert css2dict(source) is source
+

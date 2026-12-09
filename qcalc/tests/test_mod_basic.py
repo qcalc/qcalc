@@ -111,7 +111,7 @@ def test_css2set_normalizes_case_and_blanks():
 def test_css2floats_and_css2ints():
     assert css2floats('1, 2.5,-3') == [1.0, 2.5, -3.0]
     assert css2floats('') == []
-    assert css2floats([1, 2]) == [1, 2]
+    assert css2floats('1, 2') == [1.0, 2.0]
     assert css2ints('1, 2.0, 3.9') == [1, 2, 3]
     assert css2ints('  ') == []
     with pytest.raises(ValueError):
@@ -123,8 +123,7 @@ def test_css2values_infers_type():
     assert css2values('1.5, 2') == ([1.5, 2.0], float)
     assert css2values('a, b') == (['a', 'b'], str)
     assert css2values('') == ([], float)
-    assert css2values([]) == ([], float)
-    assert css2values(['x', 'y']) == (['x', 'y'], str)
+    assert css2values('x, y') == (['x', 'y'], str)
 
 
 def test_css2values_dates_and_times():

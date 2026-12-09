@@ -622,7 +622,7 @@ def test_optional_returns_none_for_missing_or_empty_input_else_a_validated_table
 
     table = QTable.optional({'columns': ['A', 'n'], 'data': [['x', '2']]}, name='t', schema=schema)
     assert table.to_map('a', 'n') == {'x': 2.0}
-    with pytest.raises(ValueError, match='could not convert string to float'):
+    with pytest.raises(ValueError, match='invalid n'):
         QTable.optional({'columns': ['a', 'n'], 'data': [['x', 'bad']]}, name='t', schema=schema)
 
 

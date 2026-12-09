@@ -38,16 +38,6 @@ class QList(list):
         list.__init__(obj, values)
         return obj
 
-    def sum(self):
-        """Sum the items. Returns ``0`` for an empty list."""
-        if not self:
-            return 0
-
-        total = self[0]
-        for value in self[1:]:
-            total = total + value
-        return total
-
     def modify(self, expression, *args, skip_blank=True, **kwargs) -> None:
         """Modify each item using a formula or callable."""
         values = self.formula(
@@ -121,6 +111,7 @@ class QList(list):
 
         return QList.from_converted(results)
 
+    # Binary methods
     def binary(self, other, op, reverse=False):
         """Apply ``op(item, other)`` element-wise (``op(other, item)`` if ``reverse``).
 
@@ -137,8 +128,12 @@ class QList(list):
             others = [qconvert(other)] * len(self)
 
         if reverse:
-            return QList.from_converted(op(y, x) for x, y in zip(self, others))
-        return QList.from_converted(op(x, y) for x, y in zip(self, others))
+            return QList.from_converted(
+                op(y, x) if not (is_blank(x) and is_blank(x)) else None
+                for x, y in zip(self, others))
+        return QList.from_converted(
+            op(x, y) if not (is_blank(x) and is_blank(x)) else None
+            for x, y in zip(self, others))
 
     def add(self, other):
         """Add a value or a list element-wise."""
@@ -155,3 +150,111 @@ class QList(list):
     def div(self, other):
         """Divide by a value or a list element-wise."""
         return self.binary(other, operator.truediv)
+
+    def _nonblank(self):
+        return [x for x in self if not is_blank(x)]
+
+    # Aggregate methods
+    def sum(self):
+        """Sum non-blank values. Returns 0 for an empty list."""
+        values = self._nonblank()
+        if not values:
+            return 0
+
+        total = values[0]
+        for value in values[1:]:
+            total = total + value
+        return total
+
+    def count_nonblank(self):
+        """Count non-blank values."""
+        return sum(not is_blank(x) for x in self)
+
+    def count_all(self):
+        """Count all items, including blanks."""
+        return len(self)
+
+    def mean(self):
+        """Return arithmetic mean of non-blank values."""
+        values = self._nonblank()
+        return sum(values) / len(values) if values else None
+
+    def min(self):
+        """Return minimum non-blank value."""
+        values = self._nonblank()
+        return min(values) if values else None
+
+    def max(self):
+        """Return maximum non-blank value."""
+        values = self._nonblank()
+        return max(values) if values else None
+
+    def first(self):
+        """Return first non-blank value."""
+        return next((x for x in self if not is_blank(x)), None)
+
+    def last(self):
+        """Return last non-blank value."""
+        return next(
+            (x for x in reversed(self) if not is_blank(x)), None
+        )
+
+    def median(self):
+        """Return median of non-blank values."""
+        values = sorted(self._nonblank())
+        n = len(values)
+
+        if not n:
+            return None
+
+        mid = n // 2
+        if n % 2:
+            return values[mid]
+
+        return (values[mid - 1] + values[mid]) / 2
+
+    def unique(self):
+        """Return unique non-blank values, preserving order."""
+        values = []
+
+        for x in self:
+            if not is_blank(x) and x not in values:
+                values.append(x)
+
+        return QList.from_converted(values)
+
+    def product(self):
+        """Multiply non-blank values. Returns 1 for an empty list."""
+        result = 1
+        for x in self._nonblank():
+            result *= x
+        return result
+
+    def stdev(self):
+        """Return sample standard deviation of non-blank values.
+
+        Returns None when fewer than two non-blank values exist.
+        """
+        values = self._nonblank()
+        n = len(values)
+
+        if n < 2:
+            return None
+
+        avg = sum(values) / n
+        variance = sum((x - avg) ** 2 for x in values) / (n - 1)
+
+        return variance ** 0.5
+
+    def pstdev(self):
+        """Return population standard deviation of non-blank values."""
+        values = self._nonblank()
+        n = len(values)
+
+        if not n:
+            return None
+
+        avg = sum(values) / n
+        variance = sum((x - avg) ** 2 for x in values) / n
+
+        return variance ** 0.5

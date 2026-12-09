@@ -1901,6 +1901,9 @@ class QTable():
         raise TypeError('Expected a formula string or callable')
 
     def total(self, cols: ColID | list[ColID] = None) -> float | dict:
+        return self.aggr(cols, 'sum')
+
+    def aggr(self, cols: ColID | list[ColID] = None, func='sum') -> float | dict:
         """Return totals for one or more column names or indexes."""
         single = isinstance(cols, ColID.__value__)
 
@@ -1912,14 +1915,14 @@ class QTable():
             cols = list(cols)
 
         result = {}
-
         for col in cols:
             idx = self._index(col)
-            name = self._columns[idx]
-            values = [row[idx] for row in self._data]
+            name = self.columns[idx]
+            values = self.column(col)
             try:
-                result[name] = sum(values)
-            except TypeError:
+                method = getattr(values, func)
+                result[name] = method()
+            except (TypeError, AttributeError):
                 continue
 
         if single:

@@ -25,6 +25,9 @@ from .qb_table_helper import (
     _RowAccessor, ColumnInfo, _CaseAwareMap, ColumnRef,
     _col_spec, _col_spec_check, _col_spec_type, _TYPE_LABELS
 )
+from .qd_datetime import QDateTime
+import math
+from .mod_qchart import QChart
 
 __all__ = ['QTable', 'cref']
 
@@ -1976,3 +1979,256 @@ class QTable():
             validate=False,
             case_sensitive=self.case_sensitive,
         )
+
+    def chart(self, chart_type='lines', x: ColID | None = None, y: ColID | None = None,
+              ylabel='y', chart_title='', bin_count=20, density=False,
+              width=None, aspect=0.0, color_scheme=None, **chart_options):
+        """Create a QChart from table columns.
+
+        Args:
+            chart_type: 'lines', 'bars', 'hbars', 'stack', 'pie',
+                        'scatter', 'pareto' or 'histo'.
+            x: X-axis column name or index. None uses the row index.
+            y: Y column name/index or a list of columns.
+               None selects all columns except x.
+            ylabel: Y-axis label.
+            chart_title: Chart title.
+            bin_count: Number of bins for a histogram.
+            density: Plot histogram density and normal distribution curve.
+            width, aspect, color_scheme: QChart constructor options.
+            **chart_options: Additional options passed to the renderer.
+
+        Returns:
+            A QChart instance, or None if no chartable data exists.
+        """
+        chart_type = str(chart_type).lower()
+        chart_types = {
+            'lines', 'bars', 'hbars', 'stack',
+            'pie', 'scatter', 'pareto', 'histo'
+        }
+        if chart_type not in chart_types:
+            raise ValueError(
+                f"Unknown chart type: {chart_type!r}. "
+                f"Expected one of {sorted(chart_types)}"
+            )
+
+        def scalar(value):
+            if value is None or is_blank(value):
+                return None
+            if isinstance(value, Qty):
+                return value.val
+            if isinstance(value, QDateTime):
+                return value.val
+            if isinstance(value, (list, tuple)):
+                return scalar(value[0]) if len(value) == 1 else None
+            return value
+
+        def numeric(value):
+            value = scalar(value)
+
+            if isinstance(value, bool) or value is None:
+                return math.nan
+
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return math.nan
+
+        # X-axis
+        if x is None:
+            xvals = list(range(len(self._data)))
+            xlabel = 'Index'
+            x_name = None
+        else:
+            x_info = self.col_info(x)
+            xvals = self.column(x)
+            xvals = [scalar(v) for v in xvals]
+            xlabel = x_info.name
+            x_name = x_info.name
+
+        # Y-axis columns
+        if y is None:
+            y_columns = [col for col in self.columns if col != x_name]
+        elif isinstance(y, (str, int)):
+            y_columns = [y]
+        else:
+            y_columns = list(y)
+
+        if not y_columns:
+            return None
+
+        series = []
+        ylabels = []
+
+        for col in y_columns:
+            info = self.col_info(col)
+            values = self.column(col)
+
+            # Exclude the X column from the Y series.
+            if info.name == x_name:
+                continue
+
+            series.append([numeric(v) for v in values])
+            ylabels.append(info.name)
+
+        if not series:
+            return None
+
+        # A single Y series is required for these chart types.
+        single_series = {
+            'pie', 'scatter', 'pareto', 'histo'
+        }
+
+        if chart_type in single_series and len(series) != 1:
+            raise ValueError(
+                f"{chart_type} requires exactly one Y column."
+            )
+
+        chart = QChart(
+            width=width,
+            aspect=aspect,
+            color_scheme=color_scheme
+        )
+
+        # Default chart titles
+        if not chart_title:
+            chart_title = {
+                'lines': 'Line Chart',
+                'bars': 'Bar Chart',
+                'hbars': 'Bar Chart',
+                'stack': 'Stacked Chart',
+                'pie': 'Pie Chart',
+                'scatter': 'Scatter Plot',
+                'pareto': 'Pareto Chart',
+                'histo': 'Histogram',
+            }[chart_type]
+
+        if chart_type == 'lines':
+            chart.render_lines(
+                xvals=xvals,
+                yvalsm=series,
+                xlabel=xlabel,
+                ylabels=ylabels,
+                ylabel=ylabel,
+                title=chart_title,
+                **chart_options
+            )
+
+        elif chart_type in ('bars', 'hbars'):
+            chart.render_bars(
+                xvals=xvals,
+                yvalsm=series,
+                xlabel=xlabel,
+                ylabels=ylabels,
+                ylabel=ylabel,
+                title=chart_title,
+                vertical=(chart_type == 'bars'),
+                **chart_options
+            )
+
+        elif chart_type == 'stack':
+            chart.render_stack(
+                xvals=xvals,
+                yvalsm=series,
+                xlabel=xlabel,
+                ylabels=ylabels,
+                ylabel=ylabel,
+                title=chart_title,
+                **chart_options
+            )
+
+        elif chart_type == 'pie':
+            vals = series[0]
+            pairs = [
+                (label, value)
+                for label, value in zip(xvals, vals)
+                if math.isfinite(value)
+            ]
+
+            if not pairs:
+                return None
+
+            labels, vals = zip(*pairs)
+
+            if any(v < 0 for v in vals) or sum(vals) <= 0:
+                raise ValueError("Pie chart values must be non-negative and have a positive total.")
+
+            chart.render_pie(
+                labels=list(labels),
+                vals=list(vals),
+                title=chart_title,
+                **chart_options
+            )
+
+        elif chart_type == 'scatter':
+            x_numeric = [numeric(v) for v in xvals]
+            y_numeric = series[0]
+
+            pairs = [
+                (xv, yv)
+                for xv, yv in zip(x_numeric, y_numeric)
+                if math.isfinite(xv) and math.isfinite(yv)
+            ]
+
+            if not pairs:
+                return None
+
+            xv, yv = zip(*pairs)
+
+            chart.render_scatter(
+                xvals=list(xv),
+                yvals=list(yv),
+                names=[],
+                xlabel=xlabel,
+                ylabel=ylabel,
+                title=chart_title,
+                **chart_options
+            )
+
+        elif chart_type == 'pareto':
+            vals = series[0]
+            pairs = [
+                (label, value)
+                for label, value in zip(xvals, vals)
+                if math.isfinite(value)
+            ]
+
+            if not pairs:
+                return None
+
+            labels, vals = zip(*pairs)
+
+            if any(v < 0 for v in vals) or sum(vals) <= 0:
+                raise ValueError("Pareto values must be non-negative and have a positive total.")
+
+            chart.render_pareto(
+                x=list(labels),
+                y=list(vals),
+                ylabel=ylabel,
+                title=chart_title,
+                **chart_options
+            )
+
+        elif chart_type == 'histo':
+            values = [
+                v for v in series[0]
+                if math.isfinite(v)
+            ]
+
+            if len(values) < 2:
+                raise ValueError("Histogram requires at least two numeric values.")
+
+            if density and len(set(values)) == 1:
+                raise ValueError("Density curve requires non-constant data.")
+
+            chart.render_histogram(
+                values=values,
+                bin_count=bin_count,
+                density=density,
+                xlabel=ylabels[0],
+                ylabel=ylabel if ylabel != 'y' else 'Frequency',
+                title=chart_title,
+                **chart_options
+            )
+
+        return chart

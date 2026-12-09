@@ -2321,3 +2321,103 @@ def test_schema_data_type_str():
     assert qt[0, 3] == False
     qt = QTable(x)
     assert qt[0, 2] == Qty('2.5ft')
+
+def test_qtbale_chat():
+    # --------------------------------------------------
+    # Sample data
+    # --------------------------------------------------
+
+    data = {
+        'Month': ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+        'Sales': [120, 150, 180, 160, 210, 240],
+        'Cost': [80, 90, 110, 100, 130, 145],
+        'Profit': [40, 60, 70, 60, 80, 95],
+        'Orders': [12, 15, 18, 16, 21, 24],
+    }
+
+    qt = QTable(data, name='Sales Test')
+
+    # --------------------------------------------------
+    # Test cases
+    # --------------------------------------------------
+
+    tests = [
+        ('lines', {
+            'x': 'Month',
+            'y': ['Sales', 'Cost', 'Profit'],
+            'chart_title': 'Monthly Sales, Cost and Profit',
+        }),
+
+        ('bars', {
+            'x': 'Month',
+            'y': 'Sales',
+            'chart_title': 'Monthly Sales',
+        }),
+
+        ('hbars', {
+            'x': 'Month',
+            'y': 'Sales',
+            'chart_title': 'Monthly Sales (Horizontal)',
+        }),
+
+        ('stack', {
+            'x': 'Month',
+            'y': ['Cost', 'Profit'],
+            'chart_title': 'Monthly Cost and Profit',
+        }),
+
+        ('pie', {
+            'x': 'Month',
+            'y': 'Sales',
+            'chart_title': 'Sales Distribution',
+        }),
+
+        ('scatter', {
+            'x': 'Orders',
+            'y': 'Sales',
+            'chart_title': 'Orders vs Sales',
+        }),
+
+        ('pareto', {
+            'x': 'Month',
+            'y': 'Sales',
+            'chart_title': 'Sales Pareto',
+        }),
+
+        ('histo', {
+            'y': 'Sales',
+            'bin_count': 5,
+            'chart_title': 'Sales Distribution',
+        }),
+    ]
+
+    # --------------------------------------------------
+    # Execute
+    # --------------------------------------------------
+
+    for chart_type, kwargs in tests:
+        chart = qt.chart(chart_type, **kwargs)
+        assert chart is not None, f'{chart_type}: chart is None'
+        image_data = chart.chart()
+        assert image_data, f'{chart_type}: empty chart output'
+
+    qt2 = QTable({
+        'Product': ['A', 'B', 'C', 'D'],
+        'Weight | kg': [10, 20, 30, 40],
+        'Price | USD': [100, 200, 300, 400],
+    })
+
+    # Case-insensitive column names
+    c1 = qt2.chart('bars', x='product', y='price')
+    image_data = c1.chart()
+    assert image_data, f'{chart_type}: empty chart output'
+
+    # Column index
+    c2 = qt2.chart('lines', x=0, y=1)
+    image_data = c2.chart()
+    assert image_data, f'{chart_type}: empty chart output'
+
+    # Multiple Y columns
+    c3 = qt2.chart('lines', x='Product', y=['Weight', 'Price'])
+    image_data = c3.chart()
+    assert image_data, f'{chart_type}: empty chart output'

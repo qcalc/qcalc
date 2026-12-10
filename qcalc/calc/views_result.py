@@ -109,11 +109,11 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
             request.json_doc['info']['loop'] = True
             table_id = f"{cid}_{name}"
             if isinstance(value, QTable):
-                # print('|', 'QT')
+                # print('|', 'QT', value)
                 value = value.formatted(formatter=fmt.df).to_df()
                 numeric = numeric_columns(value)
             else:
-                # print('|', 'DF')
+                # print('|', 'DF', value)
                 numeric = numeric_columns(value)
                 try:
                     value = QTable(value, validate=False).formatted(formatter=fmt.df).to_df()

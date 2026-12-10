@@ -41,17 +41,11 @@ class QJField:  # 11422
         else:
             self._val2type(arg_value)
 
-        if arg_type in [qtable, 'qtable', qtbl, 'qtbl', qmap]:
-            self.jf['attrs']['class'] = inf_class
-            # can be '', table-in or table-out
-            # '' when not specified to change i.e. status quo
-            self.doc_info['table_in'] = True
-        else:
-            acl = self.jf['attrs']['class']
-            if acl in ['inp', 'val', 'chr'] and arg_name.endswith(TOK_PART):
-                acl = 'val-pp'
+        acl = self.jf['attrs']['class']
+        if acl in ['inp', 'val', 'chr'] and arg_name.endswith(TOK_PART):
+            acl = 'val-pp'
 
-            self.jf['attrs']['class'] = ut.joinx([acl, self.inf_class])
+        self.jf['attrs']['class'] = ut.joinx([acl, self.inf_class])
 
     def _ann2type(self, arg_type, arg_value):
         if arg_type in [bool, 'boolean', 'bool']:
@@ -252,7 +246,6 @@ class QJField:  # 11422
             self._table2flds(arg_value, 'tbl')
         elif isinstance(arg_value, dict):  # an unannotated dict, same as the dict annotation
             self.jf['initial'] = dict_to_qtbl(arg_value)
-            self.doc_info['table_in'] = True
             self._table2flds(arg_value, 'map')
         elif isinstance(arg_value, pd.DataFrame):
             self._table2flds(arg_value, 'table')
@@ -429,7 +422,7 @@ class QJField:  # 11422
 
     def _table2flds(self, _value, s2f_type='table'):
         self.doc_info['url'] = False
-
+        self.doc_info['table_in'] = True
         self.jf['type'] = 'table'
         self.s2f = {'type': s2f_type}  # 'table' -> DataFrame, 'tbl' -> plain dict, 'map' -> dict of Key/Value rows
 

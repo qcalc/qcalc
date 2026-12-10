@@ -5,7 +5,8 @@ from calc import QMem, QPref, QCache, QKeep, QSave, QInput
 from .mod_cutil import *
 from qutil import HtmxHttpRequest, user_name, is_loggedin, user_ip, fchoices
 from qcore import csv2df, cell_count
-from qcore import qhidex, qtable, qtbl, qmap, qtbl_to_dict, QFile, qlist_types, QFieldHandler, QEncoderBase, QJField, convert_to_type, \
+from qcore import qhidex, qtable, qtbl, qmap, qtbl_to_dict, QFile, qlist_types, QFieldHandler, QEncoderBase, QJField, \
+    convert_to_type, \
     qinfo, qerror, qwarn
 import json
 from .mod_mfunc import func_meta, COMBINE_FINF, qfunc, q0164_execute_qfunc, QFuncArgs
@@ -77,7 +78,8 @@ def q11429_func_to_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid
     input_meta_func = func_id + '__input'
     if QCals.func_exists(input_meta_func):
         input_meta_callback = QCals.addr(input_meta_func)  # (ctx)
-        defa_input = input_meta_callback(ctx.with_resolved(q11425_form_data_resolve_layers(fargs, remembered, var_url_kwargs)))
+        defa_input = input_meta_callback(
+            ctx.with_resolved(q11425_form_data_resolve_layers(fargs, remembered, var_url_kwargs)))
         if defa_input:  # | precedence: 1. __info < 2 .json (q1141_read_func_meta) < 3. __input
             fargs.update(defa_input)
     # | end exit point
@@ -314,7 +316,8 @@ def q11423_form_data_apply_posted(request):
         if ftype in ('checkbox', 'boolean'):  # | an unchecked box is not posted at all
             value = CheckboxInput().value_from_datadict(request.POST, request.FILES, name)
         elif ftype in ('choice', 'radio', 'multiplechoice'):
-            offered = [str(v) for v, _ in fchoices(fld.get('choices'))]  # | values that are no longer offered are dropped
+            offered = [str(v) for v, _ in
+                       fchoices(fld.get('choices'))]  # | values that are no longer offered are dropped
             picked = [v for v in request.POST.getlist(name) if v in offered]
             if ftype == 'multiplechoice':  # | nothing selected is not posted at all
                 value = picked
@@ -394,7 +397,8 @@ def q11426_form_data_qty_unit_fields(request, name):
         if child == name or not str(fld.get('type', '')).startswith('uom') or not child.startswith(name):
             continue
         rest = child[len(name):]
-        if rest in (TOK_UOM, TOK_PART_UOM) or (rest.startswith(TOK_INDEX_SEP) and rest.endswith((TOK_UOM, TOK_PART_UOM))):
+        if rest in (TOK_UOM, TOK_PART_UOM) or (
+            rest.startswith(TOK_INDEX_SEP) and rest.endswith((TOK_UOM, TOK_PART_UOM))):
             units.append(fld)
     return units
 
@@ -435,7 +439,7 @@ def q11449_form_data_postprocess_and_run(request, func_id):  # cid
 
     if ((request.method == 'POST' and request.json_doc['clean']) or
         fs.cmd in ['run', 'save_io', '__modify',
-                        'save_input', 'save_var', 'create_var', 'display_var', 'display_xmp']):
+                   'save_input', 'save_var', 'create_var', 'display_var', 'display_xmp']):
         try:
             # replace json_data with cleaned data
             request.json_data = request.context['input']['data']
@@ -623,6 +627,7 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
         name = json_data_list[i][0]
         # print(name, request.json_s2f[i]['type'])
         value = json_data_list[i][1]  # take default value
+
         if request.json_s2f[i]['type'] == '':
             request.json_d4f[name] = value
         elif request.json_s2f[i]['type'] == 'qlist':

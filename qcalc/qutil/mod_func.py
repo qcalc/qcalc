@@ -106,7 +106,6 @@ def fid2help_file(func_id, qty=False):
 
     help_file = os.path.join(catalog, f"{help_path}_help.html")
     help_file_opt = os.path.join(catalog, func_name_[0], f"{help_path}_help.html")
-    # print('|', help_file)
     return help_file, help_file_opt
 
 

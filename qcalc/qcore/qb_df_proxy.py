@@ -147,15 +147,15 @@ def demo_table():
     The result is a dictionary with ``Name``, ``Salary``, ``Dob`` and
     ``Height`` columns and four example rows.
     """
-    return {'columns': ['ID', 'Name', 'Salary', 'Dob', 'Height', 'Weight', 'Bonus', 'Male', 'Dept'],
+    return {'columns': ['id', 'Name', 'Salary', 'Dob', 'Height', 'Weight', 'Bonus', 'Male', 'Dept'],
             'data': [
-                ['E01', 'Dave', 50000, '1985-07-15', '5.5 ft', '70 kg', '25 pct', True, 'Admin'],
-                ['E02', 'Mia', 62000, '1990-11-03', '5.4 ft', '65 kg', '20 pct', False, 'Finance'],
-                ['E03', 'Scott', 71000, '1988-02-21', '6.0 ft', '62 kg', '12.5 pct', True, 'Sales'],
-                ['E04', 'Zara', 54000, '1993-09-12', '5.7 ft', None, '12.5 pct', False, 'Finance'],
-                ['E05', 'Jim', 33000, '1999-01-01', '5.9 ft', '75 kg', '20 pct', True, 'Sales'],
-                ['E06', 'Tina', 23000, '2005-01-01', '5.6 ft', None, '10 pct', False, 'Production'],
-                ['E07', 'Lisa', 30500, '2001-12-17', '5.67 ft', '58 kg', '10 pct', False, 'Sales'],
+                [0, 'Dave', 50000, '1985-07-15', '5.5 ft', '70 kg', '25 pct', True, 'Admin'],
+                [1, 'Mia', 62000, '1990-11-03', '5.4 ft', '65 kg', '20 pct', False, 'Finance'],
+                [2, 'Scott', 71000, '1988-02-21', '6.0 ft', '62 kg', '12.5 pct', True, 'Sales'],
+                [3, 'Zara', 54000, '1993-09-12', '5.7 ft', None, '12.5 pct', False, 'Finance'],
+                [4, 'Jim', 33000, '1999-01-01', '5.9 ft', '75 kg', '20 pct', True, 'Sales'],
+                [5, 'Tina', 23000, '2005-01-01', '5.6 ft', None, '10 pct', False, 'Production'],
+                [6, 'Lisa', 30500, '2001-12-17', '5.67 ft', '58 kg', '10 pct', False, 'Sales'],
             ]}
 
 

@@ -24,6 +24,8 @@ RATE_DOMAIN_CHOICES = {
     'construction': 'Construction',
     'farming': 'Farming',
     'carpentry': 'Carpentry',
+    'apiculture': 'Apiculture',
+    'miscellaneous': 'Miscellaneous',
 }
 
 
@@ -206,11 +208,12 @@ def rates__info():
             'dataset_type': SHARED_RATES_TYPE,
             'dataset_key': _rate_domain_key(DEFAULT_RATE_DOMAIN),
         },
+        'reload': {'rate_domain': {'fields': ['rate_schedule']}},
     }
 
 
 def rates__input(ctx):
-    rate_domain = str(ctx.resolved('rate_domain', DEFAULT_RATE_DOMAIN) or DEFAULT_RATE_DOMAIN)
+    rate_domain = str(ctx.posted('rate_domain', None) or ctx.resolved('rate_domain', DEFAULT_RATE_DOMAIN)).lower()
     saved = load_rates(rate_domain=rate_domain)
     if saved is None:
         saved = default_rate_schedule(rate_domain=rate_domain)
@@ -218,7 +221,7 @@ def rates__input(ctx):
 
 
 def rates(rate_schedule: qtable = default_rate_schedule(), rate_domain='construction'):
-    rate_domain = str(rate_domain or DEFAULT_RATE_DOMAIN).strip().lower() or DEFAULT_RATE_DOMAIN
+    rate_domain = str(rate_domain or DEFAULT_RATE_DOMAIN).strip().lower()
     cost_schedule = QCost(schedule=rate_schedule, rate_domain=rate_domain).unit_costs()
     save_rates(rate_schedule, rate_domain=rate_domain)
     # Keep a session-shared copy for calculators (for example cost()) that still use the

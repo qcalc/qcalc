@@ -24,6 +24,7 @@
         });
     }
 
+    const ROW_ID = '_id';
     const tableDf = {};
     const colNames = {};
     const colTitles = {};
@@ -160,8 +161,9 @@
         if (!rows || rows.length === 0) {
             return;
         }
+        // The lowercase id is used as Tabulator's internal row identifier.
         const keys = Object.keys(rows[0]).filter(function(key) {
-            return key !== "id";
+            return key !== ROW_ID;
         });
         if (keys.length === 0) {
             return;
@@ -291,7 +293,8 @@
         for (let i = 0; i < adict.length; i++) {
             const row = [];
             for (const key in adict[i]) {
-                if (key === "id") {
+                // The lowercase id is used as Tabulator's internal row identifier.
+                if (key === ROW_ID) {
                     continue;
                 }
                 row.push(adict[i][key]);
@@ -730,6 +733,7 @@
         // Build Tabulator options. If printing flat, disable pagination to show all rows.
         const locked = tableElem.hasAttribute("data-lock-headers") || tableElem.hasAttribute("data-lock-rows");
         const dataTableOpts = {
+            index: ROW_ID,
             popupContainer: document.body,
             rowContextMenu: (mode === "edit" ? rowMenuEditFor(tableElem).concat(rowMenuDisplay) : rowMenuDisplay),
             columnDefaults: {

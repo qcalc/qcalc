@@ -21,9 +21,6 @@ urlpatterns = [
 
     path('help/', show_docs, name='show-docs'),
     path('search/', views.search_catalog, name='catalog-search'),  # ?q=body
-    # Retired (kept for reference): unused legacy calculator-function search endpoints.
-    # path('search_func/', views.search_func, name='catalog-search-func'),  # ?qf=bmi
-    # path('search_pfunc/', views.search_pfunc, name='catalog-search-pfunc'),  # ?qf=bmi
     path('search_tag/', views.search_tag, name='catalog-search-tag'),  # inline related-tag results in calculator card
     path('search_unit/', views.search_unit, name='catalog-search-unit'),  # ?qu=ft
     path('tags/', views.tag_browser, name='catalog-tag-browser'),

@@ -441,8 +441,6 @@ def q1_add_func(request: HtmxHttpRequest):
         for key in ('fname', 'path', 'fargs'):
             if key in request.POST:
                 value = request.POST[key]
-                # if key == 'path':
-                #     value = unquote(value)  # Old encoded fxpr format needed a compensating decode.
                 request.GET[key] = value
         request.method = 'GET'
 

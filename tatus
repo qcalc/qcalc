@@ -1,0 +1,1571 @@
+[33mcommit 3dfb71bcdf5d08ebfc04d68c1141cda5e33fb55e[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Dec 10 22:43:30 2026 +0600
+
+    fix tabulator-in.min.js
+
+[33mcommit b12960f83de3bad0d674bacaa8a41d12e978c188[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Dec 10 22:23:27 2026 +0600
+
+    fix: tabulator-in.min.js
+
+[33mcommit f548b69e27880b281af6616c757e095b482cf93d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Dec 10 22:15:02 2026 +0600
+
+    fix: handling id column
+
+[33mcommit 48d3e7b46a09aaa9f37a944f3ccb11eda97afbd1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Dec 9 20:55:03 2026 +0600
+
+    add chart to QTable
+
+[33mcommit 4b8cdda23057577dc864c9690ab8342d68f66df1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Dec 9 15:00:02 2026 +0600
+
+    review data conversion
+
+[33mcommit bf285025667f3a1ab2d4790c953f505ec70df925[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Dec 8 14:59:40 2026 +0600
+
+    simplify QTable
+
+[33mcommit cdf6def1a4034a8e05738ca8b240497f8d12e2da[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Dec 5 21:49:09 2026 +0600
+
+    review QTable
+
+[33mcommit edd78069466906cc70f67fe30852423941578d00[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Dec 5 13:42:30 2026 +0600
+
+    optimize QTable scalar value handling
+
+[33mcommit 4c40438df756955d95821d5ca61cb5248e697771[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Dec 3 12:48:27 2026 +0600
+
+    cache for expr eval
+
+[33mcommit 5563c1372646141d7c256e19443e507633f4fbd5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Dec 2 23:20:10 2026 +0600
+
+    review assert_unique
+
+[33mcommit 785a658628eb18e115d2e3553e8878a162d141c4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Dec 2 20:24:54 2026 +0600
+
+    improve QTable where condition
+
+[33mcommit 4c9a882b724a0ef0eb98129142ec16bc5c1c17b4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Dec 2 15:06:52 2026 +0600
+
+    optimize QTable
+
+[33mcommit 4f5960d38327be56f9f45903ed84204202d038e9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Dec 1 10:02:09 2026 +0600
+
+    feat: Qty binary ops with None returns None
+
+[33mcommit 35dde066e453d1da25a86e8e6fefbf8464d4c08e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Dec 1 09:28:57 2026 +0600
+
+    improve col_info and indexing
+
+[33mcommit f80acdbcce21796d454333730bb5025720104990[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 30 20:39:42 2026 +0600
+
+    review data conversion
+
+[33mcommit 9f4bd5d0e78c38d641e2f6f41b49c832ce3dd2af[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 29 20:26:16 2026 +0600
+
+    benchmark QTable
+
+[33mcommit 9f1cbb7c3bae9afb33b4ac9414444161b18eb308[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 29 11:40:00 2026 +0600
+
+    add QTable transpose
+
+[33mcommit 5edcd43a66190b7586d8240ec635b63d2e46da94[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 29 00:47:43 2026 +0600
+
+    add more schema types
+
+[33mcommit 4e560a55289b4fb9ba657a845107c25f9945ca95[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 28 20:07:18 2026 +0600
+
+    review QTable
+
+[33mcommit b07eea70cde3102670ba1d2ed8022c5ded6ff191[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 28 14:40:28 2026 +0600
+
+    add case aware map
+
+[33mcommit a73aeb0cd04b6b7226387314829ca33b5a3007f3[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 28 12:33:14 2026 +0600
+
+    review QTable column search
+
+[33mcommit bb54dc107aa0b9a86aed8b0628e9b118af75a5d9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 26 15:04:39 2026 +0600
+
+    improve QTable performance
+
+[33mcommit 2de581b35f6fc509b92d5ab66aeb4d32e19ae720[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 26 01:11:02 2026 +0600
+
+    add QTable add_column, formula
+
+[33mcommit 99e203d96d1f23855907ab858e0c3f7887d10c04[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 25 14:14:43 2026 +0600
+
+    improve QTable
+
+[33mcommit 246e335d2b5f75d6480e2ddd7b02c7bfd54460e4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 23 18:51:39 2026 +0600
+
+    add catalog scroll
+
+[33mcommit 5362eb5eaa91b64e365018d95fa3121eebca7cf1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 23 13:50:19 2026 +0600
+
+    consolidate number conversion
+
+[33mcommit 56d8b7714ccdfb583c1b4bfceef97b279c178c05[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 21 16:46:16 2026 +0600
+
+    improve QTable
+
+[33mcommit 3028eff91bb23a64f523f487d5bfc7e87999276d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 21 00:04:28 2026 +0600
+
+    retire as_qtable
+
+[33mcommit 9e26d719fab8e466a34030515debc6ab4975f5c9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 20 19:26:38 2026 +0600
+
+    refactor: QTable
+
+[33mcommit 06b2e5d4b32f69c07b93267eb7f1ea8fca65bc14[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 19 14:04:41 2026 +0600
+
+    add manage.py command measure
+
+[33mcommit ecc4eeeed94d22d136a8498851083dc7e0295b08[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 19 02:03:23 2026 +0600
+
+    refactor: form builder lookup, unit lmt, showhide condition
+
+[33mcommit 5f5b1d310cefba5a0f35280302b1df3957b5a690[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 18 16:54:28 2026 +0600
+
+    review docstrings; add qhelp
+
+[33mcommit 8f7c195375f06e01951ca41352876b356097312f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 18 12:44:52 2026 +0600
+
+    add qmap annotation
+
+[33mcommit 258ecb3f12a1f713ad95771fdbe748c90cf86bc1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 17 21:11:36 2026 +0600
+
+    fix: print ignores showhide
+
+[33mcommit 8c2cc4d2c88d704ca92c53eaf1b608fe7c3b26fe[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 17 20:45:49 2026 +0600
+
+    add QCacheGen.remove
+
+[33mcommit 8bbbb0a70933717e515c1a6934d2c696eb0d50a2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 17 20:34:46 2026 +0600
+
+    add folder for personal calculators
+
+[33mcommit daf54455cd8d0c7602c5241bb93cb099c5e6bb1f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 17 19:37:54 2026 +0600
+
+    fix find func case; add user catalog search
+
+[33mcommit 43bc0300dbeaeb785524a234ea10a7f6556d76db[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 17 15:06:30 2026 +0600
+
+    add @qcalc, qcalc()
+
+[33mcommit f4ba01a882acfb3d5bbdd3e9fb160a022a98ba3d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 19:51:21 2026 +0600
+
+    fix step2 from input
+
+[33mcommit e3382b07f3019897404ec2fc6384bb7f65ae02bf[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 17:18:24 2026 +0600
+
+    improve console based search and help
+
+[33mcommit 2fb8c232b206a668ea2b2c3ebedc0615c6d92c77[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 14:01:02 2026 +0600
+
+    add optima_fertilizer
+
+[33mcommit b6641c4df51cda9a4d0b24a5151f4193b11fa0b1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 12:31:01 2026 +0600
+
+    review qapi list
+
+[33mcommit 5d2a4371deabbdaa8ad2e3ab86d23fd23728aef2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 11:57:28 2026 +0600
+
+    refactor: scriptless when_show, show_when
+
+[33mcommit 4dff4806c78c73adb086a550b020cb097b978473[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 16 02:34:22 2026 +0600
+
+    refactor: step2_spec, action_spec
+
+[33mcommit 8fb00b0e4fa2ce5033146e8367be8a8fbd8d700e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 15 14:34:29 2026 +0600
+
+    refactor: QBridge, step2
+
+[33mcommit 6c554cb92425fa4a15afa21e4eddfc3f9ed6d13f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 14 14:54:28 2026 +0600
+
+    refactor: SourceScan, InfoBuilder
+
+[33mcommit 9626c29613e15a54f0ab32af2f699d92b2cbaa37[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 14 12:52:58 2026 +0600
+
+    refactor: FormState
+
+[33mcommit 207d9914115288f374f5c87fdd22900234b32d74[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 14 11:19:18 2026 +0600
+
+    refactor: CalcSandbox, CatalogBuider, QtyCatalog, PubCals
+
+[33mcommit e26bf63aca0d54c5249e40eae73d3d07289d68ba[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 14 01:48:36 2026 +0600
+
+    change unit j to joule
+
+[33mcommit 747ae76f6ebc0db502cbbc57f6f1ca3de97efba9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 14 01:02:24 2026 +0600
+
+    refactor: QEquationSolver
+
+[33mcommit cbef4ccb8a6fd316c4b58f77a7b6a5ff5deb7844[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 22:55:52 2026 +0600
+
+    fix set variant
+
+[33mcommit fb6165b59ce3c184e2a6d88483fe7a1acd52aa8b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 22:31:00 2026 +0600
+
+    refactor: QLayoutPlanner
+
+[33mcommit 1c5346980662965a65110762295da144bb2137fd[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 22:23:30 2026 +0600
+
+    refactor: QFuncArgs, QFuncInfo
+
+[33mcommit 68e9b8a81fa3e1a88b2d35147886ea546ea71443[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 21:59:52 2026 +0600
+
+    refactor: QFormatter, QCurrency
+
+[33mcommit deb73b34ac77bf81c6b113355a84062414170841[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 21:43:05 2026 +0600
+
+    refactor: QSerializer
+
+[33mcommit a4e3bfc88e3ad734ae1a02b08f0c01f38c6f1815[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 21:26:55 2026 +0600
+
+    refactor: update QDateTime
+
+[33mcommit deb1f5076d06d4c9e24db2f524794c9774fc72a6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 21:00:21 2026 +0600
+
+    refactor: TableAttrs
+
+[33mcommit f03015029513ad01072df3c838bbd4662e6013fb[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 13 18:08:58 2026 +0600
+
+    refactor: api quota, unit and qty registry
+
+[33mcommit f662da5606e6e1f65cb362f909d24a282a30bd4c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 12 23:56:20 2026 +0600
+
+    add col_widths, out_schema, QCost
+
+[33mcommit 6f1109c4f3aa1472989aa71aec56bed0098b6bb9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 11 19:59:47 2026 +0600
+
+    add building_materials
+
+[33mcommit bbb6bcf78a0fd567a05fe0fc1706029d9b4299ac[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 11 13:11:20 2026 +0600
+
+    improve building_cost
+
+[33mcommit 359f835ccd934b16ede48bb06ad478074da2d6df[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 9 19:34:11 2026 +0600
+
+    adopt QTable
+
+[33mcommit 0e48e6a806f6c030803ac268f11491526ecb5253[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 9 10:55:17 2026 +0600
+
+    add QTable select
+
+[33mcommit 72e3ba845516992796b797385e9d1aef00509207[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 8 23:08:11 2026 +0600
+
+    adopt QTable
+
+[33mcommit b8ad9f68f8317ff6566f354c2fd4e2df05817ea8[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 8 16:56:32 2026 +0600
+
+    refactor: QTable own validation logic
+
+[33mcommit 7f7373d37506eadcb287ceaba0438c994d8d414a[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 8 12:03:48 2026 +0600
+
+    refactor qutil, qcore
+
+[33mcommit ec2ef5c812e87b38a574d26559a9506f789233bd[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 8 02:34:53 2026 +0600
+
+    refactor qutil, qcore
+
+[33mcommit 860e944087d85325c4825c955ba91e30a436a39c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 7 22:26:52 2026 +0600
+
+    refactor QJson; create Qlist
+
+[33mcommit 62c01e1d73c267fd6ab0a9b7435f28aec83baa4d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Nov 7 13:12:12 2026 +0600
+
+    refactor; qbase; readonly columns
+
+[33mcommit ee6e70d2bc3ac7576b064ac4fc4106b1c5ca1db2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Nov 6 12:25:48 2026 +0600
+
+    add embed code
+
+[33mcommit 9a72186d313716ee02e61f8f4fa327c2196e8df5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 5 21:35:25 2026 +0600
+
+    fix toc link; print view
+
+[33mcommit 3513000c82d303ee9ae71d80d864aad3697a85c2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 5 17:40:16 2026 +0600
+
+    add minified statics
+
+[33mcommit 89c4cbe9cc61320f0d71129dbc2f90d7d565a225[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Nov 5 14:14:46 2026 +0600
+
+    refactor themes
+
+[33mcommit 529d245a7aa8c5476372d4c60576938e3b8c59a4[m[33m ([m[1;33mtag: [m[1;33mv1.5.32-rc[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 4 14:11:34 2026 +0600
+
+    fix theme switching
+
+[33mcommit 846a803b6abc66bede4e2e412a92c88c43813e1a[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 4 12:48:51 2026 +0600
+
+    fix code preprocessing
+
+[33mcommit 53fc3d6b3c37ada18edb6cce60e193190fc2bd23[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Nov 4 01:43:48 2026 +0600
+
+    improve catalog performance
+
+[33mcommit 57b47e93b408ec66bef140d5cec4351eef1c7298[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 3 19:44:46 2026 +0600
+
+    safe_exec with context
+
+[33mcommit 8510e16482e64aa5d69f3bee6553ee468a92cc88[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Nov 3 13:08:45 2026 +0600
+
+    introduce reload
+
+[33mcommit c40e19a53ee83dcbfe7baa8a5c7f0232bd6e855c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 2 23:13:50 2026 +0600
+
+    improve hook ctx
+
+[33mcommit babda7c81cfb25dbb08108f02a38134e79a208cd[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Nov 2 00:55:51 2026 +0600
+
+    add hook ctx, reload
+
+[33mcommit 25d80474f3f59b9ed9f39c46357734af329142ac[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 1 19:39:18 2026 +0600
+
+    refactor hook context
+
+[33mcommit b132d6bb5c4a7e3f67ce6c98ca8040c7af5beb8d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 1 19:09:58 2026 +0600
+
+    rename hook variables
+
+[33mcommit 67def8760a04699f04e4af6f3102e360fbf97896[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 1 12:22:46 2026 +0600
+
+    review hooks
+
+[33mcommit 3d86e73c846bb32261afc2b951eadbe92fd1e276[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 1 00:52:35 2026 +0600
+
+    fix conv2
+
+[33mcommit 1f7bfac669024b68bc3b5825584fade77c8967ac[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Nov 1 00:33:21 2026 +0600
+
+    fix conv2, add __schema
+
+[33mcommit 39b6e94f31cf6a3c875b8cc13306688f23557a3d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 31 00:02:49 2026 +0600
+
+    fix user-agent
+
+[33mcommit 2924d07a0f0226d6ba3407586d8b8744b67e4597[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 30 17:41:15 2026 +0600
+
+    improve file controls
+
+[33mcommit 36ab051b8a5ef0b4a4b1379e6230d3a7ea92aa58[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 30 14:10:29 2026 +0600
+
+    fix mobile login
+
+[33mcommit d923e13683ff512ca6eb0ad1179634e1436b3773[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 30 12:15:38 2026 +0600
+
+    improve fullscreen button
+
+[33mcommit 66be1f71f911cb276374d016a6cda12b2255f72a[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 30 09:41:46 2026 +0600
+
+    fix mobile sidebar ui
+
+[33mcommit 74b5e3373073fca726a106c673c298d6bda94eb7[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 30 01:42:01 2026 +0600
+
+    add option max calc per row
+
+[33mcommit a66413e59459bb322b3ea2dae59d2082c28d77e5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 21:52:08 2026 +0600
+
+    review field spacing
+
+[33mcommit 1e5076f8c37ca3608fbde8f76bc9fd0596743aac[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 20:50:56 2026 +0600
+
+    review field spacing
+
+[33mcommit b42a3d1ed48df361011792726464b0b05b4475f0[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 19:00:01 2026 +0600
+
+    improve range field
+
+[33mcommit 048c4eec2626ca0da5fad4b7526d2c4ce4123961[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 17:37:18 2026 +0600
+
+    remove row, col info keys
+
+[33mcommit c3cff639c71941702fcd7b7810550b8113a0353a[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 14:43:51 2026 +0600
+
+    review info keys and document tests
+
+[33mcommit 2a384a326ab1a9ad7b88562c66428bbae5847e3c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 29 02:15:16 2026 +0600
+
+    review interactive spinner
+
+[33mcommit b1542376d679d998f6000c08ae1abd00219ba646[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 28 14:35:25 2026 +0600
+
+    add floating slider
+
+[33mcommit 2b32a8ba2baaeaeb9f6e213a42bbc0ea11391599[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 27 14:31:17 2026 +0600
+
+    add api core
+
+[33mcommit 7111857074c8060b83a56da89662cea62bd76fe4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 27 11:16:17 2026 +0600
+
+    minor revision
+
+[33mcommit c5becc6c2e79ab281cab5e9fdba00dc6d27b0bd6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 27 09:21:26 2026 +0600
+
+    improve file_reader
+
+[33mcommit 5fe12b356d62077ce7486c982f0ca3ffef98c60c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 27 08:31:01 2026 +0600
+
+    add js_reader, code2html
+
+[33mcommit a16e36bd712de6f0696bc20bac4e25e803d6d2cb[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 27 01:25:06 2026 +0600
+
+    modify infogen
+
+[33mcommit 6ca722f72507f73169aefa5a4d7f2b7f2151cc6c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Oct 26 20:36:43 2026 +0600
+
+    add infogen
+
+[33mcommit 7664c8b7a6d7f77cafbe33a533f0e9e32c1e7fdc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Oct 26 13:29:59 2026 +0600
+
+    improve showhide, spinner
+
+[33mcommit ec699c69e43dd1644841e01f7af1296025a40d3d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Oct 25 14:34:20 2026 +0600
+
+    improve parameter filter with colon
+
+[33mcommit 17c675866be0ac4d42e061bb8bfb5860ab0643cc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 24 17:54:37 2026 +0600
+
+    add api quota, q2cal, review core
+
+[33mcommit 134dcca8cc3ff90b92e3ac39103a3779157b3607[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 14:29:21 2026 +0600
+
+    review xpr serializer
+
+[33mcommit 468a987f821e8a3cd89201da6752ca0d0e1f2b0c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 13:52:46 2026 +0600
+
+    sends long xpr thru post
+
+[33mcommit e4be489d330ee8f5433932a238690ef118b72734[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 13:12:05 2026 +0600
+
+    fix worker using shared ramstorage
+
+[33mcommit a86ce18549da42e1f4aafea20882ad672cc4fb05[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 12:37:12 2026 +0600
+
+    add semantic tools
+
+[33mcommit 6e7bac0f3079ea689d3acd366c258da669ea8e02[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 09:55:30 2026 +0600
+
+    improve action buttons
+
+[33mcommit 4783856fd622ab91211a88a8adc300a0dd6abfc2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 21 00:57:33 2026 +0600
+
+    add unit subset, mycal2, layout switching, etc.
+
+[33mcommit 03bcf0eb95a7f93b1b0e92776645b5ee0de27051[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 17 12:45:01 2026 +0600
+
+    fix mobile input zoom
+
+[33mcommit f1faf166571366e17a1666578b81d9a6523e4f90[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 17 12:32:44 2026 +0600
+
+    enable personal api keys
+
+[33mcommit f75aa1c08ff31bb1f4287c366246829ccf1b507c[m[33m ([m[1;33mtag: [m[1;33mv1.4.38-rc[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 13 17:11:32 2026 +0600
+
+    review code
+
+[33mcommit e4523e84fddbe8e872ae7ad21a065a909026e5a1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Oct 12 20:00:16 2026 +0600
+
+    review code
+
+[33mcommit 85bc959a36f31a9eb2ac5329e02714467fdb3e43[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Oct 12 09:40:38 2026 +0600
+
+    add stock_chart
+
+[33mcommit f4f3e338615dd39dc7cb2557294e0d7b167d590a[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 10 22:16:41 2026 +0600
+
+    refactor code
+
+[33mcommit c41823b80212f46cc6c640d46adb99f3d03dfb67[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 9 17:13:45 2026 +0600
+
+    add sensitivity
+
+[33mcommit adcac15ffb9b3c1e58bbcf18fc90f6767f9de762[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 8 22:49:33 2026 +0600
+
+    add myalias help
+
+[33mcommit 9c1506fd9d6557396ef269c5d71fbf0cbe8e6ff9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 8 22:37:21 2026 +0600
+
+    add alias support
+
+[33mcommit ea9893df0ee0f81e8f5a449f55f8b2171cb8f9b9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 8 21:43:38 2026 +0600
+
+    improve solver
+
+[33mcommit 65245b0c1595fb7e089ecdf0b97f6dd79116ebfe[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 8 13:02:56 2026 +0600
+
+    add eqn solver
+
+[33mcommit 3ce200a7a4b1579429fc08f03275478d2c86a58f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 7 21:40:29 2026 +0600
+
+    review tooltip
+
+[33mcommit 40f1fb9caeb5a9a0ec77035fbc028ae6e80dca31[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 7 21:08:35 2026 +0600
+
+    enable html tooltip
+
+[33mcommit f34d8ed1df4261013155f74c59cb5cf5a19d0d14[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 7 19:30:57 2026 +0600
+
+    fix core canonical
+
+[33mcommit 31fe429a32b8e80afae1ef74a986d6ad509e2602[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Oct 7 14:32:39 2026 +0600
+
+    improve catalog
+
+[33mcommit c8425707baacdad566acc2796289f543abc198fe[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 6 23:58:39 2026 +0600
+
+    improve compare
+
+[33mcommit 1363bacbf8dacef8e176cf46c1f33ad2352af90e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 6 18:13:20 2026 +0600
+
+    implement tabular result filtering
+
+[33mcommit 1df18a4efde13644b611625da9198466e1d4746f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Oct 6 01:30:18 2026 +0600
+
+    add finstate
+
+[33mcommit bab288d45a03593460b96937a3e931bfb7214840[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Oct 5 12:45:18 2026 +0600
+
+    centralize eqn rendering
+
+[33mcommit f4db7ea8a8599bf74e2fe334f63443cffbc7f1db[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Oct 4 17:42:19 2026 +0600
+
+    enable datetime in charts
+
+[33mcommit 98b2666522f27d34618f2a1e1c5f552b162949b8[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Oct 4 12:01:55 2026 +0600
+
+    improve qdt
+
+[33mcommit f8eeaf707942336cfdb856b58f54aa73aba2e62c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Oct 4 09:15:42 2026 +0600
+
+    improve qdt
+
+[33mcommit bd555f440d027f9d5130ba7e3e7cc1f93c8827d3[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Oct 4 02:37:36 2026 +0600
+
+    review table data formatter
+
+[33mcommit 213fe8cab09ab4e34c97e0ae9eaa1e06994415e1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 3 16:45:40 2026 +0600
+
+    improve qcode
+
+[33mcommit 21aab1152fc4f643711d5cdcce3672dcbe2ac82f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Oct 3 00:21:46 2026 +0600
+
+    fix multi widget
+
+[33mcommit 432d61778532a31528af651247e08e32ba607dfe[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 2 15:04:05 2026 +0600
+
+    implement printable flat view
+
+[33mcommit 3ab46c0b7113b8e00c2e4adc12c6ef30b7559e62[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 2 13:26:45 2026 +0600
+
+    fix autorun for dynamic layout
+
+[33mcommit d39b7df987f900fd335f928e03f670d0d285fedd[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Oct 2 02:21:58 2026 +0600
+
+    review layout
+
+[33mcommit d615c4005a5c9a134dd7f28e3462edfd1645f6bb[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Oct 1 13:05:47 2026 +0600
+
+    fix qcode showhide
+
+[33mcommit 88bf4c677d8ca1debd7a6bf6049cf97659a5ef2f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 30 18:41:22 2026 +0600
+
+    fix markdown
+
+[33mcommit efa65fbdd5619bf246abf95050168d25d5b8e311[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 30 18:12:16 2026 +0600
+
+    fix markdwon
+
+[33mcommit 48a2281ac83f15287be7b834dc8c71fcfd340f0d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 30 12:35:25 2026 +0600
+
+    add size limit for tables in xpr
+
+[33mcommit 1f902b6a1a91f1f101548c52427287270343bf59[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 30 01:28:36 2026 +0600
+
+    improve table units
+
+[33mcommit 5459089962abdb6374cd924373a56844b637f5e6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 29 12:03:58 2026 +0600
+
+    review tables
+
+[33mcommit ba47a29d208e12b5fbe3c33eb0d2b1799066da1f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 28 22:06:46 2026 +0600
+
+    review fregion
+
+[33mcommit f6e4b421e68d82d834610443194ddd4312254d75[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 28 16:40:20 2026 +0600
+
+    fix table in mobile screen
+
+[33mcommit bededbb4860f58b21caaad3bcf65045774024ae9[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 28 13:39:48 2026 +0600
+
+    add sop, forecasting
+
+[33mcommit 450d131208d7e887cab395a959a488cc039e5b5e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 26 18:24:45 2026 +0600
+
+    modify meta
+
+[33mcommit e851d6caa38ba3fd7624c586a9961b2815a50f98[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 26 17:54:13 2026 +0600
+
+    fix help page clip icon
+
+[33mcommit 08d0f79d670a2c6853aa3494be52f60bca5174f3[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 26 16:15:02 2026 +0600
+
+    refactor optima modules
+
+[33mcommit 29c4a454cfabffa0cabdd14636242347eb5f9f27[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 26 14:20:52 2026 +0600
+
+    review fonts
+
+[33mcommit 5008e3a2bdb8f3824025a6c76318593ceac1f3ef[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 21:52:09 2026 +0600
+
+    review controls
+
+[33mcommit 34a6c9a8cc637c4aaac3ce56d4a2b9fdeade283f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 17:45:41 2026 +0600
+
+    review themes
+
+[33mcommit 8a4fdc16ce8a080c196a30f2f911ad0ce1dcf68b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 16:36:47 2026 +0600
+
+    improve tabular data entry
+
+[33mcommit 3ebf243e331cb730215c420e601c0855098987d2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 12:19:59 2026 +0600
+
+    tokenize name suffixes
+
+[33mcommit e9c57b928f03e5f2747c428b51fa1aadcc9e9eb6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 10:34:43 2026 +0600
+
+    support interactivity with tabular input
+
+[33mcommit 464d40fa08f8fe2e49347a1b51f1919ae60bb14b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 25 09:47:58 2026 +0600
+
+    implement dynamic tabbed layout
+
+[33mcommit 2640e4fc766f8e7fcbfc8d2b7b4a6674ffdfc3cc[m[33m ([m[1;33mtag: [m[1;33mv1.3.23-rc[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 23 14:38:56 2026 +0600
+
+    update tags
+
+[33mcommit 7c9842f15acd5cfaf29de7030bd15d66305652fe[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 22 21:53:57 2026 +0600
+
+    validate input tables, add help
+
+[33mcommit 109c24db6fc6a9f5d0dccd93696befec9b4a02b2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 22 01:07:59 2026 +0600
+
+    improve input table validation
+
+[33mcommit d6a9b52136de62a736134c28d263a105beadca1f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 21 20:59:27 2026 +0600
+
+    fix qdatetime
+
+[33mcommit 0b9ba5d6b88f9e02719b3f9cbb6eea5223ce4291[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 21 20:19:48 2026 +0600
+
+    improve serialization
+
+[33mcommit f9367befc9448533c7cc86c76f34b4166c923e3e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 21 12:42:01 2026 +0600
+
+    update architecture
+
+[33mcommit a409cdb36d91e8e2b2d97c39804bdeb825f45c6d[m[33m ([m[1;33mtag: [m[1;33mv1.2.22-rc[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 14 22:36:32 2026 +0600
+
+    improve layouts
+
+[33mcommit 22fc8131ac57a03e39ffa48983f56ff965bc23c0[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 14 16:58:59 2026 +0600
+
+    improve layouts
+
+[33mcommit cddb9046efd23ba915062d8546f1b4769e7f5431[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 13 17:47:33 2026 +0600
+
+    improve layouts
+
+[33mcommit 367a9d75d44820a84987e13e0339fd32dda4c10b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 12 22:26:28 2026 +0600
+
+    add/improve layouts
+
+[33mcommit 8d598468e0476b6c67cdd6bacfff631c03282b86[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Sep 10 21:07:08 2026 +0600
+
+    fix redo
+
+[33mcommit e5a90c12b157f599c48c7e5b2d85969c779d7b5d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Sep 10 13:45:26 2026 +0600
+
+    fix code scroll
+
+[33mcommit 4e2ffd351c3f0da73e65b321f3f587a93e2fd6d1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Sep 10 10:25:42 2026 +0600
+
+    improve search
+
+[33mcommit c73e807757ee68c0e7182f79f37e3d9d7568f5a6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 9 22:05:46 2026 +0600
+
+    fix command button
+
+[33mcommit 06e83a86e986364108e97911f4e3223cc2c56985[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 9 21:04:24 2026 +0600
+
+    add info proper
+
+[33mcommit e311d795e393b4552941cbae98cc246bf311e716[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 9 15:12:49 2026 +0600
+
+    fix katex
+
+[33mcommit adfeddc37b2fc55bef66532c365aa16602a88dbc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 8 19:54:19 2026 +0600
+
+    add monte-carlo v2
+
+[33mcommit 218ea94cca917ff96fe79109d0e1f65a58cd6bb1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 8 12:03:51 2026 +0600
+
+    fix table resize
+
+[33mcommit 08b39a066366af9d9cc70bf923b0f2fb7472d5ac[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 7 12:52:00 2026 +0600
+
+    add docs
+
+[33mcommit 86751b987cc61b69dc14e8531c8d215a5c056788[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 7 12:23:03 2026 +0600
+
+    add help
+
+[33mcommit cdb274dbdef14010cc0da7b63cdf6bc85dccb9c8[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 7 09:31:06 2026 +0600
+
+    fix input table resizing
+
+[33mcommit 72f7a371ab8c7a139243d7711863cc65d233eb22[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Sep 7 00:06:56 2026 +0600
+
+    add help
+
+[33mcommit e8fe7adf2ccfd71ff84d06238443265e9aeb58d4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 6 20:22:08 2026 +0600
+
+    add monte-carlo
+
+[33mcommit 250bce3bb06d31fe75cf7155d631b4fb3815feeb[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 6 19:21:44 2026 +0600
+
+    add monte-carlo
+
+[33mcommit f2837da86839ede0b1367586208be4c633491ca2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 6 13:18:08 2026 +0600
+
+    improve redo, none
+
+[33mcommit f48e70bece4a6c7f608d8648d227ac1990717898[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 6 01:20:56 2026 +0600
+
+    stop tracking css.map
+
+[33mcommit 96f1b6b858c9ca04463f39494c38d61ccce46152[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Sep 6 01:19:54 2026 +0600
+
+    improve layout
+
+[33mcommit 5c9098adad30380dc3fe6e324f940348ed894176[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 22:27:29 2026 +0600
+
+    improve interactive cals
+
+[33mcommit 52a08a3d65b580793023fe7cb140177e37864b2f[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 21:05:27 2026 +0600
+
+    implement interactive cals
+
+[33mcommit 7533e9c283ff261821ad29c1f8066b327154a951[m[33m ([m[1;33mtag: [m[1;33mv1.1.17-rc[m[33m)[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 12:40:36 2026 +0600
+
+    rename outvar suffix
+
+[33mcommit e02d5407edf9b0186491326694dac9661733f188[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 11:47:42 2026 +0600
+
+    change output var prefix
+
+[33mcommit af71995397ca8203c803a5e6ebbb268b6fa23f60[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 09:46:05 2026 +0600
+
+    normalize datetime
+
+[33mcommit 162761572fcfe58491181cbacf9eac087371ab92[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Sep 5 00:47:56 2026 +0600
+
+    improve api
+
+[33mcommit b7d7f1a8b6c4c3bc552871117f1b9e9ac4cd9b33[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 4 21:23:53 2026 +0600
+
+    review currency
+
+[33mcommit c9c0328a1960d3b5d8b26690f2d1ee64b529de12[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 4 21:04:20 2026 +0600
+
+    review currency
+
+[33mcommit e5fb060f2afee9c6f8b98acb9ad16b9eae9e7185[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Sep 4 17:57:08 2026 +0600
+
+    review charts; add cal+help
+
+[33mcommit 08a26e4f04b1ceb2718d39431acc39f67df11476[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Sep 3 18:08:46 2026 +0600
+
+    review sitemap, help
+
+[33mcommit 8ca938b6c216f6542834064c781e61ac205369d4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Sep 3 10:17:17 2026 +0600
+
+    add cal+help
+
+[33mcommit 81fb69e21f97a40d61be03ea488433726d8ffb8b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 2 22:42:54 2026 +0600
+
+    add cal+help
+
+[33mcommit a8e245561946212ec1b61bdb0b48a3937319fb10[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 2 18:30:08 2026 +0600
+
+    update currency loader
+
+[33mcommit f3be2b83a06c8ba1da244118440e043d6d3bd0ce[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Sep 2 18:24:35 2026 +0600
+
+    update currency loader
+
+[33mcommit 7648e09bd786e82f4ac7d5b4a3c8ef5324c70726[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 1 18:39:58 2026 +0600
+
+    improve console
+
+[33mcommit d06f765062196bec1fc07f469a769c35c4adc4db[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Sep 1 14:58:34 2026 +0600
+
+    improve console
+
+[33mcommit c82b92541cccd2cfb7e4afba0b17beec365b20bf[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 31 19:29:43 2026 +0600
+
+    add a doc
+
+[33mcommit e537232459f298ac3df56ae78580bd684fc7794c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 31 17:57:20 2026 +0600
+
+    add utility func
+
+[33mcommit 71f25d0f301f119210eb5200482a9e8670cb5744[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 31 12:48:43 2026 +0600
+
+    improve console
+
+[33mcommit 67cd6b7b1e85bcf2e9fa3f42418b274acc25e875[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 31 10:45:54 2026 +0600
+
+    introduce dot-dict
+
+[33mcommit 36fab9cc982f2fff3c826c8231778fe10a3d1b7b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 31 01:07:50 2026 +0600
+
+    introduce dot-dict
+
+[33mcommit 05cb8761a58fe2d44286c28becc60e2256f4d68c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Aug 30 17:34:12 2026 +0600
+
+    review docs
+
+[33mcommit d0cbbd394739aa4ce3ffe8d4847f85335e7f07ae[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Aug 30 10:12:28 2026 +0600
+
+    improve readonly fields
+
+[33mcommit 9732bd0e0efd8499d4bf96fa5fee43fb32e4e6a5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 29 18:04:00 2026 +0600
+
+    review api
+
+[33mcommit 26266370ba8464b2dac00f1b07b141da68d8baf2[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 29 13:24:34 2026 +0600
+
+    update docs
+
+[33mcommit 4c167dc8beb2a0775326c5dd27ad64d6d5947b9c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 29 12:30:51 2026 +0600
+
+    refactor code; update code editor
+
+[33mcommit 79f5f1c85d27eadf75ee6381224780ac03618371[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 29 01:48:06 2026 +0600
+
+    add qdf api
+
+[33mcommit dac798a4ebc3d74bcb1420fa10e066e48fada82b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 28 18:25:23 2026 +0600
+
+    update button captions
+
+[33mcommit ad5e8d808eb5db6bb3a03bcd4e3f72a62fcd0b63[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 28 17:45:38 2026 +0600
+
+    add gpref redis action
+
+[33mcommit 6226106f6b410d38385e3199d25f41da4613b600[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 28 14:12:57 2026 +0600
+
+    fix step2 button
+
+[33mcommit 9c7e9c6ba062f6b780e5b94874e5b075e8c3014c[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 27 22:51:44 2026 +0600
+
+    update docs
+
+[33mcommit 525256540fe2cf99cefe65f2f0d31492f4b75858[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 27 10:34:12 2026 +0600
+
+    correct cal_brick
+
+[33mcommit b3f83b2ede933c2e51004cdd1702a44014b01214[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 27 00:42:20 2026 +0600
+
+    review terms
+
+[33mcommit c9cd651fd3c115bdb9ddf67b01ca3da7068504b5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 20:31:11 2026 +0600
+
+    review about
+
+[33mcommit 117a9a2b9d4fad22e77ce8d8e441afe38fcd5832[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 19:27:34 2026 +0600
+
+    review about
+
+[33mcommit 270bf52590ae1e0490dc5f59b9c3055cfb367935[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 12:17:02 2026 +0600
+
+    improve eva() error detection
+
+[33mcommit 9a5a3e33772d6438eb624efa8d6f27c00b0345b1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 11:15:56 2026 +0600
+
+    add scrolls to qcode
+
+[33mcommit ece6d879b061f70d62fe5206dbc195968c718979[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 10:01:12 2026 +0600
+
+    review unit longnames
+
+[33mcommit c727bb88d7d371e5d12ee2b5da7cd9e1b4e3ea87[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 26 01:15:10 2026 +0600
+
+    add toc
+
+[33mcommit 2491c8632ebc66f267cddeae990f931708217046[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Aug 25 21:29:39 2026 +0600
+
+    add author quickstart guide
+
+[33mcommit b4e8e9c3eedebc2aec8670bc03daf520853226dd[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Aug 25 19:39:53 2026 +0600
+
+    fix eav function evaluation'
+
+[33mcommit a805f0136c96022325467d25e7acf9d88205a5f1[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Aug 25 12:42:40 2026 +0600
+
+    change doc catalog title
+
+[33mcommit aad32ed11ce154ad11a4652c2e66e18ff4f151fc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Aug 25 12:25:13 2026 +0600
+
+    review md doc image location
+
+[33mcommit cbeb34f8b98765bedf78fe5b41eb3684e4d625e4[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 24 16:57:21 2026 +0600
+
+    organize docs
+
+[33mcommit a7f14b58092863fb12da396efd940165a27a1479[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 24 16:24:11 2026 +0600
+
+    fix api, docs
+
+[33mcommit 1cb5ec2636c0df12d22dc172aa09a2407da3d925[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 24 09:59:25 2026 +0600
+
+    manage docs images
+
+[33mcommit 1c7385e43ad527bc8e778269b492e64068f426e5[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Aug 23 20:22:39 2026 +0600
+
+    fix docs meta
+
+[33mcommit 233d89f3df32a4133d4d9a487dec867831754ce6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sun Aug 23 19:47:32 2026 +0600
+
+    review themes and styles
+
+[33mcommit 4f22c7efbc87e461e0539dc3000a1f237032984b[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 22 17:27:45 2026 +0600
+
+    fix signup captcha
+
+[33mcommit 273c5db60b8c9daf98f08922e9cc8b3c1546f5b0[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 22 12:35:27 2026 +0600
+
+    review session creation
+
+[33mcommit 43db533235cc1b5ff8ecb8e0704c442858daf983[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 22 09:51:30 2026 +0600
+
+    review session creation
+
+[33mcommit 48c7ee9c9aba9f6483880c7f7a79d263841e1146[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Sat Aug 22 09:11:55 2026 +0600
+
+    secure signup
+
+[33mcommit 0e896b129ed04d835fb7708c5000ca0f8d4473dc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 19:36:10 2026 +0600
+
+    improve logging
+
+[33mcommit f8aa2b1a4f281c64fc2440861b59f378bdd6ad13[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 19:06:07 2026 +0600
+
+    improve logging
+
+[33mcommit 63416be32bc328edb209565e65153eb881f581c7[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 18:52:31 2026 +0600
+
+    improve logging
+
+[33mcommit a7c8eb4c65fc063094642a3109ec4da48f7d001d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 14:29:53 2026 +0600
+
+    create can_publish role
+
+[33mcommit 1319d9cbd8a2472c8b96f9d6969a8c7025314682[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 12:43:18 2026 +0600
+
+    review public cal
+
+[33mcommit 52d072bb4e5cc04da29340a50c59f38fd814f968[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 12:38:49 2026 +0600
+
+    review public cal
+
+[33mcommit cf9930914bc1621fdeb09a998431ea09c0b71434[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 12:13:58 2026 +0600
+
+    review public cal
+
+[33mcommit 202eed0ff9abb20867fcf929346b5933e6103d70[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 11:14:32 2026 +0600
+
+    review redis, logger
+
+[33mcommit 8d0a484fe76df3732deda95e5de7f5bf0d35c093[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Fri Aug 21 00:21:04 2026 +0600
+
+    fix currency update
+
+[33mcommit 797ab1f7b7fc5f18e78ad403443b0904e3a4c838[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 22:36:30 2026 +0600
+
+    review redis pubsub
+
+[33mcommit cb1db5bd731a45a1f985e9bafab307ea477df5b8[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 16:32:25 2026 +0600
+
+    fix robots.txt and favicon.ico
+
+[33mcommit a983ac88a85fbcbdbc960fca2d2e9d273d9bb9fc[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 12:53:53 2026 +0600
+
+    review catalog creation
+
+[33mcommit 9687372601098d43e5fe439026679476c4a0747e[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 12:32:16 2026 +0600
+
+    fix app init for gunicorn
+
+[33mcommit 487fccb3026ebab063ef2dbbf9cb149dce2067b6[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 11:20:53 2026 +0600
+
+    fix app init for gunicorn
+
+[33mcommit a818e5a1559a7a204ae3af23c3e702dd06876bb3[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 11:08:15 2026 +0600
+
+    fix app init for gunicorn
+
+[33mcommit 35c6c6d3561760ce549e4dc38669d03bf461a0ca[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 00:31:36 2026 +0600
+
+    Review setup
+
+[33mcommit 2b31e5c97c54512526709443514f32b7494e50af[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Thu Aug 20 00:20:05 2026 +0600
+
+    Review setup
+
+[33mcommit 168a1e00a44e5d762aa9576a5f25b8835eda9aa7[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 19 22:00:43 2026 +0600
+
+    add test setup scripts
+
+[33mcommit a37c9b54dbde327d2ea6bf48706f8c7b0dc20e38[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 19 20:11:38 2026 +0600
+
+    review setup
+
+[33mcommit 2b5141a361f93c1e2c29470c1a510586294a2a8d[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Wed Aug 19 12:36:55 2026 +0600
+
+    Review docs
+
+[33mcommit b5e5dd38c805a9a7f85568fbd984caa2486e10df[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Tue Aug 18 18:44:20 2026 +0600
+
+    fix doc links
+
+[33mcommit f38a0039b12cf4c6b5cbbc101eb34982ab789896[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 17 18:06:29 2026 +0600
+
+    Fix README links
+
+[33mcommit fe88619116948c33bf51d249c42c52f8330d9c18[m
+Author: Debasish Saha <dcsaha@gmail.com>
+Date:   Mon Aug 17 17:51:17 2026 +0600
+
+    Initial commit

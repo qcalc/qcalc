@@ -43,6 +43,7 @@ class Qty(MQty):
     # | h) Qty, 'unit'
 
     def __init__(self, *args):
+        # print('|', 'creating Qty', args)
         arg_cnt = len(args)
         if arg_cnt == 3 or (arg_cnt == 2 and isinstance(args[0], str) and isinstance(args[1], str)):  # | d) or e) or f)
             tounit = args[arg_cnt - 1]

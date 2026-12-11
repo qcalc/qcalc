@@ -3,7 +3,7 @@
 
 from django.shortcuts import render
 from django.views.decorators.cache import cache_control
-from qutil import HtmxHttpRequest, q1139_request_init, not_found
+from qutil import HtmxHttpRequest, q1139_request_init, not_found, show_toast
 import qutil as ut
 from calc import QSearch, search_result_nodes
 from django.utils.safestring import mark_safe
@@ -201,6 +201,8 @@ def search_catalog(request: HtmxHttpRequest, scope='cx', idonly=False):
     q1139_request_init(request)
     results = QSearch.perform_search(sterm, idonly)
     calc_nodes, pcalc_nodes, unit_nodes = search_result_nodes(results, scope)
+    if not (calc_nodes or pcalc_nodes or unit_nodes):
+        return show_toast(request, "Catalog search", f"Nothing found for the term {sterm}")
     context = {
         "calc_data": calc_nodes,
         "ucalc_data": search_personal_nodes(sterm) if idonly else [],  # | id search, i.e. add calculator

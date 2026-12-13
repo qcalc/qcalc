@@ -98,7 +98,6 @@ def get_stuff_data(request, scope, item_id, jresp=True):  # used in stuff_tabula
             items = mystuffs.filter(user=user, object_id='mycal', item_id=item_id).order_by('id')
 
         for item in items:
-            # print('y' if item.user.is_staff else 'n')
             i_data = {
                 'id': item.id,
                 'owner': item.user.username,

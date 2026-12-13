@@ -101,8 +101,6 @@ def demo_table2(x: qtable,
                 tsel='D',
                 z: qtable = resize_df(pd.DataFrame(data=[], columns=[]), 3, 2)
                 ):
-    # print('x:', x)
-    # print('y:', y)
     return y, x, y, z, (tfloat, tint, tbool, tdate, tstr)
 
 
@@ -127,8 +125,6 @@ def demo_table(x: qtable,
                tsel='D',
                z: qtable = resize_df(pd.DataFrame(data=[], columns=[]), 3, 2)
                ):
-    # print('x:', x)
-    # print('y:', y)
     return x, y, z, (tfloat, tint, tbool, tdate, tstr)
 
 

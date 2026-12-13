@@ -11,7 +11,6 @@ import json
 from qutil.mod_url import fetch_url
 from qutil.mod_file import decode_text
 
-
 # https://docs.djangoproject.com/en/4.0/ref/settings/#std-setting-DATA_UPLOAD_MAX_MEMORY_SIZE
 # https://docs.djangoproject.com/en/4.0/ref/settings/#std-setting-FILE_UPLOAD_MAX_MEMORY_SIZE
 # nginx client_max_body_size
@@ -26,12 +25,37 @@ class QFile:
     and ``file_type`` provide information about the upload.
     """
 
-    def __init__(self, ffld, fdata):
-        self.field_name: str = ffld
-        self.file_name: str = fdata.name
-        self.file_mem: InMemoryUploadedFile = fdata
+    def __init__(self, field_name, file_data: InMemoryUploadedFile):
+        self.field_name: str = field_name
+        self.file_name: str = file_data.name
+        self.file_mem: InMemoryUploadedFile = file_data
         self.file_bytes = self.file_mem.read()
-        # self.temp_file_name: str = fdata.file.name
+
+    @classmethod
+    def from_request(cls, request, field_name: str):
+        # | if posted in body (returns an UploadedFile object)
+        file_data = request.FILES.get(field_name)
+
+        if file_data:
+            return cls(field_name, file_data)
+        return None
+
+    @classmethod
+    def from_dict(cls, sfunc, content: dict):
+        """Recreate a ``QFile`` from a dictionary produced by ``to_dict()``.
+
+        ``sfunc`` is the field name to use when the content has no field name.
+        """
+        raw_bytes = base64.b64decode(content['file'])
+        fdata = InMemoryUploadedFile(
+            file=io.BytesIO(raw_bytes),
+            field_name=content.get('field_name', sfunc),
+            name=content['name'],
+            content_type=content['content_type'],
+            size=len(raw_bytes),
+            charset=None  # content['charset']
+        )
+        return cls(sfunc, fdata)
 
     def __str__(self):
         return f'File {self.file_name}'
@@ -76,15 +100,12 @@ class QFile:
         temp_filename = str(uuid.uuid4())  # Use a unique identifier
         temp_filepath = os.path.join(settings.FILE_UPLOAD_TEMP_DIR, temp_filename)
         with open(temp_filepath, 'wb') as temp_file:
-            for chunk in self.file_mem.chunks():
-                temp_file.write(chunk)
+            with open(temp_filepath, 'wb') as temp_file:
+                temp_file.write(self.file_bytes)
         return temp_filename
 
     def to_dict(self):
         """Return file metadata and base64-encoded content in a dictionary."""
-        # file_content = io.BytesIO()
-        # for chunk in self.file_mem.chunks():
-        #     file_content.write(chunk)
         content = {
             'file': base64.b64encode(self.file_bytes).decode('utf-8'),
             'field_name': self.field_name,
@@ -98,22 +119,6 @@ class QFile:
     def to_json(self):
         """Return the file metadata and base64-encoded content as JSON text."""
         return json.dumps(self.to_dict())  # | simple json dumps
-
-    @staticmethod
-    def load_content(sfunc, content: dict):
-        """Recreate a ``QFile`` from a dictionary produced by ``to_dict()``.
-
-        ``sfunc`` is the field name to use when the content has no field name.
-        """
-        fdata = InMemoryUploadedFile(
-            file=io.BytesIO(base64.b64decode(content['file'])),
-            field_name=content.get('field_name', sfunc),
-            name=content['name'],
-            content_type=content['content_type'],
-            size=content['size'],
-            charset=None  # content['charset']
-        )
-        return QFile(sfunc, fdata)
 
 
 def qf2bio(qf: QFile, url=''):

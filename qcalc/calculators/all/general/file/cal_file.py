@@ -249,7 +249,16 @@ def csv_editor__info():
     return {
         'title': 'CSV Editor',
         'calculate': 'Show',
+        'showhide': {
+            'mode': when_show({'File': 'upload_csv', 'URL': 'csv_url'}),
+        },
         'schema': {
+            'mode': {
+                'type': 'choice',
+                'choices': {'File': 'File', 'URL': 'URL'},
+                'initial': 'URL',
+                'help_text': 'Choose whether to read the CSV from an uploaded file or from a URL.',
+            },
             'quoting': {
                 'type': 'choice', 'choices': {
                     '0': 'Minimal', '1': 'All', '2': 'Non-Numeric', '3': 'None', '9': 'Remove Anyway'
@@ -263,13 +272,10 @@ def csv_editor__info():
                 'help_text': 'Convert compatible quantity columns to numeric values and append units to column titles.',
             },
             'load': {
-                'button': action_spec('load', spec={
-                    'from': 'upload_csv',
-                    'to': 'csv_table',
-                    'delimiter': 'delimiter',
-                    'quoting': 'quoting',
-                    'url': 'csv_url',
-                }),
+                'button': action_spec(
+                    'load', spec={'from': 'upload_csv', 'to': 'csv_table', 'url': 'csv_url', 'mode': 'mode'},
+                    extra={'delimiter': 'delimiter', 'quoting': 'quoting'},
+                ),
             },
         },
     }
@@ -278,15 +284,20 @@ def csv_editor__info():
 def csv_editor(upload_csv: qfile = None, csv_url: qurl = demo_url('emp.csv'),
                quoting='1', delimiter: qchar = ',', load: 'btn:0' = 'Load CSV',
                csv_table: qtable = pd.DataFrame(columns=[]),
-               normalize_units: bool = False):
+               normalize_units: bool = False, mode='URL'):
+    mode = str(mode).strip().upper()
     if len(csv_table) != 0:
         df = csv_table
-    elif csv_url:
+    elif mode == 'URL':
+        if not csv_url:
+            raise Exception(f'Error (CR): A valid CSV URL is not found')
         df = csv2df(csv_url, delimiter, quoting)
-    elif upload_csv:
+    elif mode == 'FILE':
+        if upload_csv is None:
+            raise Exception(f'Error (CR): A valid CSV File is not found')
         df = csv2df(upload_csv.txt_buf(), delimiter, quoting)
     else:
-        raise Exception(f'Error (CR): A valid CSV File or URL is not found')
+        raise Exception(f"Error (CR): mode must be either 'File' or 'URL'")
 
     if normalize_units:
         df = QTable(df, validate=False).formatted().to_df()

@@ -104,7 +104,6 @@ class TreeNode:
             return False
 
         flags = self.flags
-        # print('f', flags)
         if is_debug():  # to enable [mass] testing
             return True
         if 'D' in flags:  # Demo
@@ -349,7 +348,6 @@ class TreeNode:
                 terms = [term for term in terms if term not in GENERAL_STOP_WORDS]
             terms = [term for term in terms if term not in
                      ['calculate', 'calculation', 'calculator']]
-            # print('actually searching:', terms)
             if len(terms) > 0:
                 # limit to first 100 serach results
                 if not show_all:

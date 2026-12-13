@@ -20,7 +20,6 @@ def demo_dt(
     f='5 ft',
     g=QDateTime('2024-09-15')
 ):
-    # print('t', type(a), type(b), type(e), type(f))
     return {
         'a val': a,
         'b val': b,

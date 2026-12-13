@@ -41,6 +41,7 @@ def test_posted_values_are_text_and_transport_keys_are_excluded():
     req = _request('post', {
         'quantity': 'M', 'from_unit': ['amu', 'ana'], 'csrfmiddlewaretoken': 'x',
         'cid': 'conv2__abc', 'input_id': '0', 'qcalc_structural_cmd': '1', 'extra': '{}',
+        'qcalc_action': '{}',
     })
     ctx = _ctx(req)
 
@@ -51,7 +52,7 @@ def test_posted_values_are_text_and_transport_keys_are_excluded():
     assert ctx.posted('missing') is None
     assert ctx.posted('missing', 'dflt') == 'dflt'
     assert ctx.posted_list('missing') == []
-    for key in ('csrfmiddlewaretoken', 'cid', 'input_id', 'qcalc_structural_cmd', 'extra'):
+    for key in ('csrfmiddlewaretoken', 'cid', 'input_id', 'qcalc_structural_cmd', 'extra', 'qcalc_action'):
         assert ctx.posted(key) is None
 
 
@@ -219,6 +220,16 @@ def test_posted_extra_wins_over_the_url_command():
     fs.default_cmd('run')
 
     assert fs.cmd == 'save' and fs.extra_posted
+
+
+def test_posted_action_payload_wins_over_form_extra():
+    fs = FormState.from_request(_request('post', {
+        'extra': json.dumps({'ignoredec': '1'}),
+        'qcalc_action': json.dumps({'cmd': 'load', 'to': 'csv_table'}),
+    }))
+
+    assert fs.cmd == 'load'
+    assert fs.extra == {'cmd': 'load', 'to': 'csv_table'}
 
 
 def test_url_command_applies_without_posted_extra():

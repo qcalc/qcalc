@@ -115,7 +115,7 @@
 <form method=post hx-post="/calc/{{ input.doc.name }}/"
       id="form-{{ input.cid }}" enctype="multipart/form-data"
       class="validate {{ input.cid }}"
-      hx-sync="this:replace"
+      hx-sync="this:replace" hx-encoding="multipart/form-data"
       hx-target="#output-part-{{ input.cid }}" hx-swap="outerHTML"
       {% if request.pref.interactive and input.doc.info.interactive %}data-interactive="true"{% endif %}>
 {% load static %}

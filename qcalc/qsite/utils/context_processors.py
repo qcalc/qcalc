@@ -13,5 +13,4 @@ def allauth_common_context(request):
     context = {
         'page_base': 'insert-page.html' if part == '1' else 'gen-base.html'
     }
-    # print('c', context)
     return context

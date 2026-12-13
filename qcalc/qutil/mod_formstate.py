@@ -7,7 +7,8 @@ import json
 class FormState:
     """Mutable state of the calculator form flow of one request. Created once as request.fs by q1139_request_init().
 
-    cmd and extra come from the 'extra' json posted by a command button (or sent in the url).
+    cmd and extra come from the 'qcalc_action' payload posted by an action button, or the
+    'extra' json posted by the form (or sent in the url).
     success turns False when the form is invalid or a command fails, and stays False.
     recall and remember tell if the input is read from / saved to the user's memory.
     cid, input_id, variant, var_owner and var_title tell which form and which saved input (variant) is opened.
@@ -32,10 +33,11 @@ class FormState:
     @classmethod
     def from_request(cls, request):
         data = request.POST if request.method == 'POST' else request.GET
-        if 'extra' not in data:
+        key = 'qcalc_action' if 'qcalc_action' in data else 'extra'
+        if key not in data:
             return cls()
         try:
-            extra = json.loads(data.get('extra') or '{}')
+            extra = json.loads(data.get(key) or '{}')
         except ValueError:
             extra = {}
         if not isinstance(extra, dict):
@@ -43,7 +45,7 @@ class FormState:
         return cls(cmd=str(extra.get('cmd', '')).lower(), extra=extra, extra_posted=True)
 
     def default_cmd(self, cmd):
-        """Sets the command given by the url. A command in the posted 'extra' always wins."""
+        """Sets the command given by the url. A posted command payload always wins."""
         if not self.extra_posted:
             self.cmd = cmd
 

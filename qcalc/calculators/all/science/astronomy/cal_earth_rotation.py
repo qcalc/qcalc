@@ -164,7 +164,6 @@ def moonphase(on_date=date.today()):
     q_on_date = QDateTime(on_date).val # normalize so it also work with eval()
     julian_day_dict = jday(q_on_date)
     julian_day = list(julian_day_dict.values())[0]
-    # lprint('Julian day number', julian_day)
     day_since_new = julian_day - jday_20000106
     moon_age = day_since_new % lunar_cycle_length
     # this take into account of -ve automatically e.g. -1%5=4

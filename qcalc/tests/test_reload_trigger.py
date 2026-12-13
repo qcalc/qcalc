@@ -66,13 +66,14 @@ def test_the_trigger_posts_a_structural_modify_command_with_the_fields_to_reset(
     vals = json.loads(attrs['hx-vals'])
 
     assert vals['qcalc_structural_cmd'] == '1'
-    assert vals['extra'] == {'cmd': '__modify', 'args': [], 'kwargs': {}, 'reload': True,
-                             'reset': ['from_unit', 'to_units']}
+    assert json.loads(vals['qcalc_action']) == {
+        'cmd': '__modify', 'args': [], 'kwargs': {}, 'reload': True, 'reset': ['from_unit', 'to_units']
+    }
 
 
 def test_an_empty_fields_list_resets_nothing_and_a_field_outside_the_section_has_no_trigger():
     attrs, other = _trigger_attrs([])
-    assert json.loads(attrs['hx-vals'])['extra']['reset'] == []
+    assert json.loads(json.loads(attrs['hx-vals'])['qcalc_action'])['reset'] == []
     assert 'hx-post' not in other
 
     request = _reload_request({}, [_fld('quantity', 'choice', 'L')])
@@ -103,7 +104,7 @@ def test_a_quantity_in_the_fields_list_resets_its_value_and_all_its_unit_inputs(
 
     q11424_form_data_add_reload_triggers(request, 'conv2')
 
-    reset = json.loads(trigger['attrs']['hx-vals'])['extra']['reset']
+    reset = json.loads(json.loads(trigger['attrs']['hx-vals'])['qcalc_action'])['reset']
     assert reset == ['total', 'total_uom', 'total__2_part_uom']
 
 

@@ -133,7 +133,6 @@ def q11429_func_to_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid
         # | static initial value or initial empty value, precedence: see above
         arg_value = resolved[arg_name]
         # | --------------------------------------------
-        # sig_type = params[iarg].annotation
         if arg_name.endswith('--@'):
             sig_type = qfunc  # | qhide w/o s2f='x' don't ignore - has to run func()
         elif arg_name.endswith('--#'):
@@ -233,64 +232,73 @@ def q11429_func_to_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid
 
 
 def q11422_form_data_modify_after_post(request, func_id, sig_type, arg_name, arg_value):
+    if request.method != 'POST':
+        return arg_value
+
     fs = request.fs
-    if request.method == 'POST':
-        # | process qlist fields data into an array
-        # | number of list items will determine number of fields required
-        if sig_type in qlist_types and fs.cmd not in ['load']:
-            # | not loading list from json input file
-            new_arg_value = []
-            for arg in request.POST.keys():
-                if arg.startswith(arg_name + TOK_INDEX_SEP) or arg == arg_name:
-                    new_arg_value.append(request.POST.get(arg))
+
+    # | process qlist fields data into an array
+    # | number of list items will determine number of fields required
+    if sig_type in qlist_types and fs.cmd not in ['load']:
+        # | not loading list from json input file
+        new_arg_value = []
+        for arg in request.POST.keys():
+            if arg.startswith(arg_name + TOK_INDEX_SEP) or arg == arg_name:
+                new_arg_value.append(request.POST.get(arg))
+        arg_value = new_arg_value
+        if func_id == 'collect':
+            QKeep.setp1('count', len(arg_value))
+    elif sig_type in (qtable, qtbl, qmap) and fs.cmd == 'load' and arg_name == fs.extra.get('to', ''):
+        # | loading table from csv file
+        from_fld = fs.extra.get('from', 'from')
+        mode_fld = fs.extra.get('mode', 'mode')
+        delimiter_fld = fs.extra.get('delimiter', 'delimeter')
+        quoting_fld = fs.extra.get('quoting', 'quoting')
+        url_fld = fs.extra.get('url', 'url')
+        mode = request.POST.get(mode_fld, 'URL')
+        delimiter = request.POST.get(delimiter_fld, ',')
+        quoting = request.POST.get(quoting_fld, '1')
+        url = request.POST.get(url_fld, '').strip()
+        if mode == 'File':
+            qf = QFile.from_request(request, from_fld)
+            df = csv2df(qf.txt_buf(), delimiter, quoting) if qf else None
+        elif mode == 'URL' and url:
+            df = csv2df(url, delimiter, quoting)
+        else:
+            df = None
+        if df is not None:
+            # | qtbl never receives the DataFrame itself, only plain column/data
+            arg_value = df if sig_type == qtable else {'columns': df.columns.tolist(), 'data': df.values.tolist()}
+        else:
+            arg_value = {'columns': [], 'data': [[]]}
+    elif fs.cmd == '__modify' and (
+        arg_name in fs.extra.get('args', []) or arg_name in fs.extra.get('kwargs', {})):
+        # | start callback point __modify (q11422, views_form_data.py, line 197)
+        # | func__modify(ctx, arg_name, arg_value, action)
+        # | modify input value of a specific argument after posting
+        modify_meta_func = func_id + '__modify'
+        if not QCals.func_exists(modify_meta_func):
+            return arg_value
+
+        modify_meta_callback = QCals.addr(modify_meta_func)  # (ctx, arg_name, new_arg_value, action)
+        raw = request.POST.get(arg_name)
+        if raw is None:  # | not posted, e.g. an unchecked box: keep the plain conversion
+            new_arg_value = convert_to_type(raw, sig_type)
+        else:  # | a quantity is joined from its value and unit inputs, a bad value stays the posted text
+            new_arg_value = request.hook_ctx.posted_as(arg_name, sig_type, raw)
+        action = fs.extra.get('kwargs', {}).get(arg_name, '')
+        try:
+            result = modify_meta_callback(request.hook_ctx, arg_name, new_arg_value, action)
+            if isinstance(result, (qerror, qwarn, qinfo)):
+                request._modify_message = result
+                return new_arg_value
+            arg_value = result
+        except Exception as e:
+            logger.error(f">>> FDM: {e}")
             arg_value = new_arg_value
-            if func_id == 'collect':
-                QKeep.setp1('count', len(arg_value))
-        elif sig_type in (qtable, qtbl, qmap) and fs.cmd == 'load' and arg_name == fs.extra.get('to', ''):
-            # | loading table from csv file
-            from_fld = fs.extra['from']
-            delimiter_fld = fs.extra.get('delimiter', 'delimeter')
-            quoting_fld = fs.extra.get('quoting', 'quoting')
-            url_fld = fs.extra.get('url', 'url')
-            delimiter = request.POST.get(delimiter_fld, ',')
-            quoting = request.POST.get(quoting_fld, '1')
-            url = request.POST.get(url_fld, ',')
-            if request.FILES and from_fld in request.FILES:
-                fdata = request.FILES[from_fld]
-                qf = QFile(from_fld, fdata)
-                df = csv2df(qf.txt_buf(), delimiter, quoting)
-            elif url:
-                df = csv2df(url, delimiter, quoting)
-            else:
-                df = None
-            if df is not None:
-                # | qtbl never receives the DataFrame itself, only plain column/data
-                arg_value = df if sig_type == qtable else {'columns': df.columns.tolist(), 'data': df.values.tolist()}
-        elif fs.cmd == '__modify' and (
-            arg_name in fs.extra.get('args', []) or arg_name in fs.extra.get('kwargs', {})):
-            # | start callback point __modify (q11422, views_form_data.py, line 197)
-            # | func__modify(ctx, arg_name, arg_value, action)
-            # | modify input value of a specific argument after posting
-            modify_meta_func = func_id + '__modify'
-            if QCals.func_exists(modify_meta_func):
-                modify_meta_callback = QCals.addr(modify_meta_func)  # (ctx, arg_name, new_arg_value, action)
-                raw = request.POST.get(arg_name)
-                if raw is None:  # | not posted, e.g. an unchecked box: keep the plain conversion
-                    new_arg_value = convert_to_type(raw, sig_type)
-                else:  # | a quantity is joined from its value and unit inputs, a bad value stays the posted text
-                    new_arg_value = request.hook_ctx.posted_as(arg_name, sig_type, raw)
-                action = fs.extra.get('kwargs', {}).get(arg_name, '')
-                try:
-                    result = modify_meta_callback(request.hook_ctx, arg_name, new_arg_value, action)
-                    if isinstance(result, (qerror, qwarn, qinfo)):
-                        request._modify_message = result
-                        return new_arg_value
-                    arg_value = result
-                except Exception as e:
-                    logger.error(f">>> FDM: {e}")
-                    arg_value = new_arg_value
-                    # | end exit point
-    # return modified arg_value
+            # | end exit point
+
+    # | return modified arg_value
     return arg_value
 
 
@@ -382,7 +390,10 @@ def q11424_form_data_add_reload_triggers(request, func_id):
             'hx-trigger': 'change',
             'hx-target': 'closest form',
             'hx-swap': 'innerHTML',  # | must be explicit, the form itself has hx-swap="outerHTML"
-            'hx-vals': json.dumps({'extra': extra, 'qcalc_structural_cmd': '1'}),
+            'hx-vals': json.dumps({
+                'qcalc_action': json.dumps(extra, separators=(',', ':')),
+                'qcalc_structural_cmd': '1',
+            }),
             'data-interactive-ignore': 'true',  # | no automatic calculation while the form is rebuilt
         }
         for target in [fld, *q11426_form_data_qty_unit_fields(request, fld.get('name', ''))]:
@@ -404,10 +415,12 @@ def q11426_form_data_qty_unit_fields(request, name):
 
 
 def q11421_get_extra_form_data_posted(request):
-    fs = request.fs  # | cmd and extra were read from the request by FormState.from_request()
+    fs = request.fs  # | the command payload was read by FormState.from_request()
     if request.method == 'POST' and fs.extra_posted:
         request.POST._mutable = True
         request.POST['extra'] = ""  # reset the extras
+        if 'qcalc_action' in request.POST:
+            request.POST['qcalc_action'] = ""
         for name in fs.extra.get('reset', []):  # | fields reset by a 'reload' trigger show their defaults
             request.POST.pop(name, None)
     return
@@ -418,141 +431,173 @@ def q11440b_get_saved_io(_request):
     return JsonResponse(result, encoder=QEncoderBase)
 
 
-def q11449_form_data_postprocess_and_run(request, func_id):  # cid
-    result = ''
+def q11450_form_data_validation_error(request):
+    """Return a validation error message for an invalid calculate/run/step2 POST."""
     fs = request.fs
+    if not (
+        request.method == 'POST'
+        and fs.cmd in ['', 'run', 'step2']
+        and not request.json_doc['clean']
+    ):
+        return None
 
-    # For calculate/run, surface form validation errors immediately.
-    # Without this early guard, cmd='' invalid posts bypass processing and
-    # silently return an empty result.
-    if request.method == 'POST' and fs.cmd in ['', 'run', 'step2'] and not request.json_doc['clean']:
-        fs.mark_failed()
-        form = request.context.get('input', {}).get('form')
-        if form is not None and form.errors:
-            error_chunks = []
-            for field, errors in form.errors.items():
-                field_label = 'Form' if field == '__all__' else field
-                joined = '; '.join(str(err) for err in errors)
-                error_chunks.append(f"{field_label}: {joined}")
-            return 'Error (VLD): Input validation failed: ' + ' | '.join(error_chunks)
-        return 'Error (VLD): Input validation failed. Please review the highlighted input fields.'
+    fs.mark_failed()
+    form = request.context.get('input', {}).get('form')
+    if form is not None and form.errors:
+        error_chunks = []
+        for field, errors in form.errors.items():
+            field_label = 'Form' if field == '__all__' else field
+            joined = '; '.join(str(err) for err in errors)
+            error_chunks.append(f"{field_label}: {joined}")
 
-    if ((request.method == 'POST' and request.json_doc['clean']) or
-        fs.cmd in ['run', 'save_io', '__modify',
-                   'save_input', 'save_var', 'create_var', 'display_var', 'display_xmp']):
-        try:
-            # replace json_data with cleaned data
-            request.json_data = request.context['input']['data']
+        return 'Error (VLD): Input validation failed: ' + ' | '.join(error_chunks)
+    return 'Error (VLD): Input validation failed. Please review the highlighted input fields.'
 
-            # related - update values from input
-            for key in request.json_doc['info']['related']:
-                rdata = request.json_doc['info']['related'][key]
-                for name in rdata['fields']:
-                    rdata['fields'][name] = request.json_data[name]
 
-            # at this point context data and json_data both are same cleaned data
-            if request.FILES:
-                for ffld, fdata in request.FILES.items():
-                    request.json_data[ffld] = QFile(ffld, fdata)
+def q11451_form_data_prepare_posted(request):
+    """Prepare cleaned input data and uploaded files for command processing."""
+    request.json_data = request.context['input']['data']
 
-            if fs.cmd in ['', 'run', 'save_io']:  # | POST: Usually excute the function and calculate
-                q11441_data_for_function(request)
-                # ic('before', request.json_d4f)
-                arg_dict, result = q11442_func_call_by_name(request, func_id, request.json_d4f)
-                json_data_type = {fld['name']: fld['type'] for fld in request.json_schema}
-                # print('json_data_type', json_data_type)
-                if fs.cmd in ['', 'run']:
-                    request.json_doc['fxpr'] = ''
-                    if request.json_doc['info']['xpr']:
-                        max_table_cells = request.pref.get('xpr_max_table_cells', qconst.TABLE_MAX_CELLS_XPR)
-                        if _has_large_dataframe(request.json_d4f, max_table_cells):
-                            request.json_doc['fxpr'] = ''
-                            request.json_doc['info']['xpr'] = False
-                        else:
-                            request.json_doc['fxpr'] = fxpr_from_json(func_id, request.json_d4f, json_data_type)
-                        if request.json_doc['fxpr'] == '':
-                            request.json_doc['info']['xpr'] = False
-                        # if request.json_doc['info']['loop']: it will be true or false depending on
-                        # if output has any scalar items or not i.e. number (float, int) or qty
-                        # accordingly the icon will be placed during template preparation
-                    if request.json_doc['fxpr']:
-                        request.json_doc['floop'] = xpr2loop(request.json_doc['fxpr'])
-                    if request.json_doc['info']['url']:
-                        request.json_doc['furl'] = furl_from_json(func_id, request.json_d4f, json_data_type)
-                        if request.json_doc['furl'] == '':
-                            request.json_doc['info']['url'] = False
+    # | Update related fields from the cleaned input
+    for key in request.json_doc['info']['related']:
+        rdata = request.json_doc['info']['related'][key]
+        for name in rdata['fields']:
+            rdata['fields'][name] = request.json_data[name]
 
-                    logger.note("CAL: Calculate clicked | user=%s | ip=%s | func=%s", user_name(request),
-                                user_ip(request), func_id)
-            elif fs.cmd == 'save_input':
-                # | POST/GET: Save input
-                q11441_data_for_function(request)
-                QSave.clear()
-                QSave.setp({'function': func_id, 'input': request.json_d4f})
-                # | Saving: STEP 1 of 2 (save json_d4f to server)
-                result = qinfo('Input data can be saved to file now')
-            elif fs.cmd in ['save_var', 'create_var']:
-                # | POST/GET: Save input in DB
-                q11441_data_for_function(request)
-                # | Saving: STEP 1 of 2 (save json_d4f to server)
-                json = {'function': func_id, 'input': request.json_d4f, 'description': fs.var_title}
-                # | if current variant is owned by the current user then save to same variant
-                # | else create a new variant even if cmd is 'save_var'
-                cur_user_name = user_name(request)
-                var_id = fs.variant if fs.cmd == 'save_var' and cur_user_name == fs.var_owner else 0
-                if is_loggedin(request) and request.token and cur_user_name != fs.var_owner:
-                    if not request.token_state:
-                        QInput.save_shared_cal(func_id, request.token, check_only=False)
-                fs.variant = QInput.set_variant(func_id, var_id, json)
-                result = qinfo(
-                    f"Input variant #{fs.variant} is "
-                    f"{'saved' if var_id > 0 else 'created, refresh and click on [Display variants] to see'}"
-                )
-            elif fs.cmd == 'open':
-                # | POST: data from file
-                result = qinfo('Input data is entered from file')
-            elif fs.cmd == 'display_var':
-                # | GET: data from variant
-                result = qinfo('Input data is entered from variant')
-            elif fs.cmd == 'display_xmp':
-                # | GET: data from example
-                result = qinfo('Input data is entered from example')
-            elif fs.cmd == '__command':
-                # | start callback point __command (q11449, views_form_data.py, line 279)
-                # | func__command(ctx, func_kwargs)
-                # | perform action or validate input values after posting
-                command_meta_func = func_id + '__command'
-                if QCals.func_exists(command_meta_func):
-                    command_meta_callback = QCals.addr(command_meta_func)  # (ctx, func_kwargs)
-                    q11441_data_for_function(request)
-                    arg_dict2run = request.json_d4f.copy()
-                    func_kwargs = QFuncArgs(flat=arg_dict2run).nested
-                    result = command_meta_callback(request.hook_ctx, func_kwargs)
-                else:
-                    result = qerror(f'{command_meta_func}: not found')
-                    fs.mark_failed()
-            elif fs.cmd == 'step2':
-                q11441_data_for_function(request)  # | the values Calculate would pass, the function is not run
-                result = qinfo('Next step')
-            elif fs.cmd == '__modify':
-                modify_message = getattr(request, '_modify_message', None)
-                if isinstance(modify_message, (qerror, qwarn, qinfo)):
-                    result = modify_message
-                elif fs.extra.get('reload'):
-                    result = ''  # | a 'reload' trigger only rebuilds the input section, nothing to report
-                else:
-                    result = qinfo('Input section updated')
-            else:
-                # | POST: Update input section
-                result = qinfo('Input section updated')
 
-            if request.method == 'POST' and not request.json_doc['clean']:
-                fs.mark_failed()
-        except Exception as e:
+def should_process_action(request):
+    fs = request.fs
+    return (
+        (request.method == 'POST' and request.json_doc['clean'])
+        or fs.cmd in [
+            'run', 'save_io', '__modify',
+            'save_input', 'save_var', 'create_var',
+            'display_var', 'display_xmp'
+        ]
+    )
+
+
+def q11449_form_data_postprocess_and_run(request, func_id):
+    result = ''
+    validation_error = q11450_form_data_validation_error(request)
+    if validation_error is not None:
+        return validation_error
+
+    if not should_process_action(request):
+        return result
+
+    try:
+        q11451_form_data_prepare_posted(request)
+        result = q11452_dispatch_action(request, func_id)
+        if request.method == 'POST' and not request.json_doc['clean']:
+            request.fs.mark_failed()
+
+    except Exception as e:
+        request.fs.mark_failed()
+        result = qerror(f'Error (POSTP): {e}')
+
+    return result
+
+
+def prepare_expression(request, func_id, json_data_type):
+    request.json_doc['fxpr'] = ''
+    if request.json_doc['info']['xpr']:
+        max_table_cells = request.pref.get('xpr_max_table_cells', qconst.TABLE_MAX_CELLS_XPR)
+        if _has_large_dataframe(request.json_d4f, max_table_cells):
+            request.json_doc['fxpr'] = ''
+            request.json_doc['info']['xpr'] = False
+        else:
+            request.json_doc['fxpr'] = fxpr_from_json(func_id, request.json_d4f, json_data_type)
+        if request.json_doc['fxpr'] == '':
+            request.json_doc['info']['xpr'] = False
+        # if request.json_doc['info']['loop']: it will be true or false depending on
+        # if output has any scalar items or not i.e. number (float, int) or qty
+        # accordingly the icon will be placed during template preparation
+    if request.json_doc['fxpr']:
+        request.json_doc['floop'] = xpr2loop(request.json_doc['fxpr'])
+    if request.json_doc['info']['url']:
+        request.json_doc['furl'] = furl_from_json(func_id, request.json_d4f, json_data_type)
+        if request.json_doc['furl'] == '':
+            request.json_doc['info']['url'] = False
+
+    logger.note("CAL: Calculate clicked | user=%s | ip=%s | func=%s", user_name(request),
+                user_ip(request), func_id)
+
+
+def q11452_dispatch_action(request, func_id):  # cid
+    fs = request.fs
+    if fs.cmd in ['', 'run', 'save_io']:  # | POST: Usually excute the function and calculate
+        q11441_data_for_function(request)
+        arg_dict, result = q11442_func_call_by_name(request, func_id, request.json_d4f)
+        json_data_type = {fld['name']: fld['type'] for fld in request.json_schema}
+        if fs.cmd in ['', 'run']:
+            prepare_expression(request, func_id, json_data_type)
+
+    elif fs.cmd == 'save_input':
+        # | POST/GET: Save input
+        q11441_data_for_function(request)
+        QSave.clear()
+        QSave.setp({'function': func_id, 'input': request.json_d4f})
+        # | Saving: STEP 1 of 2 (save json_d4f to server)
+        result = qinfo('Input data can be saved to file now')
+    elif fs.cmd in ['save_var', 'create_var']:
+        # | POST/GET: Save input in DB
+        q11441_data_for_function(request)
+        # | Saving: STEP 1 of 2 (save json_d4f to server)
+        json = {'function': func_id, 'input': request.json_d4f, 'description': fs.var_title}
+        # | if current variant is owned by the current user then save to same variant
+        # | else create a new variant even if cmd is 'save_var'
+        cur_user_name = user_name(request)
+        var_id = fs.variant if fs.cmd == 'save_var' and cur_user_name == fs.var_owner else 0
+        if is_loggedin(request) and request.token and cur_user_name != fs.var_owner:
+            if not request.token_state:
+                QInput.save_shared_cal(func_id, request.token, check_only=False)
+        fs.variant = QInput.set_variant(func_id, var_id, json)
+        result = qinfo(
+            f"Input variant #{fs.variant} is "
+            f"{'saved' if var_id > 0 else 'created, refresh and click on [Display variants] to see'}"
+        )
+    elif fs.cmd == 'open':
+        # | POST: data from file
+        result = qinfo('Input data is entered from file')
+    elif fs.cmd == 'display_var':
+        # | GET: data from variant
+        result = qinfo('Input data is entered from variant')
+    elif fs.cmd == 'display_xmp':
+        # | GET: data from example
+        result = qinfo('Input data is entered from example')
+    elif fs.cmd == '__command':
+        # | start callback point __command (q11449, views_form_data.py, line 279)
+        # | func__command(ctx, func_kwargs)
+        # | perform action or validate input values after posting
+        command_meta_func = func_id + '__command'
+        if QCals.func_exists(command_meta_func):
+            command_meta_callback = QCals.addr(command_meta_func)  # (ctx, func_kwargs)
+            q11441_data_for_function(request)
+            arg_dict2run = request.json_d4f.copy()
+            func_kwargs = QFuncArgs(flat=arg_dict2run).nested
+            result = command_meta_callback(request.hook_ctx, func_kwargs)
+        else:
+            result = qerror(f'{command_meta_func}: not found')
             fs.mark_failed()
-            result = qerror(f'Error (POSTP): {e}')
-    else:  # | GET and no cmd
-        pass
+    elif fs.cmd == 'step2':
+        q11441_data_for_function(request)  # | the values Calculate would pass, the function is not run
+        result = qinfo('Next step')
+    elif fs.cmd == '__modify':
+        modify_message = getattr(request, '_modify_message', None)
+        if isinstance(modify_message, (qerror, qwarn, qinfo)):
+            result = modify_message
+        elif fs.extra.get('reload'):
+            result = ''  # | a 'reload' trigger only rebuilds the input section, nothing to report
+        else:
+            result = qinfo('Input section updated')
+    else:
+        # | POST: Update input section
+        result = qinfo('Input section updated')
+
+    if request.method == 'POST' and not request.json_doc['clean']:
+        fs.mark_failed()
+
     return result
 
 
@@ -562,19 +607,19 @@ def q11469_form_data_create_dynaform_and_fill(request, json_schema, json_data, j
     sname = json_doc['name']
     post_data = request.POST.dict() if request.method == 'POST' and mode == 0 else {}
     proper_dict = json_doc['info']['proper']
-    # print('json_schema, cid, json_data', json_schema, cid, json_data)
     form_class = q11461_create_dynaform_class(sname, json_schema, cid, json_s2f, post_data, proper_dict)
-    # form_class.required_css_class = 'required'
     data = json_data
     form = None
     if request.method == 'POST' and request.fs.cmd not in ['load', '__modify']:
         # ['', 'resize', 'display', 'edit', 'save']:
         if mode == 0:  # post, input
-            form = form_class(request.POST)
+            form = form_class(request.POST, request.FILES)
             if form.is_valid():
                 data = form.cleaned_data
+                if request.FILES:
+                    for ffld, fdata in request.FILES.items():
+                        data[ffld] = QFile(ffld, fdata)
                 json_doc['clean'] = True
-                # ic(json_data, data, request.POST.dict())
             else:  # deb@13.09.23
                 # | calculation will continue with previous cleaned data
                 json_doc['clean'] = False
@@ -584,7 +629,6 @@ def q11469_form_data_create_dynaform_and_fill(request, json_schema, json_data, j
         form = form_class(data)
     else:  # get, input
         form = form_class(data)
-    # # print(form)
     context = {
         'data': data,
         'form': form,
@@ -616,16 +660,14 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
     """
     Prepare function kwargs from json_data() dict of field values
     In particular it combines data from qty and unit from single and multilevel
-    quanity fields to form function parameter value
+    quantity fields to form function parameter value
     """
     request.json_d4f = {}
     json_data_list = [(key, value) for key, value in request.json_data.items()]
-    # print('json_data_list', json_data_list)
     i = 0
 
     while i < len(json_data_list):
         name = json_data_list[i][0]
-        # print(name, request.json_s2f[i]['type'])
         value = json_data_list[i][1]  # take default value
 
         if request.json_s2f[i]['type'] == '':
@@ -639,7 +681,6 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
                     arr.append(value)
             request.json_d4f[fname] = arr
         elif request.json_s2f[i]['type'] == 'table':
-            # print('value', value)
             if value is not None:
                 if isinstance(value, pd.DataFrame):
                     request.json_d4f[name] = value
@@ -650,7 +691,6 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
                     else:
                         try:
                             value = json.loads(sval)
-                            # print('d4f value', value['data'], value['columns'])
                             request.json_d4f[name] = pd.DataFrame(data=value.get('data', []),
                                                                   columns=value.get('columns', []))
                         except Exception:
@@ -688,9 +728,9 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
             value = str(value) + ' ' + json_data_list[i + 1][1]
             request.json_d4f[name] = str(value)
             i += 1
-        elif request.json_s2f[i]['type'] == 'qty' and request.json_s2f[i]['parts'] > 1:  # multi part qty, e.g. hr min s
+        elif request.json_s2f[i]['type'] == 'qty' and request.json_s2f[i][
+            'parts'] > 1:  # | multi part qty, e.g. hr min s
             skip_to = i + request.json_s2f[i]['parts'] * 2 - 1
-            # print('data_list_i',i,json_data_list[i])
             strq = f'{json_data_list[i][1]} {json_data_list[i + 1][1]}'
             for j in range(i + 2, skip_to + 1, 2):
                 strq += f', {json_data_list[j][1]} {json_data_list[j + 1][1]}'
@@ -699,19 +739,17 @@ def q11441_data_for_function(request: HtmxHttpRequest):  # , kwargs):
         elif request.json_s2f[i]['type'] in ['file', 'image']:
             # get_file(request, sfunc, name, value)
             request.json_d4f[name] = value
-            # print('type-file', value)
-        else:  # x ommit
+        else:  # x omit
             pass
         i += 1
-    # print(json_d4f)
     return
 
 
 def q11441a_get_user_pref(request: HtmxHttpRequest):
     # | session level: import user preferences into the current request
-    us = QPref.getp().copy()  # User Session Preference, Defaults for the user
+    us = QPref.getp().copy()  # | User Session Preference, Defaults for the user
     request.session_pref = us
-    request.pref.update(us)  # effective values are computed later by resolve_effective_prefs()
+    request.pref.update(us)  # | effective values are computed later by resolve_effective_prefs()
 
 
 def q11441b_update_req_pref(request: HtmxHttpRequest):
@@ -724,7 +762,6 @@ def q11442_func_call_by_name(request: HtmxHttpRequest, func_id, arg_dict=None): 
     request.times['func starts'] = time.time()
     if arg_dict is None:
         arg_dict = {}
-    # arg_dict = kwargs
     # | https://yizhiyue.me/2022/03/27/call-functions-with-dynamic-parameters-in-python
     # | check if first argument is a request or not
     arg_dict2run = arg_dict.copy()
@@ -733,7 +770,7 @@ def q11442_func_call_by_name(request: HtmxHttpRequest, func_id, arg_dict=None): 
         unflat_args = QFuncArgs(flat=arg_dict2run).nested
         # *******
         q11441b_update_req_pref(request)
-        # QPref.getp() is Session Pref
+        # | QPref.getp() is Session Pref
         pref = request.pref  # Request Pref
         # *******
         timeout = pref.get('execution_timeout', 60)

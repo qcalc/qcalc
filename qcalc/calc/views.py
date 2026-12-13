@@ -390,14 +390,8 @@ def q1_open_func(request: HtmxHttpRequest):
         part = request.GET.get('part', '0')
         return q2_open_func(request, json_str, part)
 
-    # | if posted in body
-    fdata = request.FILES.get('io', None)
-    # | if posted as values
-    if not fdata:
-        fdata = request.POST.get('io', None)
-
-    if fdata:
-        qf = QFile('', fdata)
+    qf = QFile.from_request(request, 'io')
+    if qf:
         json_str = qf.text()
         return q2_open_func(request, json_str)
     else:
@@ -523,35 +517,81 @@ def q1_run_func(request: HtmxHttpRequest, **dictf):
 
 
 def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_kwargs):
+    """Coordinate the calculator request lifecycle."""
+
+    phase_build_input(request, func_id, cid, var_url_kwargs)
+
+    continue_processing, result = phase_process_action(
+        request, func_id, cid
+    )
+
+    if not continue_processing:
+        return
+
+    phase_build_output(request, func_id, cid, result)
+
+
+def phase_build_input(request, func_id, cid, var_url_kwargs):
+    """Phase 1: Load metadata and build the input form."""
+
     func_addr = QCals.addr(func_id)
+
     request.json_doc = q1141_read_func_meta(func_id)
     request.json_doc['info']['help'] = get_fhelp(func_id)
     request.json_doc['info']['inp1'] = ut.specified_args(func_addr, request.json_doc['info']['inp1'], empty_spec='')
     request.json_doc['info']['input_blocks'] = _normalize_layout_blocks(
-        request.json_doc['info'].get('input_blocks', []),
-        func_addr,
-    )
+        request.json_doc['info'].get('input_blocks', []), func_addr)
+
     if not has_dynamic_layout(request.json_doc['info']):
         resolve_static_side(
-            request.json_doc['info'], 'input', ut.specified_args(func_addr, '*', empty_spec=''))
+            request.json_doc['info'],
+            'input',
+            ut.specified_args(func_addr, '*', empty_spec=''),
+        )
+
     q11429_func_to_form_schema(request, func_addr, func_id, cid, var_url_kwargs)
     apply_effective_prefs(request)
-    request.context['input'] = q11469_form_data_create_dynaform_and_fill(
-        request, request.json_schema, request.json_data, request.json_s2f,
-        request.json_doc, cid, 0)  # data, form, doc[info]
-    if request.method == 'POST':
-        if not request.json_doc['clean']: request.fs.mark_failed()
 
-    result = q11449_form_data_postprocess_and_run(request, func_id)  # , cid
-    if request.fs.cmd == 'step2':  # | the form values are cached for the step, nothing is rendered
+    request.context['input'] = q11469_form_data_create_dynaform_and_fill(
+        request,
+        request.json_schema,
+        request.json_data,
+        request.json_s2f,
+        request.json_doc,
+        cid, 0)
+
+    if request.method == 'POST' and not request.json_doc['clean']:
+        request.fs.mark_failed()
+
+
+def phase_process_action(request, func_id, cid):
+    """Phase 2: Validate input and process the requested action."""
+
+    result = q11449_form_data_postprocess_and_run(request, func_id)
+
+    if request.fs.cmd == 'step2':
         request.step2_status = result
+
         if request.fs.success:
             cache_step2_input(cid, func_id, request.json_d4f)
-        return
-    request.context['input']['extra'] = serialize_persistent_request_prefs(request)
-    # update ojson_data, ojson_schema
+
+        return False, None
+
+    return True, result
+
+
+def phase_build_output(request, func_id, cid, result):
+    """Phase 3: Process results and build the output form."""
+
+    request.context['input']['extra'] = serialize_persistent_request_prefs(
+        request
+    )
+
     proper_dict = request.json_doc['info']['proper']
-    q1145_result_to_form_schema(request, func_id, cid, result, proper_dict)
+
+    q1145_result_to_form_schema(
+        request, func_id, cid, result, proper_dict
+    )
 
     io_dict = {
         'function': func_id,
@@ -559,41 +599,68 @@ def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_k
         'output': request.ojson_d4f,
         'status': request.ojson_doc,
     }
+
     if request.fs.cmd == 'save_io':
         QSave.clear()
         QSave.setp(io_dict)
 
-    if request.fs.cmd == '' and request.POST and needs_step2_cache(request.json_doc['info']):
+    if (
+        request.fs.cmd == ''
+        and request.POST
+        and needs_step2_cache(request.json_doc['info'])
+    ):
         cache_step2_io(
             cid, func_id, request.json_d4f, request.ojson_d4f
         )
 
     q1146_result_transfer(request, func_id)
-    if settings.DEBUG: qvars.last_dump = ut.request_dump(request)
+
+    if settings.DEBUG:
+        qvars.last_dump = ut.request_dump(request)
 
     request.ojson_doc['name'] = func_id
     request.ojson_doc.update({'info': {'proper': proper_dict}})
+
     request.context['output'] = q11469_form_data_create_dynaform_and_fill(
-        request, request.ojson_schema, request.ojson_data, None,
-        request.ojson_doc, cid, 1)  # data, form, doc[table|chart]
+        request,
+        request.ojson_schema,
+        request.ojson_data,
+        None,
+        request.ojson_doc,
+        cid,
+        1,
+    )
+
     if request.json_doc['info'].get('template') == 'dynamic':
         input_ctx = request.context['input']
         output_ctx = request.context['output']
-        input_form = input_ctx.get('form') if isinstance(input_ctx, dict) else getattr(input_ctx, 'form', None)
-        output_form = output_ctx.get('form') if isinstance(output_ctx, dict) else getattr(output_ctx, 'form', None)
+
+        input_form = (
+            input_ctx.get('form')
+            if isinstance(input_ctx, dict)
+            else getattr(input_ctx, 'form', None)
+        )
+        output_form = (
+            output_ctx.get('form')
+            if isinstance(output_ctx, dict)
+            else getattr(output_ctx, 'form', None)
+        )
+
         request.context['layout_plan'] = QLayoutPlanner(
             request.json_doc['info'],
             input_form,
             output_form,
         ).plan()
+
     input_id = request.fs.input_id
+
     request.context['func_id'] = func_id
     request.context['input_id'] = input_id
     request.context['fav_state'] = input_id in QFav.getp1(func_id, [])
 
-    # start change@29.07.26
-    # Show variants button only when this user has at least one private variant for this calculator
+    # Show variants button only when this user has at least one private variant.
     has_user_variants = False
+
     if request.user.is_authenticated:
         has_user_variants = QInput.myinputs.filter(
             user=request.user,
@@ -602,9 +669,10 @@ def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_k
             is_example=False,
         ).exists()
 
-    # Show examples button only when calculator owner has created at least one example
+    # Show examples button only when calculator owner has created an example.
     cal_id, cal_name, cal_owner = fid2owner(func_id)
     has_owner_examples = False
+
     if cal_owner:
         has_owner_examples = QInput.myinputs.filter(
             user__username=cal_owner,
@@ -615,8 +683,6 @@ def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_k
 
     request.context['has_user_variants'] = has_user_variants
     request.context['has_owner_examples'] = has_owner_examples
-    # end change@29.07.26
-    return
 
 
 def apply_effective_prefs(request: HtmxHttpRequest):
@@ -633,7 +699,7 @@ def get_file(request, sfunc, sfld, value):
         QTemp.setp1(sfunc + ':' + sfld, content)
     else:
         content = QTemp.getp1(sfunc + ':' + sfld)
-        request.json_d4f[sfld] = QFile.load_content(sfunc, content) if content else None
+        request.json_d4f[sfld] = QFile.from_dict(sfunc, content) if content else None
 
 
 def add_to_cart(request):

@@ -379,15 +379,12 @@ class QJField:  # 11422
                 self.jf['attrs']['class'] = 'unknown'
                 self.jf['initial'] = value
             elif qdate.is_date:
-                # print('date', value)
                 self.jf['type'] = 'date'
                 self.jf['initial'] = value
             elif qdate.is_time:
-                # print('time', value)
                 self.jf['type'] = 'time'
                 self.jf['initial'] = value
             elif qdate.is_datetime:
-                # print('datetime', value)
                 self.jf['type'] = 'datetime'
                 self.jf['initial'] = value
             else:

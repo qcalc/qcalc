@@ -464,9 +464,7 @@ class TabulatorWidget(Widget):
             df = value
             resize = []
             mode = defa_mode  # default
-            # print('mode defa', mode)
         elif isinstance(value, dict):  # input from json file
-            # orient="split"
             if is_qtbl(value):
                 df = pd.DataFrame(
                     data=value["data"],
@@ -512,17 +510,13 @@ class TabulatorWidget(Widget):
                 raise e
             resize = value.get('shape', [])
             mode = value.get('mode', '')  # edit, display
-            # print('mode in data', mode)
 
         mode = mode if self.class_ == '' else ('edit' if self.class_ == 'table-in' else 'display')
         table_attrs = TableAttrs(self.attrs, df.columns)
         lock_headers, lock_values = table_attrs.locks
-        # print('mode, class_', mode, self.class_)
         extra_cols = 0  # if "Edit" in df.columns else 0  # before resizing
-        # if self.mode == 'edit':
         cur_nrow = len(df)
         cur_ncol = len(df.columns) - extra_cols
-        # print(cur_nrow, cur_ncol, extra_cols)
         if len(resize) == 0 and cur_nrow == 0 and cur_ncol > 0:
             nrow = 1
             ncol = cur_ncol

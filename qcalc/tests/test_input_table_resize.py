@@ -221,9 +221,11 @@ def test_callback_button_marks_request_as_structural():
     from qutil.mod_links import callback_button
 
     html = callback_button("mycal", "Validate Code", "__command", args=["validate"])
+    vals = json.loads(re.search(r"hx-vals='([^']*)'", html).group(1))
 
     assert 'hx-target="closest form"' in html
     assert '"qcalc_structural_cmd": "1"' in html
+    assert json.loads(vals['qcalc_action']) == {'cmd': '__command', 'args': ['validate'], 'kwargs': {}}
 
 
 def test_callback_button_sets_explicit_inner_swap():
@@ -249,8 +251,10 @@ def test_action_button_posts_the_command_to_the_calculator_and_escapes_values():
     assert 'hx-post="/calc/apply&quot;rate/?part=2"' in html
     assert 'class="btn btn-info btncmd custom&quot; class"' in html and '&lt;Apply&gt;' in html
     assert 'data-qcalc-action="1" data-qcalc-sync-table="1" data-qcalc-update-after-swap="1"' in html
-    assert vals == {'extra': {'cmd': '__modify', 'args': ['items'], 'kwargs': {'items': {'dataset_type': 'item_rates'}}},
-                    'qcalc_structural_cmd': '1'}
+    assert json.loads(vals['qcalc_action']) == {
+        'cmd': '__modify', 'args': ['items'], 'kwargs': {'items': {'dataset_type': 'item_rates'}}
+    }
+    assert vals['qcalc_structural_cmd'] == '1'
     assert 'data-qcalc-sync-table' not in action_button('f', 'Go', 'load')
 
 
@@ -268,7 +272,7 @@ def test_calculator_action_buttons_post_the_command_without_a_script(calculator,
     vals = json.loads(re.search(r'hx-vals="([^"]*)"', button).group(1).replace('&quot;', '"'))
 
     assert f'hx-post="/calc/{calculator}/?part=2"' in button
-    assert vals['extra']['cmd'] == cmd
+    assert json.loads(vals['qcalc_action'])['cmd'] == cmd
     assert 'button[name=' not in html
 
 
@@ -279,5 +283,7 @@ def test_csv_editor_load_button_sends_the_field_names():
     button = re.search(r'<button[^>]*name="load"[^>]*>Load CSV</button>', html).group(0)
     vals = json.loads(re.search(r'hx-vals="([^"]*)"', button).group(1).replace('&quot;', '"'))
 
-    assert vals['extra'] == {'cmd': 'load', 'from': 'upload_csv', 'to': 'csv_table', 'delimiter': 'delimiter',
-                             'quoting': 'quoting', 'url': 'csv_url'}
+    assert json.loads(vals['qcalc_action']) == {
+        'cmd': 'load', 'from': 'upload_csv', 'to': 'csv_table', 'delimiter': 'delimiter',
+        'quoting': 'quoting', 'url': 'csv_url', 'mode': 'mode',
+    }

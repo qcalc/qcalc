@@ -124,8 +124,6 @@ def _plain_fxpr_value(value):
 def fxpr_from_json(func_id, json_data, json_data_type, forced=False):
     json_data_copy = QFuncArgs(flat=json_data).nested
     json_data_type_copy = QFuncArgs(flat=json_data_type).nested
-    # print('1', json_data_copy)
-    # print('2', json_data_type_copy)
 
     # scalar = scalar_or_none  # Old GET transport used the URL serializer by default.
     scalar = lambda value, value_type: scalar_or_none(value, value_type, val_expression_path)
@@ -150,7 +148,6 @@ def fxpr_from_json(func_id, json_data, json_data_type, forced=False):
                 nested = dict(val)
                 cfname = nested.pop(qconst.DICT_CLASS_FUNC)
                 json_data_copy[name] = fxpr_from_json(cfname, nested, jdata_type)
-                # print('func',json_data_copy[name])
             elif qconst.DICT_CLASS_PLAIN in val:
                 nested = dict(val)
                 cfname = nested.pop(qconst.DICT_CLASS_PLAIN)
@@ -199,7 +196,6 @@ def is_function_call(call_str):
 
 
 def json_to_func_call(func_id, json_var):
-    # print('3', func_name, json_var)
     # List of key-value pairs to transform into arguments
     args_list = []
 

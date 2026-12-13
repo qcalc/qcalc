@@ -8,7 +8,7 @@ from qcore import convert_to_type, qt, qt2, qtx, qtc, qtc2
 from qutil import user_name, is_loggedin
 
 # | posted keys that are transport details, not calculator fields
-_TRANSPORT_KEYS = frozenset({'csrfmiddlewaretoken', 'extra', 'qcalc_structural_cmd', 'cid', 'input_id'})
+_TRANSPORT_KEYS = frozenset({'csrfmiddlewaretoken', 'extra', 'qcalc_action', 'qcalc_structural_cmd', 'cid', 'input_id'})
 
 # | quantity types are posted as value and unit inputs, not as one text
 _QTY_TYPES = (qt, qt2, qtx, qtc, qtc2)

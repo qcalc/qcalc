@@ -271,7 +271,11 @@ def test_step2_attrs_post_the_form_to_its_calculator_for_input_and_the_card_cach
     entry = step2_spec("f", "F", spec={"a": "b"}, source="input")
     attrs = step2_attrs(entry, func="src")
     assert 'hx-post="/calc/src/?part=2"' in attrs and 'hx-include="closest form"' in attrs
-    assert "&quot;cmd&quot;:&quot;step2&quot;" in attrs and "src_cid" not in attrs
+    assert "&quot;qcalc_action&quot;" in attrs and "src_cid" not in attrs
+    vals = json.loads(re.search(r'hx-vals="([^"]*)"', attrs).group(1).replace('&quot;', '"'))
+    assert json.loads(vals['qcalc_action']) == {
+        "cmd": "step2", "step": "run", "func": "f", "spec": '{"a":"b"}', "source": "input"
+    }
     with pytest.raises(ValueError):
         step2_attrs(entry)
     attrs = step2_attrs(step2_spec("f", "F", spec={"a": "b"}), "c1")
@@ -303,8 +307,11 @@ def test_btn_field_bound_to_an_action_posts_the_command_to_its_calculator():
 
     assert 'hx-post="/calc/csv_editor/?part=2"' in html and 'hx-target="closest form"' in html
     assert "data-qcalc-sync-table" in html and "update-after-swap" not in html
-    assert vals == {"extra": {"cmd": "load", "quoting": "1", "from": "upload_csv", "to": "csv_table",
-                              "args": ["a"], "kwargs": {"b": "x"}}, "qcalc_structural_cmd": "1"}
+    assert json.loads(vals["qcalc_action"]) == {
+        "cmd": "load", "quoting": "1", "from": "upload_csv", "to": "csv_table",
+        "args": ["a"], "kwargs": {"b": "x"},
+    }
+    assert vals["qcalc_structural_cmd"] == "1"
 
 
 def test_nested_calculator_prefixes_the_field_names_of_its_buttons():

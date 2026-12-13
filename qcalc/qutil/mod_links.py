@@ -139,7 +139,10 @@ def callback_button(sfunc, caption, cmd, args=None, kwargs=None, spinner=False):
     # | update input, e.g. Format Code/Load Code/Validate Code) - the server's
     # | default response for an ordinary POST is now the output-only
     # | fragment, so mark this submit as structural
-    extra = {"extra": {"cmd": cmd, "args": args, "kwargs": kwargs}, "qcalc_structural_cmd": "1"}
+    extra = {
+        "qcalc_action": json.dumps({"cmd": cmd, "args": args, "kwargs": kwargs}, separators=(',', ':')),
+        "qcalc_structural_cmd": "1",
+    }
     htm += "hx-vals='" + json.dumps(extra) + "'>"
     htm += f'{_spin_inner(caption, spinner)}</button>'
     return htm
@@ -197,7 +200,7 @@ def step2_attrs(entry, cid='', func=''):
         if not func:
             raise ValueError('an input source step2 button needs the calculator that hosts it')
         url, include, vals = f'/calc/{escape(str(func), quote=True)}/?part=2', 'hx-include="closest form" ', \
-            {'extra': {'cmd': 'step2', **vals}}
+            {'qcalc_action': json.dumps({'cmd': 'step2', **vals}, separators=(',', ':'))}
     else:
         url, include, vals = '/calc/step2/', '', {**vals, 'src_cid': cid}
     vals_html = escape(json.dumps(vals, separators=(',', ':')), quote=True)
@@ -253,7 +256,10 @@ def action_attrs(entry, func):
     if entry.get('kwargs'):
         payload['kwargs'] = entry['kwargs']
     # | hx-swap must be explicit, see callback_button()
-    vals = escape(json.dumps({'extra': payload, 'qcalc_structural_cmd': '1'}, separators=(',', ':')), quote=True)
+    vals = escape(json.dumps({
+        'qcalc_action': json.dumps(payload, separators=(',', ':')),
+        'qcalc_structural_cmd': '1',
+    }, separators=(',', ':')), quote=True)
     flags = ''.join(f' data-qcalc-{name}="1"' for name, key in
                     (('sync-table', 'sync_table'), ('update-after-swap', 'update_after_swap')) if entry.get(key))
     return (f'data-qcalc-action="1"{flags} hx-post="/calc/{escape(str(func), quote=True)}/?part=2" '

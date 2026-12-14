@@ -12,6 +12,7 @@ from qutil import (
     get_functions,
     md2html,
     md_math_script,
+    md_mermaid_script,
     page_link,
 )
 
@@ -127,7 +128,7 @@ def mycal2__info():
                 callback_button('mycal2', 'Format Code', 'modify_input', kwargs={'code': 'format'}) +
                 callback_button('mycal2', 'Validate Code', 'command_hook', args=['validate']) +
                 page_link('/catalog/user/', 'My Catalog', 'btn btnurl', 'icon-tree5'),
-            'out_bottom': md_math_script(),
+            'out_bottom': md_math_script() + md_mermaid_script(),
         },
         'calculate': 'Save',
         'layout': 'tb',

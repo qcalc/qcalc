@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 # Tests generated with AI assistance. Reviewed and validated by the author.
 
-from qutil.mod_md import md2html
+from qutil.mod_md import md2html, md_mermaid_script
 
 
 def test_ordered_list_numbering_survives_math_block_splits():
@@ -46,3 +46,23 @@ $$V_{work}=L\\times W\\times T$$
     html = md2html(md)
 
     assert '<script type="math/tex; mode=display">V_{work}=L\\times W\\times T</script>' in html
+
+
+def test_mermaid_fence_is_preserved_as_a_language_block():
+    md = """
+```mermaid
+flowchart TD
+    A[Start] --> B[Finish]
+```
+""".strip()
+
+    html = md2html(md)
+
+    assert '<code class="language-mermaid">flowchart TD\n    A[Start] --&gt; B[Finish]\n</code>' in html
+
+
+def test_mermaid_assets_are_available_to_markdown_reader():
+    script = md_mermaid_script()
+
+    assert 'vendor/mermaid/12.4.1/mermaid.min.js' in script
+    assert 'qsite/js/qmermaid.js' in script

@@ -51,6 +51,14 @@ def md_math_script():
 """
 
 
+def md_mermaid_script():
+    """Load Mermaid and process fenced Mermaid diagrams after Markdown swaps."""
+    return f"""
+<script src="{static('vendor/mermaid/12.4.1/mermaid.min.js')}"></script>
+<script src="{static('qsite/js/qmermaid.js')}"></script>
+"""
+
+
 # 'toc' adds slug ids to headings (e.g. #1-getting-started) so in-doc TOC/bookmark links resolve
 # 'sane_lists' preserves explicit ordered-list numbering (start=...) when blocks (like math)
 # split list items into separate <ol> sections during parsing.

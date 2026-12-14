@@ -42,3 +42,13 @@ def test_calculator_help_partial_keeps_math_assets_in_swapped_content_block():
 def test_page_help_partial_keeps_math_assets_in_swapped_content_block():
     template = _read("qsite/templates/page-help-partial.html")
     _assert_math_assets_are_in_content_block(template)
+
+
+def test_help_partials_load_pinned_mermaid_assets():
+    for rel_path in (
+        "calc/templates/calculator-help-partial.html",
+        "qsite/templates/page-help-partial.html",
+    ):
+        template_text = _read(rel_path)
+        assert "vendor/mermaid/12.4.1/mermaid.min.js" in template_text
+        assert "qsite/js/qmermaid.js" in template_text

@@ -5,7 +5,7 @@ import hashlib
 from bs4 import BeautifulSoup
 from qconst import delimiter_help_text
 from qcore import csv2df
-from qutil import nzs, demo_url, md2html, md_math_script, action_spec, fetch_url, code2html, when_show
+from qutil import nzs, demo_url, md2html, md_math_script, md_mermaid_script, action_spec, fetch_url, code2html, when_show
 from qcore.qf_anno import *
 from qcore import QTable
 
@@ -100,7 +100,7 @@ def file_reader__info():
         'title': 'File Reader',
         'layout': 'tb',
         'inserts': {
-            'out_bottom': md_math_script(),
+            'out_bottom': md_math_script() + md_mermaid_script(),
         },
         'calculate': 'Show',
     }
@@ -142,7 +142,7 @@ def md_reader__info():
             'mode': when_show({'File': 'upload_markdown', 'URL': 'md_url', 'Text': 'markdown_text'}),
         },
         'inserts': {
-            'out_bottom': md_math_script(),
+            'out_bottom': md_math_script() + md_mermaid_script(),
         },
         'schema': {
             'mode': {

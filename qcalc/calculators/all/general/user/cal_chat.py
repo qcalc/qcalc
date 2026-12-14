@@ -18,6 +18,7 @@ from qutil import (
     escape_markdown,
     md2html,
     md_math_script,
+    md_mermaid_script,
 )
 
 from ..author.mod_mycal_tools import MyCalTools
@@ -65,7 +66,7 @@ def ai_chat__info():
                 'command_hook',
                 args=['new_chat'],
             ),
-            'out_bottom': md_math_script(),
+            'out_bottom': md_math_script() + md_mermaid_script(),
         },
     }
 

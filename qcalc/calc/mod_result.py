@@ -269,7 +269,7 @@ def scalar_results(xpr: str, variable: str, var_vals: list, variation_target: st
 
 
 def result_values(result):
-    # this is short and local data version of q0170_result_to_form_schema()
+    # This is a short, local version of build_output_form_schema() for redo().
     # this is to process result and tabulate data for redo()
     # returning ojson_data {} a dict of key, and value
     # and a dict {} of uoms

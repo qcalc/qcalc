@@ -45,15 +45,15 @@ def demo_hooks_quote__info():
                 'help_inline': 'Percent. The discount buttons set it with __modify(), the action tells which button.'},
         },
         'inserts': {
-            # | a button posts one command to the calculator: '__modify' calls __modify() for each field it lists
-            # | in args (or in kwargs, where the text is passed to the hook as `action`), '__command' calls __command()
+            # | a button posts one action to the calculator: modify_input calls __modify() for each field it lists
+            # | in args (or in kwargs, where the text is passed to the hook as `action`), command_hook calls __command()
             'form_bottom': (
-                callback_button('demo_hooks_quote', 'Swap width and height', '__modify', args=['width', 'height']) +
-                callback_button('demo_hooks_quote', 'Member discount', '__modify', kwargs={'discount_pct': 'member'}) +
-                callback_button('demo_hooks_quote', 'Clear discount', '__modify', kwargs={'discount_pct': 'clear'}) +
-                callback_button('demo_hooks_quote', 'Check coats', '__modify', kwargs={'coats': 'check'}) +
-                callback_button('demo_hooks_quote', 'Check inputs', '__command', args=['check']) +
-                callback_button('demo_hooks_quote', 'What do the hooks see?', '__command', args=['trace'])
+                callback_button('demo_hooks_quote', 'Swap width and height', 'modify_input', args=['width', 'height']) +
+                callback_button('demo_hooks_quote', 'Member discount', 'modify_input', kwargs={'discount_pct': 'member'}) +
+                callback_button('demo_hooks_quote', 'Clear discount', 'modify_input', kwargs={'discount_pct': 'clear'}) +
+                callback_button('demo_hooks_quote', 'Check coats', 'modify_input', kwargs={'coats': 'check'}) +
+                callback_button('demo_hooks_quote', 'Check inputs', 'command_hook', args=['check']) +
+                callback_button('demo_hooks_quote', 'What do the hooks see?', 'command_hook', args=['trace'])
             ),
         },
     }

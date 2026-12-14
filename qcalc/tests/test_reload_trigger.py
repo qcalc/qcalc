@@ -14,12 +14,12 @@ from django.http import QueryDict
 
 from calc.mod_hookctx import HookContext
 from calc.views_form_data import (
-    q11421_get_extra_form_data_posted,
-    q11423_form_data_apply_posted,
-    q11424_form_data_add_reload_triggers,
+    consume_posted_action_payload,
+    preserve_posted_form_values,
+    add_input_reload_triggers,
 )
 from calculators.all.general.author.mod_mycal_validation import INFO_VALIDATOR
-from qutil import FormState
+from qutil import FormFlowState, InputFormState
 
 
 def _fld(name, ftype, initial=None, **extra):
@@ -34,7 +34,7 @@ def _post(fields):
 
 
 def _reload_request(reload, schema):
-    return SimpleNamespace(json_schema=schema, json_doc={'info': {'reload': reload}})
+    return SimpleNamespace(input_form=InputFormState(schema=schema), json_doc={'info': {'reload': reload}})
 
 
 # trigger attributes ----------------------------------------------------------------------------------------------
@@ -43,9 +43,9 @@ def _trigger_attrs(fields):
     fld = _fld('quantity', 'choice', 'L')
     request = _reload_request({'quantity': {'fields': fields}}, [fld, _fld('other', 'text')])
 
-    q11424_form_data_add_reload_triggers(request, 'conv2')
+    add_input_reload_triggers(request, 'conv2')
 
-    return fld['attrs'], request.json_schema[1]['attrs']
+    return fld['attrs'], request.input_form.schema[1]['attrs']
 
 
 def test_a_field_in_the_reload_section_gets_the_trigger_attributes():
@@ -67,7 +67,7 @@ def test_the_trigger_posts_a_structural_modify_command_with_the_fields_to_reset(
 
     assert vals['qcalc_structural_cmd'] == '1'
     assert json.loads(vals['qcalc_action']) == {
-        'cmd': '__modify', 'args': [], 'kwargs': {}, 'reload': True, 'reset': ['from_unit', 'to_units']
+        'cmd': 'modify_input', 'args': [], 'kwargs': {}, 'reload': True, 'reset': ['from_unit', 'to_units']
     }
 
 
@@ -77,8 +77,8 @@ def test_an_empty_fields_list_resets_nothing_and_a_field_outside_the_section_has
     assert 'hx-post' not in other
 
     request = _reload_request({}, [_fld('quantity', 'choice', 'L')])
-    q11424_form_data_add_reload_triggers(request, 'conv2')
-    assert 'hx-post' not in request.json_schema[0]['attrs']
+    add_input_reload_triggers(request, 'conv2')
+    assert 'hx-post' not in request.input_form.schema[0]['attrs']
 
 
 def test_the_unit_input_of_a_quantity_gets_the_same_trigger_as_its_value_input():
@@ -88,7 +88,7 @@ def test_the_unit_input_of_a_quantity_gets_the_same_trigger_as_its_value_input()
     other = _fld('massive', 'float', 1.0)
     request = _reload_request({'mass': {'fields': ['total']}}, [value, unit, other_unit, other])
 
-    q11424_form_data_add_reload_triggers(request, 'conv2')
+    add_input_reload_triggers(request, 'conv2')
 
     assert unit['attrs']['hx-vals'] == value['attrs']['hx-vals']
     assert unit['attrs']['hx-trigger'] == 'change'
@@ -102,7 +102,7 @@ def test_a_quantity_in_the_fields_list_resets_its_value_and_all_its_unit_inputs(
               _fld('total_other_uom', 'uom2-q', 'g')]
     request = _reload_request({'width': {'fields': ['total']}}, schema)
 
-    q11424_form_data_add_reload_triggers(request, 'conv2')
+    add_input_reload_triggers(request, 'conv2')
 
     reset = json.loads(json.loads(trigger['attrs']['hx-vals'])['qcalc_action'])['reset']
     assert reset == ['total', 'total_uom', 'total__2_part_uom']
@@ -122,25 +122,25 @@ def test_the_fields_of_a_nested_calculator_are_prefixed_by_the_info_flattening()
 def _request(fields, extra):
     post = _post({**fields, 'extra': json.dumps(extra)})
     request = SimpleNamespace(method='POST', GET=QueryDict(), POST=post)
-    request.fs = FormState.from_request(request)
+    request.fs = FormFlowState.from_request(request)
     return request
 
 
 def test_posted_values_of_the_reset_fields_are_dropped_and_the_others_are_kept():
     request = _request({'quantity': 'M', 'from_unit': 'ft', 'to_units': 'm', 'value': '99'},
-                       {'cmd': '__modify', 'args': [], 'kwargs': {}, 'reload': True, 'reset': ['from_unit', 'to_units']})
+                       {'cmd': 'modify_input', 'args': [], 'kwargs': {}, 'reload': True, 'reset': ['from_unit', 'to_units']})
 
-    q11421_get_extra_form_data_posted(request)
+    consume_posted_action_payload(request)
 
-    assert request.fs.cmd == '__modify'
+    assert request.fs.cmd == 'modify_input'
     assert 'from_unit' not in request.POST and 'to_units' not in request.POST
     assert request.POST['quantity'] == 'M' and request.POST['value'] == '99'
 
 
 def test_a_post_without_a_reset_list_keeps_all_posted_values():
-    request = _request({'from_unit': 'ft'}, {'cmd': '__modify', 'args': ['x'], 'kwargs': {}})
+    request = _request({'from_unit': 'ft'}, {'cmd': 'modify_input', 'args': ['x'], 'kwargs': {}})
 
-    q11421_get_extra_form_data_posted(request)
+    consume_posted_action_payload(request)
 
     assert request.POST['from_unit'] == 'ft'
 
@@ -150,8 +150,8 @@ def test_posted_values_of_the_reset_fields_are_not_seen_by_the_hooks():
         method='POST', GET=QueryDict(), user=SimpleNamespace(is_authenticated=False),
         session={'hash': 'h'},
         POST=_post({'quantity': 'M', 'value': '7',
-                    'extra': json.dumps({'cmd': '__modify', 'reload': True, 'reset': ['quantity']})}))
-    request.fs = FormState.from_request(request)
+                    'extra': json.dumps({'cmd': 'modify_input', 'reload': True, 'reset': ['quantity']})}))
+    request.fs = FormFlowState.from_request(request)
 
     ctx = HookContext.from_request(request, 'conv2', 'c1', {})
 
@@ -163,13 +163,16 @@ def test_the_fields_to_reset_are_not_replaced_by_their_posted_value():
               _fld('value', 'float', 1.0), _fld('from_unit', 'text', 'amu')]
     request = SimpleNamespace(
         method='POST', POST=_post({'quantity': 'M', 'value': '99', 'from_unit': 'ft'}), FILES={},
-        fs=FormState(cmd='__modify', extra={'cmd': '__modify', 'args': [], 'kwargs': {}, 'reload': True,
-                                            'reset': ['from_unit']}),
-        json_schema=schema, json_data={f['name']: f['initial'] for f in schema})
+        fs=FormFlowState(cmd='modify_input', extra={'cmd': 'modify_input', 'args': [], 'kwargs': {}, 'reload': True,
+                                                'reset': ['from_unit']}),
+        input_form=InputFormState(
+            schema=schema,
+            data={f['name']: f['initial'] for f in schema},
+        ))
 
-    q11423_form_data_apply_posted(request)
+    preserve_posted_form_values(request)
 
-    assert request.json_data == {'quantity': 'M', 'value': 99.0, 'from_unit': 'amu'}
+    assert request.input_form.data == {'quantity': 'M', 'value': 99.0, 'from_unit': 'amu'}
 
 
 # frontend calculator validation ---------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 
 from django.shortcuts import render
 from django.views.decorators.cache import cache_control
-from qutil import HtmxHttpRequest, q1139_request_init, not_found, show_toast
+from qutil import HtmxHttpRequest, initialize_qcalc_request, not_found, show_toast
 import qutil as ut
 from calc import QSearch, search_result_nodes
 from django.utils.safestring import mark_safe
@@ -41,7 +41,7 @@ hx-target="closest .calc" hx-swap="outerHTML">{ptitle}</a>''')
 
 
 def _shared_calc_dir(request: HtmxHttpRequest, scat, root, cat, title):
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
     node = root.get_node_by_id(scat)
     if not node:
         return not_found(request)
@@ -94,7 +94,7 @@ def _personal_context(request, fav_dict, **extra):
 @cache_control(no_cache=True, must_revalidate=True, no_store=True)
 def ucalc_dir(request: HtmxHttpRequest, **kwargs):
     scat = kwargs['category'].lower()
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
     node = get_personal_tree().get_node_by_id(scat)
     if not node:
         return not_found(request)
@@ -109,7 +109,7 @@ def ucalc_dir(request: HtmxHttpRequest, **kwargs):
 
 
 def _shared_calc_tree(request: HtmxHttpRequest, root, cat, title, page):
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
 
     def fragment_context():
         return {
@@ -141,7 +141,7 @@ def pcalc_tree(request: HtmxHttpRequest):
 
 @cache_control(no_cache=True, must_revalidate=True, no_store=True)
 def ucalc_tree(request: HtmxHttpRequest):
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
     context = _personal_context(request, QFav.getp({}), calc_data=get_personal_tree().children)
     return ut.get_page(request, 'tree.html', context, 'ucalc_tree')
 
@@ -198,7 +198,7 @@ def search_catalog(request: HtmxHttpRequest, scope='cx', idonly=False):
     sterm = request.GET.get('q', 'help').strip()
     # sterm = sterm if len(sterm) > 1 else 'help'
     template = 'gen-catalog-search.html'
-    q1139_request_init(request)
+    initialize_qcalc_request(request)
     results = QSearch.perform_search(sterm, idonly)
     calc_nodes, pcalc_nodes, unit_nodes = search_result_nodes(results, scope)
     if not (calc_nodes or pcalc_nodes or unit_nodes):
@@ -217,7 +217,7 @@ def search_catalog(request: HtmxHttpRequest, scope='cx', idonly=False):
 
 
 def tag_browser(request: HtmxHttpRequest):
-    q1139_request_init(request)
+    initialize_qcalc_request(request)
     mode = request.GET.get('mode', 'or').strip().lower()
     mode = 'or' if mode == 'or' else 'and'
 

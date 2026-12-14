@@ -2,10 +2,12 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import json
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
 
 
-class FormState:
-    """Mutable state of the calculator form flow of one request. Created once as request.fs by q1139_request_init().
+class FormFlowState:
+    """Mutable state of the calculator form flow of one request. Created once as request.fs by initialize_qcalc_request().
 
     cmd and extra come from the 'qcalc_action' payload posted by an action button, or the
     'extra' json posted by the form (or sent in the url).
@@ -35,14 +37,17 @@ class FormState:
         data = request.POST if request.method == 'POST' else request.GET
         key = 'qcalc_action' if 'qcalc_action' in data else 'extra'
         if key not in data:
-            return cls()
+            return cls(cmd='calculate' if request.method == 'POST' else '')
         try:
             extra = json.loads(data.get(key) or '{}')
         except ValueError:
             extra = {}
         if not isinstance(extra, dict):
             extra = {}
-        return cls(cmd=str(extra.get('cmd', '')).lower(), extra=extra, extra_posted=True)
+        cmd = str(extra.get('cmd', '')).lower()
+        if request.method == 'POST' and not cmd:
+            cmd = 'calculate'
+        return cls(cmd=cmd, extra=extra, extra_posted=True)
 
     def default_cmd(self, cmd):
         """Sets the command given by the url. A posted command payload always wins."""
@@ -51,3 +56,23 @@ class FormState:
 
     def mark_failed(self):
         self.success = False
+
+
+@dataclass
+class InputFormState:
+    """Schema, values, and function mappings for one calculator input form."""
+
+    schema: List[Dict[str, Any]] = field(default_factory=list)
+    data: Dict[str, Any] = field(default_factory=dict)
+    schema_to_function: List[Dict[str, Any]] = field(default_factory=list)
+    composite_to_function: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class OutputFormState:
+    """Schema, values, types, and document metadata for one calculator output form."""
+
+    schema: List[Dict[str, Any]] = field(default_factory=list)
+    data: Dict[str, Any] = field(default_factory=dict)
+    data_type: List[str] = field(default_factory=list)
+    doc: Dict[str, Any] = field(default_factory=dict)

@@ -27,7 +27,7 @@ def demo_modify_number__info():
         'title': 'Testing __modify Number',
         'desc': 'Modify int argument y before calculation',
         'inserts': {
-            'form_bottom': callback_button('demo_modify_number', 'Y**2', '__modify', args=['y'])
+            'form_bottom': callback_button('demo_modify_number', 'Y**2', 'modify_input', args=['y'])
             # not good for scripting
         }
     }
@@ -49,7 +49,7 @@ def demo_modify_text__info():
         'title': 'Testing __modify Text',
         'desc': 'Modify multiple arguments x and y before calculation',
         'inserts': {
-            'form_bottom': callback_button('demo_modify_text', 'Load', '__modify', args=['x', 'y'])
+            'form_bottom': callback_button('demo_modify_text', 'Load', 'modify_input', args=['x', 'y'])
             # not good for scripting
         }
     }

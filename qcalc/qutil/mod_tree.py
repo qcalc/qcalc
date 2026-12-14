@@ -98,7 +98,7 @@ class TreeNode:
 
     def is_visible(self, request) -> bool:
         # | Check if node/function is visible to the user
-        # | same logic in q1129_is_func_authorized
+        # | same logic in is_calculator_authorized
         # | Hide empty branch nodes
         if not self.is_leaf and not self.children:
             return False

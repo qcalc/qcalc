@@ -9,7 +9,7 @@ qsett.init()
 
 from calc import QCals
 from calc.mod_prefs import PREF_OPTIONS
-from calc.views_info_meta import q1141_read_func_meta
+from calc.views_info_meta import read_calculator_metadata
 from calculators.all.general.author.mod_mycal_validation import INFO_SCHEMA, INFO_VALIDATOR
 from qcore.mod_info import build_info
 from qcore.mod_info_keys import (
@@ -105,14 +105,14 @@ def test_internal_keys_are_not_generated():
 
 def test_every_key_of_the_request_info_is_classified(monkeypatch):
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(lambda cls, func_id, scope='qpots': {}))
-    info = q1141_read_func_meta('bmi')['info']
+    info = read_calculator_metadata('bmi')['info']
 
     assert set(info) <= ALL_INFO_KEYS
 
 
 def test_every_overridable_key_has_a_default_in_the_request_info(monkeypatch):
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(lambda cls, func_id, scope='qpots': {}))
-    info = q1141_read_func_meta('bmi')['info']
+    info = read_calculator_metadata('bmi')['info']
 
     assert set(INFO_OVERRIDE_KEYS) <= set(info)
 

@@ -4,7 +4,7 @@
 from . import __version__
 from calc import QCals, QCache, get_help_path, cur_loader
 from .mod_docs import get_doc_path, build_docs_tree, fix_doc_links
-from qutil import HtmxHttpRequest, get_page, q1139_request_init, md2html, wrap_md_images
+from qutil import HtmxHttpRequest, get_page, initialize_qcalc_request, md2html, wrap_md_images
 from django.conf import settings
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
@@ -71,7 +71,7 @@ def _license_text():
 
 def about_data(request: HtmxHttpRequest):
     st = time.time()
-    q1139_request_init(request)  # required for QPref
+    initialize_qcalc_request(request)  # required for QPref
     return {
         'ver': __version__,
         'license_text': _license_text(),
@@ -104,7 +104,7 @@ def show_page(request: HtmxHttpRequest, **kwargs):
 
 def docs_tree(request: HtmxHttpRequest):
     template = 'tree-docs.html'
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
     root = build_docs_tree()
     context = {
         "docs_data": root.children,
@@ -122,7 +122,7 @@ def show_tour(request: HtmxHttpRequest):
     return get_page(request, page='tour')
 
 
-def q1_add_page_help(request: HtmxHttpRequest, **kwargs):
+def show_page_help(request: HtmxHttpRequest, **kwargs):
     pname = kwargs.get('pname', "").strip()
     template = 'page-help-partial.html'
     help_path = get_help_path('page_' + pname)
@@ -143,7 +143,7 @@ def q1_add_page_help(request: HtmxHttpRequest, **kwargs):
     return ut.get_page(request, template, context, page=f'page_{pname}_help', as_card=True)
 
 
-def q1_add_doc(request: HtmxHttpRequest, **kwargs):
+def show_page_document(request: HtmxHttpRequest, **kwargs):
     pname = kwargs.get('pname', "").strip()
     template = 'page-help-partial.html'
     doc_path = get_doc_path(pname)
@@ -163,7 +163,7 @@ def q1_add_doc(request: HtmxHttpRequest, **kwargs):
     return ut.get_page(request, template, context, page=f'{doc_path.name}', as_card=True)
 
 
-def q1_create_doc(request: HtmxHttpRequest, **kwargs):
+def create_page_document(request: HtmxHttpRequest, **kwargs):
     if not (request.user.is_active and request.user.is_staff):
         msg = f'Error (CD): Document creation is restricted to authorized users'
         return ut.show_modal(request, f"Create Doc", msg)

@@ -79,14 +79,14 @@ def test_step2_compact_payload_handles_self_referential_chart_data():
     assert "chart" not in packed_chart["data"]
 
 
-def test_q1_step2_run_unpacks_qty_as_string(monkeypatch):
+def test_step2_handler_run_unpacks_qty_as_string(monkeypatch):
     captured = {}
 
     def _fake_open_form(_request, fname, fargs, part):
         captured.update({"fname": fname, "fargs": fargs, "part": part})
         return HttpResponse("ok")
 
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
     monkeypatch.setattr(views_step2.QCals, "quick_find_func", lambda name: name)
 
     request = _make_request(
@@ -107,7 +107,7 @@ def test_q1_step2_run_unpacks_qty_as_string(monkeypatch):
         },
     )
 
-    response = views_step2.q1_step2(request, _fake_open_form)
+    response = views_step2.handle_step2_request(request, _fake_open_form)
 
     assert response.status_code == 200
     assert captured["fname"] == "demo_next"
@@ -118,7 +118,7 @@ def test_q1_step2_run_unpacks_qty_as_string(monkeypatch):
 def _post_step2(calc, fields, step2):
     from django.test import Client
 
-    data = {"cid": f"{calc}__t1", "input_id": 0, **fields, "extra": json.dumps({"cmd": "step2", **step2})}
+    data = {"cid": f"{calc}__t1", "input_id": 0, **fields, "extra": json.dumps({"cmd": "run_step", **step2})}
     return Client(HTTP_HOST="localhost").post(f"/calc/{calc}/?part=2", data, HTTP_HX_REQUEST="true")
 
 
@@ -142,14 +142,14 @@ def test_input_step2_reports_the_validation_error_like_calculate():
     assert "Input validation failed" in response["HX-Trigger"] and 'id="form-bmr__' not in response.content.decode()
 
 
-def test_q1_step2_chart_works_with_packed_chart(monkeypatch):
+def test_step2_handler_chart_works_with_packed_chart(monkeypatch):
     captured = {}
 
     def _fake_open_form(_request, fname, fargs, part):
         captured.update({"fname": fname, "fargs": fargs, "part": part})
         return HttpResponse("ok")
 
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
 
     chart_data = {
         "xvals": [1, 2],
@@ -180,7 +180,7 @@ def test_q1_step2_chart_works_with_packed_chart(monkeypatch):
         },
     )
 
-    response = views_step2.q1_step2(request, _fake_open_form)
+    response = views_step2.handle_step2_request(request, _fake_open_form)
 
     assert response.status_code == 200
     assert captured["fname"] == "lines"
@@ -233,7 +233,7 @@ def test_input_step2_caches_the_values_calculate_would_pass_for_composite_fields
 
     client = Client(HTTP_HOST="localhost")
     fields = _form_fields(client.get(f"/calc/core/{calc}/").content.decode())
-    extra = {"cmd": "step2", "step": "run", "func": "bmi", "source": "input", "spec": ""}
+    extra = {"cmd": "run_step", "step": "run", "func": "bmi", "source": "input", "spec": ""}
     data = {**fields, "extra": json.dumps(extra)}
 
     response = client.post(f"/calc/{calc}/?part=2", data, HTTP_HX_REQUEST="true")
@@ -264,7 +264,7 @@ def test_needs_step2_cache_only_when_an_entry_reads_the_result():
     assert views_step2.needs_step2_cache({"step2": [inp, out]})
     assert views_step2.needs_step2_cache({"step2": [], "schema": {"go": {"button": out}}})
     assert not views_step2.needs_step2_cache({"step2": [], "schema": {"go": {"button": inp}}})
-    assert not views_step2.needs_step2_cache({"schema": {"go": {"button": action_spec("load")}}})
+    assert not views_step2.needs_step2_cache({"schema": {"go": {"button": action_spec("load_table")}}})
 
 
 def test_step2_attrs_post_the_form_to_its_calculator_for_input_and_the_card_cache_for_output():
@@ -274,7 +274,7 @@ def test_step2_attrs_post_the_form_to_its_calculator_for_input_and_the_card_cach
     assert "&quot;qcalc_action&quot;" in attrs and "src_cid" not in attrs
     vals = json.loads(re.search(r'hx-vals="([^"]*)"', attrs).group(1).replace('&quot;', '"'))
     assert json.loads(vals['qcalc_action']) == {
-        "cmd": "step2", "step": "run", "func": "f", "spec": '{"a":"b"}', "source": "input"
+        "cmd": "run_step", "step": "run", "func": "f", "spec": '{"a":"b"}', "source": "input"
     }
     with pytest.raises(ValueError):
         step2_attrs(entry)
@@ -299,7 +299,7 @@ def test_btn_field_bound_to_step2_renders_htmx_attributes():
 def test_btn_field_bound_to_an_action_posts_the_command_to_its_calculator():
     from qcore.qf_qwidgets import ButtonWidget
 
-    entry = action_spec("load", spec={"from": "upload_csv", "to": "csv_table"}, args=["a"], kwargs={"b": "x"},
+    entry = action_spec("load_table", spec={"from": "upload_csv", "to": "csv_table"}, args=["a"], kwargs={"b": "x"},
                         extra={"quoting": "1"}, sync_table=True)
     meta = {"initial": "Load CSV", "attrs": {"id": "b3"}, "button": entry, "button_func": "csv_editor"}
     html = ButtonWidget(meta, "0").render("load", None)
@@ -308,7 +308,7 @@ def test_btn_field_bound_to_an_action_posts_the_command_to_its_calculator():
     assert 'hx-post="/calc/csv_editor/?part=2"' in html and 'hx-target="closest form"' in html
     assert "data-qcalc-sync-table" in html and "update-after-swap" not in html
     assert json.loads(vals["qcalc_action"]) == {
-        "cmd": "load", "quoting": "1", "from": "upload_csv", "to": "csv_table",
+        "cmd": "load_table", "quoting": "1", "from": "upload_csv", "to": "csv_table",
         "args": ["a"], "kwargs": {"b": "x"},
     }
     assert vals["qcalc_structural_cmd"] == "1"
@@ -318,7 +318,7 @@ def test_nested_calculator_prefixes_the_field_names_of_its_buttons():
     from calc.mod_mfunc import QFuncInfo
     from qconst import DICT_CLASS_FUNC
 
-    button = action_spec("load", spec={"from": "upload_csv"}, args=["a"], kwargs={"b": "x"}, extra={"q": "1"})
+    button = action_spec("load_table", spec={"from": "upload_csv"}, args=["a"], kwargs={"b": "x"}, extra={"q": "1"})
     info = {"child": {DICT_CLASS_FUNC: "child", "schema": {"load": {"button": button}}}}
 
     flat = QFuncInfo(info).flat["schema"]["child--load"]["button"]

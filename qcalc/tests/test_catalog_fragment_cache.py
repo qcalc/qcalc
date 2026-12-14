@@ -46,7 +46,7 @@ def catalog(monkeypatch):
     fragment_cache._fragments.clear()
     fragment_cache._state.update(version=None, has_personal={})
     monkeypatch.setattr(views, 'QFav', _Fav({}))
-    monkeypatch.setattr(views.ut, 'q1139_request_init', lambda request: None)
+    monkeypatch.setattr(views.ut, 'initialize_qcalc_request', lambda request: None)
     return root
 
 

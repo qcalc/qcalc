@@ -68,8 +68,8 @@ def mycal__info():
         'tags': 'create calculator, developer, author',
         'inserts': {
             'form_bottom':
-                callback_button('mycal', 'Format Code', '__modify', kwargs={'code': 'format'}) +
-                callback_button('mycal', 'Validate Code', '__command', args=['validate']) +
+                callback_button('mycal', 'Format Code', 'modify_input', kwargs={'code': 'format'}) +
+                callback_button('mycal', 'Validate Code', 'command_hook', args=['validate']) +
                 page_link('/catalog/user/', 'My Catalog', 'btn btnurl', 'icon-tree5'),
         },
         'calculate': 'Save',
@@ -79,8 +79,8 @@ def mycal__info():
 
 def mycal(cal_name='',
           _cal_buttons=qhtml(br(
-              callback_button('mycal', 'Load Code', '__modify', kwargs={'code': 'load'}) +
-              callback_button('mycal', 'Delete Code', '__modify', kwargs={'cal_name': 'delete'}))),
+              callback_button('mycal', 'Load Code', 'modify_input', kwargs={'code': 'load'}) +
+              callback_button('mycal', 'Delete Code', 'modify_input', kwargs={'cal_name': 'delete'}))),
           code: qcode = """
 def addlen(x='7 ft',y='8 m'):
     z=Qty(x)+Qty(y)

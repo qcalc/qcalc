@@ -9,40 +9,51 @@ import qsett
 qsett.init()
 
 import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 
 import calc.views_form_data as vfd
 from calc.mod_hookctx import HookContext
-from calc.views_form_data import q11422_form_data_modify_after_post, q11423_form_data_apply_posted
-from qcore import Qty, qt
-from qutil import FormState
+from calc.views_form_data import (
+    process_posted_argument,
+    preserve_posted_form_values,
+)
+from calc.views_form_actions import get_action_validation_error
+from qcore import QFile, Qty, qt
+from qutil import FormFlowState, InputFormState
 
 
 def _fld(name, ftype, initial=None, **extra):
     return {'name': name, 'type': ftype, 'initial': initial, **extra}
 
 
-def _request(post, schema, method='POST', cmd='__modify', extra=None):
+def _request(post, schema, method='POST', cmd='modify_input', extra=None, files=None):
     data = QueryDict(mutable=True)
     for key, value in post.items():
         data.setlist(key, value if isinstance(value, list) else [value])
     if extra is None:  # | a button post carries its command in extra
         extra = {'cmd': cmd} if cmd else {}
     return SimpleNamespace(
-        method=method, fs=FormState(cmd=cmd, extra=extra), POST=data, FILES={},
-        json_schema=schema, json_data={f['name']: f['initial'] for f in schema})
+        method=method, fs=FormFlowState(cmd=cmd, extra=extra), POST=data, FILES=files or {},
+        json_doc={'name': 'test', 'info': {'proper': {}}},
+        input_form=InputFormState(
+            schema=schema,
+            schema_to_function=[{'type': ''} for _ in schema],
+            data={f['name']: f['initial'] for f in schema},
+        ))
 
 
 def _initial(request, name):
-    fld = next(f for f in request.json_schema if f['name'] == name)
-    assert request.json_data[name] == fld['initial']
+    fld = next(f for f in request.input_form.schema if f['name'] == name)
+    assert request.input_form.data[name] == fld['initial']
     return fld['initial']
 
 
-# the value that __modify() receives ------------------------------------------------------------------------------
+# the value that the __modify() hook receives ---------------------------------------------------------------------
 
 def _modify(monkeypatch, post, arg_name, sig_type):
-    # | runs q11422 for a '__modify' button that lists arg_name, returns what the hook was given
+    # | runs q11422 for a modify_input button that lists arg_name, returns what the hook was given
     seen = []
 
     def hook(ctx, name, value, action):
@@ -56,9 +67,9 @@ def _modify(monkeypatch, post, arg_name, sig_type):
         data.setlist(key, [value])
     ctx = HookContext(func_id='f', posted={key: [value] for key, value in post.items()})
     request = SimpleNamespace(method='POST', POST=data, hook_ctx=ctx,
-                              fs=FormState(cmd='__modify', extra={'cmd': '__modify', 'args': [arg_name], 'kwargs': {}}))
+                              fs=FormFlowState(cmd='modify_input', extra={'cmd': 'modify_input', 'args': [arg_name], 'kwargs': {}}))
 
-    q11422_form_data_modify_after_post(request, 'f', sig_type, arg_name, None)
+    process_posted_argument(request, 'f', sig_type, arg_name, None)
 
     assert len(seen) == 1
     return seen[0]
@@ -96,7 +107,7 @@ def test_posted_text_and_number_values_replace_the_defaults():
                    [_fld('x', 'integer', 3), _fld('y', 'float', 1.0), _fld('note', 'text', 'Hi'),
                     _fld('code', 'codeedit', ''), _fld('n', 'integer', 7)])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'x') == 99
     assert _initial(req, 'y') == 2.5
@@ -108,7 +119,7 @@ def test_posted_text_and_number_values_replace_the_defaults():
 def test_invalid_number_keeps_the_current_value():
     req = _request({'x': 'abc'}, [_fld('x', 'integer', 3)])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'x') == 3
 
@@ -116,7 +127,7 @@ def test_invalid_number_keeps_the_current_value():
 def test_fields_missing_from_the_post_keep_their_values():
     req = _request({'x': '5'}, [_fld('x', 'integer', 3), _fld('note', 'text', 'Hi')])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'x') == 5
     assert _initial(req, 'note') == 'Hi'
@@ -127,8 +138,8 @@ def test_unchecked_checkbox_is_false_because_browsers_do_not_post_it(ftype):
     unchecked = _request({'other': '1'}, [_fld('flag', ftype, True)])
     checked = _request({'flag': 'on'}, [_fld('flag', ftype, False)])
 
-    q11423_form_data_apply_posted(unchecked)
-    q11423_form_data_apply_posted(checked)
+    preserve_posted_form_values(unchecked)
+    preserve_posted_form_values(checked)
 
     assert _initial(unchecked, 'flag') is False
     assert _initial(checked, 'flag') is True
@@ -139,8 +150,8 @@ def test_multiple_select_keeps_offered_values_only_and_empty_means_nothing_selec
     some = _request({'units': ['m', 'ft', 'km']}, schema)
     none = _request({'other': '1'}, [dict(schema[0])])
 
-    q11423_form_data_apply_posted(some)
-    q11423_form_data_apply_posted(none)
+    preserve_posted_form_values(some)
+    preserve_posted_form_values(none)
 
     assert _initial(some, 'units') == ['m', 'km']
     assert _initial(none, 'units') == []
@@ -152,8 +163,8 @@ def test_single_choice_uses_posted_value_only_when_still_offered(ftype):
     offered = _request({'mode': 'q2u'}, [_fld('mode', ftype, 'u2u', choices=choices)])
     stale = _request({'mode': 'q2q'}, [_fld('mode', ftype, 'u2u', choices=choices)])
 
-    q11423_form_data_apply_posted(offered)
-    q11423_form_data_apply_posted(stale)
+    preserve_posted_form_values(offered)
+    preserve_posted_form_values(stale)
 
     assert _initial(offered, 'mode') == 'q2u'
     assert _initial(stale, 'mode') == 'u2u'
@@ -165,7 +176,7 @@ def test_single_choice_falls_back_to_the_first_offered_when_posted_and_current_v
     # | e.g. the posted mode and the remembered mode are both 'q2q', but the new quantity offers 'u2u' only
     req = _request({'mode': 'q2q'}, [_fld('mode', ftype, current, choices={'u2u': 'Unit'})])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'mode') == 'u2u'
 
@@ -173,7 +184,7 @@ def test_single_choice_falls_back_to_the_first_offered_when_posted_and_current_v
 def test_a_choice_without_offered_values_is_left_alone():
     req = _request({'mode': 'q2q'}, [_fld('mode', 'choice', 'q2q', choices=[])])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'mode') == 'q2q'
 
@@ -181,9 +192,9 @@ def test_a_choice_without_offered_values_is_left_alone():
 def test_fields_modified_by_the_command_are_left_to_the_hook():
     req = _request({'y': '10', 'code': 'typed', 'x': '5'},
                    [_fld('y', 'integer', 100), _fld('code', 'codeedit', 'formatted'), _fld('x', 'integer', 3)],
-                   extra={'cmd': '__modify', 'args': ['y'], 'kwargs': {'code': 'format'}})
+                   extra={'cmd': 'modify_input', 'args': ['y'], 'kwargs': {'code': 'format'}})
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'y') == 100
     assert _initial(req, 'code') == 'formatted'
@@ -195,7 +206,7 @@ def test_disabled_and_complex_fields_are_not_touched():
                    [_fld('locked', 'text', 'old', disabled=True), _fld('tbl', 'table', 'old'),
                     _fld('upload', 'file', None), _fld('q', 'select2', 'L')])
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'locked') == 'old'
     assert _initial(req, 'tbl') == 'old'
@@ -203,16 +214,19 @@ def test_disabled_and_complex_fields_are_not_touched():
     assert _initial(req, 'q') == 'L'
 
 
-@pytest.mark.parametrize('method, cmd', [('GET', '__modify'), ('POST', ''), ('POST', '__command'), ('POST', 'run')])
+@pytest.mark.parametrize(
+    'method, cmd',
+    [('GET', 'modify_input'), ('POST', ''), ('POST', 'command_hook'), ('POST', 'calculate')],
+)
 def test_only_a_posted_modify_or_load_button_is_affected(method, cmd):
     req = _request({'x': '99'}, [_fld('x', 'integer', 3)], method=method, cmd=cmd)
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'x') == 3
 
 
-LOAD_EXTRA = {'cmd': 'load', 'from': 'upload_csv', 'to': 'csv_table', 'url': 'csv_url',
+LOAD_EXTRA = {'cmd': 'load_table', 'from': 'upload_csv', 'to': 'csv_table', 'url': 'csv_url',
               'delimiter': 'delimiter', 'quoting': 'quoting'}
 
 
@@ -221,9 +235,9 @@ def test_load_button_keeps_the_other_typed_values_and_leaves_the_loaded_table_al
               _fld('normalize_units', 'checkbox', True), _fld('csv_table', 'table', 'loaded table'),
               _fld('upload_csv', 'file', None)]
     req = _request({'delimiter': '|', 'csv_url': '', 'csv_table': 'old text', 'other': '1'}, schema,
-                   cmd='load', extra=dict(LOAD_EXTRA))
+                   cmd='load_table', extra=dict(LOAD_EXTRA))
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'delimiter') == '|'
     assert _initial(req, 'csv_url') == ''
@@ -233,22 +247,68 @@ def test_load_button_keeps_the_other_typed_values_and_leaves_the_loaded_table_al
 
 
 def test_the_target_field_of_a_load_is_never_replaced_by_the_posted_value():
-    req = _request({'data': 'posted text'}, [_fld('data', 'text', 'loaded')], cmd='load',
-                   extra={'cmd': 'load', 'from': 'data', 'to': 'data'})
+    req = _request({'data': 'posted text'}, [_fld('data', 'text', 'loaded')], cmd='load_table',
+                   extra={'cmd': 'load_table', 'from': 'data', 'to': 'data'})
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'data') == 'loaded'
 
 
 def test_opening_a_saved_input_file_is_not_affected():
-    # | the open-file post is a 'load' post without any button data, the loaded values must stay
+    # | the open-file post is a load_input post without any button data, the loaded values must stay
     schema = [_fld('normalize_units', 'checkbox', True), _fld('units', 'multiplechoice', ['m'], choices=['m', 'ft']),
               _fld('delimiter', 'char', ';')]
-    req = _request({}, schema, cmd='load', extra={})
+    req = _request({}, schema, cmd='load_input', extra={})
 
-    q11423_form_data_apply_posted(req)
+    preserve_posted_form_values(req)
 
     assert _initial(req, 'normalize_units') is True
     assert _initial(req, 'units') == ['m']
     assert _initial(req, 'delimiter') == ';'
+
+
+@pytest.mark.parametrize(
+    'cmd, extra',
+    [
+        ('modify_input', {'cmd': 'modify_input'}),
+        ('load_table', {'cmd': 'load_table', 'from': 'upload', 'to': 'table'}),
+    ],
+)
+def test_structural_actions_remember_a_new_upload(cmd, extra):
+    upload = SimpleUploadedFile('fresh.txt', b'fresh contents', content_type='text/plain')
+    req = _request(
+        {'other': 'typed'},
+        [_fld('upload', 'file'), _fld('table', 'table', 'loaded')],
+        cmd=cmd,
+        extra=extra,
+        files={'upload': upload},
+    )
+    if cmd == 'load_table':
+        upload.read()  # The CSV loader may already have consumed this stream.
+
+    preserve_posted_form_values(req)
+
+    remembered = _initial(req, 'upload')
+    assert isinstance(remembered, QFile)
+    assert remembered.file_name == 'fresh.txt'
+    assert remembered.file_bytes == b'fresh contents'
+
+
+def test_invalid_structural_upload_is_reported_and_not_remembered():
+    def reject_upload(_uploaded_file):
+        raise ValidationError('This upload is rejected')
+
+    req = _request(
+        {},
+        [_fld('upload', 'file', validators=[reject_upload])],
+        files={'upload': SimpleUploadedFile('bad.txt', b'bad contents')},
+    )
+    req.fs.success = True
+
+    preserve_posted_form_values(req)
+    error = get_action_validation_error(req)
+
+    assert error == 'Error (VLD): Uploaded file validation failed: upload: This upload is rejected'
+    assert req.fs.success is False
+    assert _initial(req, 'upload') is None

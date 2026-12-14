@@ -74,11 +74,11 @@ def test_add_uses_personal_alias_when_function_not_found(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"fname": "mybmi"})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
     monkeypatch.setattr(views.QCals, "quick_find_func", _quick_find)
     monkeypatch.setattr(views.QCalAlias, "getp1", lambda alias, default='': "bmi" if alias == "mybmi" else default)
 
-    response = views.q1_add_func(request)
+    response = views.add_calculator_view(request)
 
     assert response.status_code == 200
     assert captured["fname"] == "bmi"
@@ -94,7 +94,7 @@ def test_add_prefers_real_function_over_alias(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"fname": "bond"})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
     monkeypatch.setattr(views.QCals, "quick_find_func", lambda name: "bond" if name == "bond" else None)
 
     def _alias_lookup(_alias, default=''):
@@ -102,7 +102,7 @@ def test_add_prefers_real_function_over_alias(monkeypatch):
 
     monkeypatch.setattr(views.QCalAlias, "getp1", _alias_lookup)
 
-    response = views.q1_add_func(request)
+    response = views.add_calculator_view(request)
 
     assert response.status_code == 200
     assert captured["fname"] == "bond"
@@ -139,9 +139,9 @@ def test_add_accepts_long_expression_path_in_post_body(monkeypatch):
         },
     )
     QThread.set_req(request)
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
 
-    response = views.q1_add_func(request)
+    response = views.add_calculator_view(request)
 
     assert response.status_code == 200
     assert captured["path"] == path
@@ -162,9 +162,9 @@ def test_add_get_keeps_literal_percent_sequence(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"path": path})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "q1999_func_to_form", _fake_open_form)
+    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
 
-    response = views.q1_add_func(request)
+    response = views.add_calculator_view(request)
 
     assert response.status_code == 200
     assert captured["path"] == path
@@ -205,7 +205,7 @@ def test_expression_post_renders_eva_with_isolated_output_target(monkeypatch):
     QThread.set_req(request)
     monkeypatch.setattr(qvars, "super_user", SimpleNamespace(username="admin"))
 
-    response = views.q1_add_func(request)
+    response = views.add_calculator_view(request)
     html = response.content.decode()
     cid_match = re.search(r'id="form-([^"]+)"', html)
 
@@ -252,7 +252,7 @@ def test_step2_run_does_not_use_personal_alias_lookup(monkeypatch):
 
     monkeypatch.setattr(views.QCalAlias, "getp1", _alias_lookup)
 
-    response = views_step2.q1_step2(request, _fake_open_form)
+    response = views_step2.handle_step2_request(request, _fake_open_form)
 
     assert response.status_code == 200
     assert captured["fname"] == "demo_next"

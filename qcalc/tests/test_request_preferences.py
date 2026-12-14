@@ -11,25 +11,27 @@ import qsett
 qsett.init()
 
 from calc.views import apply_effective_prefs
-from calc.mod_prefs import resolve_effective_prefs
-from calc.views_form_data import (
+from calc.mod_prefs import (
+    resolve_effective_prefs,
     apply_persistent_request_prefs,
-    q11421_get_extra_form_data_posted,
-    q11441a_get_user_pref,
     serialize_persistent_request_prefs,
 )
+from calc.views_form_data import (
+    consume_posted_action_payload,
+    load_user_preferences,
+)
 from calc import QPref
-from qutil import FormState
+from qutil import FormFlowState
 
 
 def test_persistent_request_preferences_round_trip_without_commands():
     request = SimpleNamespace(
-        fs=FormState(extra={
+        fs=FormFlowState(extra={
             'ignoredec': '1',
             'layout': 'tb',
             'interactive_enabled': '0',
             'slider_enabled': '0',
-            'cmd': 'resize',
+            'cmd': 'resize_table',
             'args': ['rows'],
         }),
         pref={'interactive': True},
@@ -57,7 +59,7 @@ def test_user_preference_initializes_per_card_interactive_state(monkeypatch):
     monkeypatch.setattr(QPref, 'getp', lambda: {'interactive': False})
     request = SimpleNamespace(pref={}, json_doc={'info': {}})
 
-    q11441a_get_user_pref(request)
+    load_user_preferences(request)
     resolve_effective_prefs(request)
 
     assert request.pref == {
@@ -77,7 +79,7 @@ def test_user_preference_initializes_per_card_slider_state(monkeypatch, user_pre
     monkeypatch.setattr(QPref, 'getp', lambda: dict(user_pref))
     request = SimpleNamespace(pref={}, json_doc={'info': {}})
 
-    q11441a_get_user_pref(request)
+    load_user_preferences(request)
     resolve_effective_prefs(request)
 
     assert request.pref['slider_enabled'] is expected
@@ -85,9 +87,9 @@ def test_user_preference_initializes_per_card_slider_state(monkeypatch, user_pre
 
 def test_card_slider_state_overrides_user_preference(monkeypatch):
     monkeypatch.setattr(QPref, 'getp', lambda: {'slider': False})
-    request = SimpleNamespace(pref={}, fs=FormState(extra={'slider_enabled': '1'}), json_doc={'info': {}})
+    request = SimpleNamespace(pref={}, fs=FormFlowState(extra={'slider_enabled': '1'}), json_doc={'info': {}})
 
-    q11441a_get_user_pref(request)
+    load_user_preferences(request)
     apply_persistent_request_prefs(request)
     resolve_effective_prefs(request)
 
@@ -96,7 +98,7 @@ def test_card_slider_state_overrides_user_preference(monkeypatch):
 
 
 def test_invalid_slider_state_is_rejected():
-    request = SimpleNamespace(fs=FormState(extra={'slider_enabled': 'yes'}), pref={})
+    request = SimpleNamespace(fs=FormFlowState(extra={'slider_enabled': 'yes'}), pref={})
 
     with pytest.raises(ValueError, match='Invalid boolean request preference'):
         apply_persistent_request_prefs(request)
@@ -109,9 +111,9 @@ def test_refresh_get_imports_persistent_request_preferences():
         POST={},
         pref={},
     )
-    request.fs = FormState.from_request(request)
+    request.fs = FormFlowState.from_request(request)
 
-    q11421_get_extra_form_data_posted(request)
+    consume_posted_action_payload(request)
     apply_persistent_request_prefs(request)
 
     assert request.fs.extra == {
@@ -130,7 +132,7 @@ def test_refresh_get_imports_persistent_request_preferences():
 
 @pytest.mark.parametrize('layout', ['', 'horizontal', None])
 def test_invalid_request_layout_is_rejected(layout):
-    request = SimpleNamespace(fs=FormState(extra={'layout': layout}), pref={})
+    request = SimpleNamespace(fs=FormFlowState(extra={'layout': layout}), pref={})
 
     with pytest.raises(ValueError, match='Invalid calculator layout'):
         apply_persistent_request_prefs(request)
@@ -139,7 +141,7 @@ def test_invalid_request_layout_is_rejected(layout):
 def test_request_layout_selects_static_template():
     request = SimpleNamespace(
         pref={},
-        fs=FormState(extra={'layout': 'tb'}),
+        fs=FormFlowState(extra={'layout': 'tb'}),
         json_doc={
             'info': {
                 'layout': 'lr',
@@ -161,7 +163,7 @@ def test_request_layout_selects_static_template():
 def test_request_layout_preserves_dynamic_template():
     request = SimpleNamespace(
         pref={},
-        fs=FormState(extra={'layout': 'tb'}),
+        fs=FormFlowState(extra={'layout': 'tb'}),
         json_doc={
             'info': {
                 'layout': 'lr',

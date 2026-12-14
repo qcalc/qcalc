@@ -70,7 +70,7 @@
         }
     }
 
-    function calWithCmd(cid, fname, cmd) { // cmd='save_input', 'save_io', 'save_var', 'create_var'
+    function calWithCmd(cid, fname, cmd) { // cmd='save_input', 'save_io', 'save_variant', 'create_variant'
         updateExtra(cid, { cmd: cmd });
         calClick(cid);
     }
@@ -160,7 +160,7 @@
         } catch (_err) {
             // fall back to the last remembered input
         }
-        var url = '/calc/core/' + encodeURIComponent(fname) + '/?run' + (mode ? '&print=' + mode : '');
+        var url = '/calc/core/' + encodeURIComponent(fname) + '/?action=calculate' + (mode ? '&print=' + mode : '');
         if (win) {
             win.location.href = url;
         } else {
@@ -168,7 +168,7 @@
         }
     }
 
-    function saveInput(fname) { // cmd='save_input', 'save_io', 'save_var', 'create_var'
+    function saveInput(fname) { // cmd='save_input', 'save_io', 'save_variant', 'create_variant'
         var xhr = new XMLHttpRequest();
         xhr.open('POST', '/calc/save/');
         xhr.responseType = 'blob';

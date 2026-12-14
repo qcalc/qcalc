@@ -15,8 +15,9 @@ import pytest
 
 from qcore.qd_df import resize_df
 from qcore.qf_qwidgets import TabulatorWidget
-from qutil import FormState
+from qutil import FormFlowState
 from calc import views as calc_views
+from calc import views_form_posted
 
 
 # --- resize_df: pure-function regression coverage for the 0-row/0-col crash ---
@@ -136,7 +137,7 @@ def test_tabulator_widget_resize_grows_table():
     assert 'value="5" id="id_cid1_mytable_row"' in html
 
 
-# --- q1999_func_to_form: server-side routing - ordinary POSTs always get the
+# --- calculator_form_view: server-side routing - ordinary POSTs always get the
 # output-fragment (partial refresh by default, interactive or not); only
 # structural submits (structural cmd set, header, or posted marker) get the
 # full form re-render ---
@@ -152,8 +153,8 @@ def _make_view_request(monkeypatch, cmd, interactive_pref=True, interactive_info
         rendered["template"] = template_name
         return SimpleNamespace(status_code=200)
 
-    monkeypatch.setattr(calc_views, "q1199_func_to_form_common", fake_common)
-    monkeypatch.setattr(calc_views, "q1_render", fake_render)
+    monkeypatch.setattr(calc_views, "prepare_calculator_request", fake_common)
+    monkeypatch.setattr(calc_views, "render_calculator_template", fake_render)
 
     headers = {}
     if table_cmd_header:
@@ -166,16 +167,19 @@ def _make_view_request(monkeypatch, cmd, interactive_pref=True, interactive_info
         GET={},
         pref={"interactive": interactive_pref},
         json_doc={"info": {"interactive": interactive_info, "layout": ""}},
-        fs=FormState(cmd=cmd),
+        fs=FormFlowState(cmd=cmd),
         context={},
         headers=headers,
         POST=post,
     )
-    calc_views.q1999_func_to_form(request)
+    calc_views.calculator_form_view(request)
     return rendered["template"]
 
 
-@pytest.mark.parametrize("cmd", ["load", "resize", "edit", "display", "__modify"])
+@pytest.mark.parametrize(
+    "cmd",
+    ["load_input", "load_table", "resize_table", "edit_table", "display_table", "modify_input"],
+)
 def test_structural_table_commands_get_full_form(monkeypatch, cmd):
     template = _make_view_request(monkeypatch, cmd=cmd)
 
@@ -220,12 +224,12 @@ def test_structural_cmd_post_field_forces_full_form_response(monkeypatch):
 def test_callback_button_marks_request_as_structural():
     from qutil.mod_links import callback_button
 
-    html = callback_button("mycal", "Validate Code", "__command", args=["validate"])
+    html = callback_button("mycal", "Validate Code", "command_hook", args=["validate"])
     vals = json.loads(re.search(r"hx-vals='([^']*)'", html).group(1))
 
     assert 'hx-target="closest form"' in html
     assert '"qcalc_structural_cmd": "1"' in html
-    assert json.loads(vals['qcalc_action']) == {'cmd': '__command', 'args': ['validate'], 'kwargs': {}}
+    assert json.loads(vals['qcalc_action']) == {'cmd': 'command_hook', 'args': ['validate'], 'kwargs': {}}
 
 
 def test_callback_button_sets_explicit_inner_swap():
@@ -235,7 +239,7 @@ def test_callback_button_sets_explicit_inner_swap():
     # delete the <form> element itself instead of just its contents.
     from qutil.mod_links import callback_button
 
-    html = callback_button("mycal", "Format Code", "__modify", kwargs={"code": "format"})
+    html = callback_button("mycal", "Format Code", "modify_input", kwargs={"code": "format"})
 
     assert 'hx-swap="innerHTML"' in html
 
@@ -243,7 +247,7 @@ def test_callback_button_sets_explicit_inner_swap():
 def test_action_button_posts_the_command_to_the_calculator_and_escapes_values():
     from qutil.mod_links import action_button
 
-    html = action_button('apply"rate', '<Apply>', '__modify', args=['items'],
+    html = action_button('apply"rate', '<Apply>', 'modify_input', args=['items'],
                          kwargs={'items': {'dataset_type': 'item_rates'}}, sync_table=True,
                          update_after_swap=True, button_class='custom" class')
     vals = json.loads(re.search(r'hx-vals="([^"]*)"', html).group(1).replace('&quot;', '"'))
@@ -252,17 +256,17 @@ def test_action_button_posts_the_command_to_the_calculator_and_escapes_values():
     assert 'class="btn btn-info btncmd custom&quot; class"' in html and '&lt;Apply&gt;' in html
     assert 'data-qcalc-action="1" data-qcalc-sync-table="1" data-qcalc-update-after-swap="1"' in html
     assert json.loads(vals['qcalc_action']) == {
-        'cmd': '__modify', 'args': ['items'], 'kwargs': {'items': {'dataset_type': 'item_rates'}}
+        'cmd': 'modify_input', 'args': ['items'], 'kwargs': {'items': {'dataset_type': 'item_rates'}}
     }
     assert vals['qcalc_structural_cmd'] == '1'
-    assert 'data-qcalc-sync-table' not in action_button('f', 'Go', 'load')
+    assert 'data-qcalc-sync-table' not in action_button('f', 'Go', 'load_table')
 
 
 @pytest.mark.parametrize('calculator, caption, cmd', [
-    ('csv_editor', 'Load CSV', 'load'),
-    ('stock_chart', 'Load CSV', 'load'),
-    ('cost', 'Apply Rates', '__modify'),
-    ('scenario', 'Apply Compare', '__modify'),
+    ('csv_editor', 'Load CSV', 'load_table'),
+    ('stock_chart', 'Load CSV', 'load_table'),
+    ('cost', 'Apply Rates', 'modify_input'),
+    ('scenario', 'Apply Compare', 'modify_input'),
 ])
 def test_calculator_action_buttons_post_the_command_without_a_script(calculator, caption, cmd):
     from django.test import Client
@@ -284,6 +288,116 @@ def test_csv_editor_load_button_sends_the_field_names():
     vals = json.loads(re.search(r'hx-vals="([^"]*)"', button).group(1).replace('&quot;', '"'))
 
     assert json.loads(vals['qcalc_action']) == {
-        'cmd': 'load', 'from': 'upload_csv', 'to': 'csv_table', 'delimiter': 'delimiter',
+        'cmd': 'load_table', 'from': 'upload_csv', 'to': 'csv_table', 'delimiter': 'delimiter',
         'quoting': 'quoting', 'url': 'csv_url', 'mode': 'mode',
     }
+
+
+def test_opening_saved_input_builds_the_form_with_saved_values():
+    from django.test import Client
+
+    saved_input = {
+        'function': 'bmi',
+        'input': {'weight': '70 kg', 'height': '1.75 m'},
+    }
+
+    response = Client(HTTP_HOST='localhost').get(
+        '/calc/open/',
+        {'json': json.dumps(saved_input), 'part': '1'},
+    )
+    html = response.content.decode()
+
+    assert response.status_code == 200
+    assert re.search(r'name="weight"[^>]*value="70(?:\.0)?"', html)
+    assert re.search(r'name="height"[^>]*value="1\.75"', html)
+    assert 'data-default="kg"' in html
+    assert 'data-default="m"' in html
+
+
+def test_csv_load_post_preserves_other_typed_values_and_rebuilds_the_form(monkeypatch):
+    from django.test import Client
+
+    loaded = pd.DataFrame({'Loaded column': ['loaded value']})
+    calls = []
+
+    def fake_csv2df(source, delimiter, quoting):
+        calls.append((source, delimiter, quoting))
+        return loaded
+
+    monkeypatch.setattr(views_form_posted, 'csv2df', fake_csv2df)
+    action = {
+        'cmd': 'load_table',
+        'from': 'upload_csv',
+        'to': 'csv_table',
+        'delimiter': 'delimiter',
+        'quoting': 'quoting',
+        'url': 'csv_url',
+        'mode': 'mode',
+    }
+    response = Client(HTTP_HOST='localhost').post(
+        '/calc/csv_editor/?part=2',
+        {
+            'cid': 'csv_editor__load-test',
+            'input_id': '0',
+            'mode': 'URL',
+            'csv_url': 'https://example.test/data.csv',
+            'delimiter': '|',
+            'quoting': '1',
+            'extra': json.dumps(action),
+            'qcalc_action': json.dumps(action),
+            'qcalc_structural_cmd': '1',
+        },
+        HTTP_HX_REQUEST='true',
+    )
+    html = response.content.decode()
+
+    assert response.status_code == 200
+    assert calls == [('https://example.test/data.csv', '|', '1')]
+    assert re.search(r'name="delimiter"[^>]*value="\|"', html)
+    assert 'Loaded column' in html
+    assert 'loaded value' in html
+
+
+def test_csv_file_load_remembers_the_uploaded_file_after_rebuilding_the_form(monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.test import Client
+
+    content = b'Name,Value\nAda,1\n'
+    loaded = pd.DataFrame({'Loaded column': ['loaded value']})
+    parsed = []
+
+    def fake_csv2df(source, delimiter, quoting):
+        parsed.append((source.read(), delimiter, quoting))
+        return loaded
+
+    monkeypatch.setattr(views_form_posted, 'csv2df', fake_csv2df)
+    action = {
+        'cmd': 'load_table',
+        'from': 'upload_csv',
+        'to': 'csv_table',
+        'delimiter': 'delimiter',
+        'quoting': 'quoting',
+        'url': 'csv_url',
+        'mode': 'mode',
+    }
+    response = Client(HTTP_HOST='localhost').post(
+        '/calc/csv_editor/?part=2',
+        {
+            'cid': 'csv_editor__file-load-test',
+            'input_id': '0',
+            'mode': 'File',
+            'upload_csv': SimpleUploadedFile('data.csv', content, content_type='text/csv'),
+            'delimiter': ',',
+            'quoting': '1',
+            'extra': json.dumps(action),
+            'qcalc_action': json.dumps(action),
+            'qcalc_structural_cmd': '1',
+        },
+        HTTP_HX_REQUEST='true',
+    )
+    html = response.content.decode()
+
+    assert response.status_code == 200
+    assert parsed == [(content.decode(), ',', '1')]
+    assert 'Loaded column' in html
+    assert 'Remembered: data.csv' in html

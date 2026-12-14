@@ -16,7 +16,7 @@ from qcore import (
 )
 from qcore import to_bool
 from qvars import qc_gpref as gs
-from .mod_mfunc import func_meta, q0164_execute_qfunc
+from .mod_mfunc import func_meta, execute_calculator_function
 from .qcatalog.mod_qcals import QCals
 from .quota.mod_qcalc_quota import QCalcApiQuota, ApiQuotaExceeded
 
@@ -53,7 +53,6 @@ def api_enabled(func_id: str) -> bool:
     flag = _api_flag_cache.get(func_id)
     if flag is None:
         try:
-            # flag = bool(QCals.run_func_info(func_id, None, 'q').get('api'))
             flag = bool(QCals.run_func_info(func_id, 'q').get('api'))
         except Exception:
             flag = False
@@ -223,7 +222,7 @@ def run_calculator(func_id: str, inputs=None, mode: str = 'full', request=None) 
 
     started = time.time()
     try:
-        result = q0164_execute_qfunc(func_id, args, timeout=timeout, pref=pref, request=request)
+        result = execute_calculator_function(func_id, args, timeout=timeout, pref=pref, request=request)
     except TimeoutError as e:
         raise ApiError('timeout', str(e), 504)
     except ApiError:

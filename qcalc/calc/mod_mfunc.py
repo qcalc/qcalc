@@ -41,16 +41,16 @@ def func_meta(func_addr, func_id):
     return flat_fargs, flat_fanns, flat_finfs
 
 
-def q0164_execute_qfunc(func_id, unflat_args: dict, timeout, pref, request):
+def execute_calculator_function(func_id, unflat_args: dict, timeout, pref, request):
     for arg, val in unflat_args.items():
         if isinstance(val, dict):
             dict_class = next(iter(val))
             if dict_class == DICT_CLASS_FUNC:
                 csfunc = val.pop(dict_class)
-                unflat_args[arg] = q0164_execute_qfunc(csfunc, val, timeout, pref, request)
+                unflat_args[arg] = execute_calculator_function(csfunc, val, timeout, pref, request)
             elif dict_class == DICT_CLASS_PLAIN:
                 _ = val.pop(dict_class)
-                unflat_args[arg] = q0164_execute_qfunc(None, val, timeout, pref, request)
+                unflat_args[arg] = execute_calculator_function(None, val, timeout, pref, request)
             else:
                 unflat_args[arg] = val
     if func_id:

@@ -200,7 +200,7 @@ def step2_attrs(entry, cid='', func=''):
         if not func:
             raise ValueError('an input source step2 button needs the calculator that hosts it')
         url, include, vals = f'/calc/{escape(str(func), quote=True)}/?part=2', 'hx-include="closest form" ', \
-            {'qcalc_action': json.dumps({'cmd': 'step2', **vals}, separators=(',', ':'))}
+            {'qcalc_action': json.dumps({'cmd': 'run_step', **vals}, separators=(',', ':'))}
     else:
         url, include, vals = '/calc/step2/', '', {**vals, 'src_cid': cid}
     vals_html = escape(json.dumps(vals, separators=(',', ':')), quote=True)
@@ -315,7 +315,7 @@ def list2table(lst, cols, cid, elem, url_format='', url_col=-1):
 
 
 if __name__ == '__main__':
-    print(callback_button('cost', 'Refresh', '__modify', args=['a', 'b']))
+    print(callback_button('cost', 'Refresh', 'modify_input', args=['a', 'b']))
     print(cal_link(calurl('gold'), 'Gold', cid='xyz'))
     print(cal_link(calurl('bmi', 'weight/50 kg/height/5.5 ft/'), 'Gold', cid='xyz'))
     print(page_link('/page/home/'))

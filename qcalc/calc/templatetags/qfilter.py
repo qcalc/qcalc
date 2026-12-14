@@ -172,7 +172,7 @@ def pretty_io(request, cid, name):
             "function": name,
             "input": request.json_d4f,
             "output": request.ojson_d4f,
-            "status": request.ojson_doc,
+            "status": request.output_form.doc,
             "times": request.times,
         }
     }
@@ -230,7 +230,7 @@ def ctf(cond, tv, fv):
 
 @register.simple_tag
 def cal_var_url(calc_id, input_id: int, encode=True, run=True, shareable_only=True, is_public=True, core=False):
-    execute = '&run' if run else ''
+    execute = '&action=calculate' if run else ''
     calc_core = 'calc/core' if core else 'calc'
     calc_id, cal_name, calc_owner = fid2owner(calc_id)
 
@@ -251,7 +251,7 @@ def cal_var_url(calc_id, input_id: int, encode=True, run=True, shareable_only=Tr
         return f'{qaddr()}/{calc_core}/{calc_id}/' + encode_url_param(
             f"?variant={variant}&var_owner={var_owner}{execute}", encode)
     elif not calc_owner or not shareable_only or is_public:  # | standard, shareable or user, not shareable
-        execute = '?run' if run else ''
+        execute = '?action=calculate' if run else ''
         return f"{qaddr()}/{calc_core}/{calc_id}/{execute}"
     else:
         return None

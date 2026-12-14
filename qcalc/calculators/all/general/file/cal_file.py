@@ -273,7 +273,7 @@ def csv_editor__info():
             },
             'load': {
                 'button': action_spec(
-                    'load', spec={'from': 'upload_csv', 'to': 'csv_table', 'url': 'csv_url', 'mode': 'mode'},
+                    'load_table', spec={'from': 'upload_csv', 'to': 'csv_table', 'url': 'csv_url', 'mode': 'mode'},
                     extra={'delimiter': 'delimiter', 'quoting': 'quoting'},
                 ),
             },

@@ -6,7 +6,7 @@ import qsett
 
 qsett.init()
 
-from calc.views_form_data import q11425_form_data_resolve_layers as resolve
+from calc.views_form_data import resolve_input_value_layers as resolve
 
 
 FARGS = {'quantity': 'L', 'mode': 'u2u', 'from_unit': ['ft'], 'note': None}

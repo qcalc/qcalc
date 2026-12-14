@@ -17,13 +17,13 @@ def test_embed_code_snippet():
     assert 'data-qcalc=&quot;bmi&quot;' in out['Embed code']
     assert 'data-height' not in out['Embed code']
     assert 'qembed.js' in out['Embed code']
-    assert '/calc/core/bmi/?embed=1&amp;run' in out['Note']
+    assert '/calc/core/bmi/?embed=1&amp;action=calculate' in out['Note']
 
 
 def test_embed_code_iframe_snippet():
     out = embed_code('bmi', '600', True)['Embed code (no JavaScript)']
     assert '&lt;iframe src=&quot;' in out
-    assert '/calc/core/bmi/?embed=1&amp;run' in out
+    assert '/calc/core/bmi/?embed=1&amp;action=calculate' in out
     assert 'height=&quot;600&quot;' in out
 
 
@@ -51,8 +51,8 @@ def test_embed_code_requires_id():
 def test_powered_by_only_in_embed_mode():
     from django.test import Client
     c = Client(HTTP_HOST='localhost')
-    assert 'Powered by' in c.get('/calc/core/bmi/?embed=1&run').content.decode()
-    assert 'Powered by' not in c.get('/calc/core/bmi/?run').content.decode()
+    assert 'Powered by' in c.get('/calc/core/bmi/?embed=1&action=calculate').content.decode()
+    assert 'Powered by' not in c.get('/calc/core/bmi/?action=calculate').content.decode()
 
 
 def test_embed_mode_survives_htmx_post():
@@ -63,8 +63,8 @@ def test_embed_mode_survives_htmx_post():
     def post(page_url):
         return c.post('/calc/bmi/', data, HTTP_HX_REQUEST='true', HTTP_HX_CURRENT_URL=page_url).content.decode()
 
-    assert 'section-outbtns' not in post('http://localhost/calc/core/bmi/?embed=1&run')
-    assert 'section-outbtns' in post('http://localhost/calc/core/bmi/?run')
+    assert 'section-outbtns' not in post('http://localhost/calc/core/bmi/?embed=1&action=calculate')
+    assert 'section-outbtns' in post('http://localhost/calc/core/bmi/?action=calculate')
 
 
 def test_embed_code_help():

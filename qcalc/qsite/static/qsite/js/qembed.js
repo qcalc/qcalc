@@ -13,7 +13,7 @@
   document.querySelectorAll('[data-qcalc]').forEach(el => {
     const f = document.createElement('iframe');
     f.src = `${origin}/calc/core/${encodeURIComponent(el.dataset.qcalc)}/?embed=1` +
-            (el.dataset.run === 'false' ? '' : '&run') +
+            (el.dataset.run === 'false' ? '' : '&action=calculate') +
             (el.dataset.query ? '&' + el.dataset.query : '');  // e.g. token=... or example=1
     f.title = el.dataset.qcalc;
     f.loading = 'lazy';

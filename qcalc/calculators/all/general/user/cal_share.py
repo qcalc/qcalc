@@ -94,7 +94,7 @@ def embed_code(func_id='bmi', height: str = '100%', run: bool = True):
     run_attr = '' if run else ' data-run="false"'
     snippet = (f'<div data-qcalc="{func_id}"{run_attr}></div>\n'
                f'<script src="{qaddr()}/static/qsite/js/qembed.js" async></script>')
-    preview = f'{qaddr()}/calc/core/{quote(func_id)}/?embed=1{"&run" if run else ""}'
+    preview = f'{qaddr()}/calc/core/{quote(func_id)}/?embed=1{"&action=calculate" if run else ""}'
     iframe = (f'<iframe src="{preview}" title="{func_id} calculator" '
               f'width="100%" height="{height}" style="border:0"></iframe>')
     note = format_html(

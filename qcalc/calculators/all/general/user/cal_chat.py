@@ -62,7 +62,7 @@ def ai_chat__info():
             'form_top': callback_button(
                 'ai_chat',
                 'New Chat',
-                '__command',
+                'command_hook',
                 args=['new_chat'],
             ),
             'out_bottom': md_math_script(),

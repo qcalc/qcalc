@@ -538,7 +538,7 @@ def temp__info():
         'calculate': 'Show',
         'inserts': {
             'form_top':
-                callback_button('temp', 'Delete Data', '__command', args=['delete']),
+                callback_button('temp', 'Delete Data', 'command_hook', args=['delete']),
         }
     }
 

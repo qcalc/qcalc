@@ -16,7 +16,7 @@ from django.test import RequestFactory
 from calc.mod_hookctx import HookContext
 from calculators.all.general import cal_conv
 from qcore import Qty, qt
-from qutil import FormState
+from qutil import FormFlowState
 
 
 def _request(method='get', data=None, cmd='', recall=False):
@@ -26,7 +26,7 @@ def _request(method='get', data=None, cmd='', recall=False):
     req.session['hash'] = 'anon-hash'
     req.session.save()
     req.user = AnonymousUser()
-    req.fs = FormState.from_request(req)
+    req.fs = FormFlowState.from_request(req)
     req.fs.default_cmd(cmd)
     req.fs.recall = recall
     return req
@@ -185,16 +185,16 @@ def test_get_request_has_no_posted_values():
 
 
 def test_command_and_extra_come_from_the_posted_extra():
-    extra = {'cmd': '__Modify', 'args': ['a'], 'kwargs': {'code': 'format'}}
-    ctx = _ctx(_request('post', {'extra': json.dumps(extra)}, cmd='run'))
+    extra = {'cmd': 'Modify_Input', 'args': ['a'], 'kwargs': {'code': 'format'}}
+    ctx = _ctx(_request('post', {'extra': json.dumps(extra)}, cmd='calculate'))
 
-    assert ctx.cmd == '__modify'
+    assert ctx.cmd == 'modify_input'
     assert ctx.extra['args'] == ['a']
     assert ctx.extra['kwargs'] == {'code': 'format'}
 
 
 def test_extra_is_a_copy():
-    ctx = _ctx(_request('post', {'extra': json.dumps({'cmd': '__command', 'args': ['a']})}))
+    ctx = _ctx(_request('post', {'extra': json.dumps({'cmd': 'command_hook', 'args': ['a']})}))
 
     ctx.extra['args'].append('b')
 
@@ -202,58 +202,63 @@ def test_extra_is_a_copy():
 
 
 def test_command_falls_back_to_request_command_without_extra():
-    assert _ctx(_request('get', cmd='load')).cmd == 'load'
-    assert _ctx(_request('post', {'quantity': 'M'}, cmd='run')).cmd == 'run'
+    assert _ctx(_request('get', cmd='load_input')).cmd == 'load_input'
+    assert _ctx(_request('post', {'quantity': 'M'}, cmd='calculate')).cmd == 'calculate'
+
+
+def test_post_without_an_action_defaults_to_calculation_but_get_does_not():
+    assert FormFlowState.from_request(_request('post')).cmd == 'calculate'
+    assert FormFlowState.from_request(_request('get')).cmd == ''
 
 
 @pytest.mark.parametrize('extra', ['{}', 'not json', '[1]'])
-def test_empty_or_invalid_extra_means_no_command(extra):
-    ctx = _ctx(_request('post', {'extra': extra}, cmd='run'))
+def test_empty_or_invalid_extra_defaults_post_to_calculation(extra):
+    ctx = _ctx(_request('post', {'extra': extra}, cmd='calculate'))
 
-    assert ctx.cmd == ''
+    assert ctx.cmd == 'calculate'
     assert ctx.extra == {}
 
 
 def test_posted_extra_wins_over_the_url_command():
-    fs = FormState.from_request(_request('post', {'extra': json.dumps({'cmd': 'Save'})}))
+    fs = FormFlowState.from_request(_request('post', {'extra': json.dumps({'cmd': 'Save'})}))
 
-    fs.default_cmd('run')
+    fs.default_cmd('calculate')
 
     assert fs.cmd == 'save' and fs.extra_posted
 
 
 def test_posted_action_payload_wins_over_form_extra():
-    fs = FormState.from_request(_request('post', {
+    fs = FormFlowState.from_request(_request('post', {
         'extra': json.dumps({'ignoredec': '1'}),
-        'qcalc_action': json.dumps({'cmd': 'load', 'to': 'csv_table'}),
+        'qcalc_action': json.dumps({'cmd': 'load_table', 'to': 'csv_table'}),
     }))
 
-    assert fs.cmd == 'load'
-    assert fs.extra == {'cmd': 'load', 'to': 'csv_table'}
+    assert fs.cmd == 'load_table'
+    assert fs.extra == {'cmd': 'load_table', 'to': 'csv_table'}
 
 
 def test_url_command_applies_without_posted_extra():
-    fs = FormState.from_request(_request('get'))
+    fs = FormFlowState.from_request(_request('get'))
 
-    fs.default_cmd('run')
+    fs.default_cmd('calculate')
 
-    assert fs.cmd == 'run' and not fs.extra_posted and fs.extra == {}
+    assert fs.cmd == 'calculate' and not fs.extra_posted and fs.extra == {}
 
 
 def test_malformed_posted_extra_is_tolerated_and_still_counts_as_posted():
-    fs = FormState.from_request(_request('post', {'extra': 'not json'}))
+    fs = FormFlowState.from_request(_request('post', {'extra': 'not json'}))
 
-    fs.default_cmd('run')
+    fs.default_cmd('calculate')
 
-    assert fs.cmd == '' and fs.extra == {} and fs.extra_posted
+    assert fs.cmd == 'calculate' and fs.extra == {} and fs.extra_posted
 
 
 def test_failed_form_state_stays_failed():
-    fs = FormState()
+    fs = FormFlowState()
     assert fs.success
 
     fs.mark_failed()
-    fs.default_cmd('run')
+    fs.default_cmd('calculate')
 
     assert fs.success is False
 
@@ -301,7 +306,7 @@ def test_a_resolved_field_without_a_value_is_not_replaced_by_the_default():
 
 
 def test_with_resolved_returns_a_copy_and_keeps_everything_else():
-    extra = {'cmd': '__modify', 'args': ['a'], 'kwargs': {}}
+    extra = {'cmd': 'modify_input', 'args': ['a'], 'kwargs': {}}
     req = _request('post', {'quantity': 'M', 'extra': json.dumps(extra)}, recall=True)
     ctx = _ctx(req, var_url_kwargs={'quantity': 'L'}, resolved={'quantity': 'T'})
 

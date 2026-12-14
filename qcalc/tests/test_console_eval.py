@@ -29,7 +29,7 @@ def _make_request():
 
 @pytest.fixture
 def request_(request, monkeypatch):
-    # q1139_request_init() reads qvars.super_user.username; stub it out since
+    # initialize_qcalc_request() reads qvars.super_user.username; stub it out since
     # this test suite has no pytest-django/DB setup to look up a real User.
     monkeypatch.setattr(qvars, "super_user", type("_FakeUser", (), {"username": "super"})())
 

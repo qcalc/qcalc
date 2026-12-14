@@ -26,7 +26,7 @@ from .views_info_meta import _normalize_layout_blocks, resolve_static_side
 logger = logging.getLogger(__name__)
 
 
-def q1146_result_transfer(request, sfunc):
+def transfer_calculator_result(request, sfunc):
     trans = QMem.getf('trans')
     if trans:
         df = trans['transfer_queue']
@@ -39,12 +39,12 @@ def q1146_result_transfer(request, sfunc):
             QMem.setf(dsfunc, dsdict)
 
 
-def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
+def build_output_form_schema(request, func_id, cid, result, proper_dict):
     us = request.pref  # User's Request Pref
     fmt = QFormatter(us)
-    request.ojson_schema = []  # schema for form
-    request.ojson_data = {}  # data for form
-    request.ojson_doc = {
+    request.output_form.schema = []  # schema for form
+    request.output_form.data = {}  # data for form
+    request.output_form.doc = {
         'table_out': False,
         'recall': request.fs.recall,
         'remember': request.fs.remember,
@@ -56,7 +56,7 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
         'message_kind': '',
         'message_only': False,
     }  # doc for form
-    request.ojson_data_type = []
+    request.output_form.data_type = []
     request.ojson_keep_dumps = qjson_dumps(keep_format(result)) if func_id != 'collect' else {}
 
     def classify_outcome_message(cmd, success, value):
@@ -87,9 +87,9 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
         result,
     )
     if is_message_only:
-        request.ojson_doc['message_only'] = True
-        request.ojson_doc['message_kind'] = message_kind
-        request.ojson_doc['message_text'] = message_text
+        request.output_form.doc['message_only'] = True
+        request.output_form.doc['message_kind'] = message_kind
+        request.output_form.doc['message_text'] = message_text
         request.json_doc['info']['output_blocks'] = []
         request.json_doc['info']['out1'] = '*'
         return
@@ -100,10 +100,10 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
         if isinstance(value, Qty):
             request.json_doc['info']['cost'] = True
             fv, fuom = fmt.format(value.val, value.unit)
-            request.ojson_data[name] = fv
-            request.ojson_data_type.append('oval-q')
-            request.ojson_data[name + '_uom'] = fuom
-            request.ojson_data_type.append('ouom-q')
+            request.output_form.data[name] = fv
+            request.output_form.data_type.append('oval-q')
+            request.output_form.data[name + '_uom'] = fuom
+            request.output_form.data_type.append('ouom-q')
             request.json_doc['info']['loop'] = True
         elif isinstance(value, (pd.DataFrame, QTable)):
             request.json_doc['info']['loop'] = True
@@ -132,27 +132,27 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
             table_html = table_attrs.style_headers(table_html, numeric)
             if table_attrs.attrs.get('page_all', info.get('table_out_all')):
                 table_html = table_html.replace('<table ', '<table data-page-all="true" ', 1)
-            request.ojson_data[name] = qhtml(wrap_actions(table_html, 'table-wrap'))
-            request.ojson_data_type.append('html')
-            request.ojson_doc['table_out'] = True
+            request.output_form.data[name] = qhtml(wrap_actions(table_html, 'table-wrap'))
+            request.output_form.data_type.append('html')
+            request.output_form.doc['table_out'] = True
         elif isinstance(value, QChart) or isinstance(value, QMap):
             chart_src = f"data:image/png;base64,{value.chart()}"
-            request.ojson_data[name] = qhtml(
+            request.output_form.data[name] = qhtml(
                 wrap_actions(str(format_html(
                     '<img class="img-plot img-chart qhtml" src="{}">',
                     chart_src,
                 )))
             )
-            request.ojson_data_type.append('html')
+            request.output_form.data_type.append('html')
         elif isinstance(value, QImage):
             image_src = f"data:image/png;base64,{value.image()}"
-            request.ojson_data[name] = qhtml(
+            request.output_form.data[name] = qhtml(
                 wrap_actions(str(format_html(
                     '<img class="img-plot qhtml" src="{}">',
                     image_src,
                 )))
             )
-            request.ojson_data_type.append('html')
+            request.output_form.data_type.append('html')
         elif isinstance(value, qchat):
             chat_html = (
                 str(format_html(
@@ -169,45 +169,45 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
             </script>
             """
             )
-            request.ojson_data[name] = mark_safe(wrap_actions(chat_html, 'chat-wrap'))
-            request.ojson_data_type.append('html')
+            request.output_form.data[name] = mark_safe(wrap_actions(chat_html, 'chat-wrap'))
+            request.output_form.data_type.append('html')
         elif isinstance(value, qpage):
-            request.ojson_data[name] = qhtml(str(format_html(
+            request.output_form.data[name] = qhtml(str(format_html(
                 "<div class='md-content md-pre-wrap'>"
                 "<pre>{}</pre>"
                 "</div>",
                 value,
             )))
-            request.ojson_data_type.append('html')
+            request.output_form.data_type.append('html')
         elif isinstance(value, float):
-            request.ojson_data[name] = fmt.value(value)
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = fmt.value(value)
+            request.output_form.data_type.append('char')
             request.json_doc['info']['loop'] = True
         elif isinstance(value, int):
-            request.ojson_data[name] = fmt.value(value)
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = fmt.value(value)
+            request.output_form.data_type.append('char')
             request.json_doc['info']['loop'] = True
         elif isinstance(value, qvstr):
-            request.ojson_data[name] = value
-            request.ojson_data_type.append('html')
+            request.output_form.data[name] = value
+            request.output_form.data_type.append('html')
         elif isinstance(value, qhtml):
-            request.ojson_data[name] = mark_safe(value)
-            request.ojson_data_type.append('html')
+            request.output_form.data[name] = mark_safe(value)
+            request.output_form.data_type.append('html')
         elif isinstance(value, (date, dt_time)):
-            request.ojson_data[name] = value.isoformat()
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = value.isoformat()
+            request.output_form.data_type.append('char')
         elif isinstance(value, datetime):
-            request.ojson_data[name] = value.isoformat(sep=' ')
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = value.isoformat(sep=' ')
+            request.output_form.data_type.append('char')
         elif isinstance(value, QDateTime):
-            request.ojson_data[name] = str(value)
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = str(value)
+            request.output_form.data_type.append('char')
         elif len(str(value)) > 25:
-            request.ojson_data[name] = value
-            request.ojson_data_type.append('textarea')
+            request.output_form.data[name] = value
+            request.output_form.data_type.append('textarea')
         else:
-            request.ojson_data[name] = value
-            request.ojson_data_type.append('char')
+            request.output_form.data[name] = value
+            request.output_form.data_type.append('char')
 
     def join_title(t1, t2):
         return f"{t1} {t2}"
@@ -265,33 +265,33 @@ def q1145_result_to_form_schema(request, func_id, cid, result, proper_dict):
 
     process_result(result)
     i = 0
-    for name, value in request.ojson_data.items():
-        request.ojson_schema.append({})
-        request.ojson_schema[i]["name"] = name
-        request.ojson_schema[i]["type"] = request.ojson_data_type[i]
-        request.ojson_schema[i]["initial"] = value
-        request.ojson_schema[i]["attrs"] = {'readonly': True}
+    for name, value in request.output_form.data.items():
+        request.output_form.schema.append({})
+        request.output_form.schema[i]["name"] = name
+        request.output_form.schema[i]["type"] = request.output_form.data_type[i]
+        request.output_form.schema[i]["initial"] = value
+        request.output_form.schema[i]["attrs"] = {'readonly': True}
 
-        if request.ojson_data_type[i] == 'oval-q':
-            request.ojson_schema[i]["type"] = 'char'
-            request.ojson_schema[i]['attrs']['class'] = 'oval-q'
-        elif request.ojson_data_type[i] == 'ouom-q':
-            request.ojson_schema[i]["type"] = 'char'
-            request.ojson_schema[i]['attrs']['class'] = 'ouom-q'
-        elif request.ojson_data_type[i] == 'textarea':
-            request.ojson_schema[i]['attrs']['class'] = 'texta'
-        elif request.ojson_data_type[i] in ['integer', 'float']:
-            request.ojson_schema[i]['attrs']['class'] = 'val'
-        elif request.ojson_data_type[i] in ['text']:
-            request.ojson_schema[i]['attrs']['class'] = 'inp'
-        elif request.ojson_data_type[i] == 'uom':
-            request.ojson_schema[i]["type"] = 'char'
-            request.ojson_schema[i]['attrs']['class'] = 'uom'
+        if request.output_form.data_type[i] == 'oval-q':
+            request.output_form.schema[i]["type"] = 'char'
+            request.output_form.schema[i]['attrs']['class'] = 'oval-q'
+        elif request.output_form.data_type[i] == 'ouom-q':
+            request.output_form.schema[i]["type"] = 'char'
+            request.output_form.schema[i]['attrs']['class'] = 'ouom-q'
+        elif request.output_form.data_type[i] == 'textarea':
+            request.output_form.schema[i]['attrs']['class'] = 'texta'
+        elif request.output_form.data_type[i] in ['integer', 'float']:
+            request.output_form.schema[i]['attrs']['class'] = 'val'
+        elif request.output_form.data_type[i] in ['text']:
+            request.output_form.schema[i]['attrs']['class'] = 'inp'
+        elif request.output_form.data_type[i] == 'uom':
+            request.output_form.schema[i]["type"] = 'char'
+            request.output_form.schema[i]['attrs']['class'] = 'uom'
 
         i += 1
 
     try:
-        result_list = list(request.ojson_data.keys())
+        result_list = list(request.output_form.data.keys())
         logical_result_list = []
         seen_roots = set()
         for name in result_list:

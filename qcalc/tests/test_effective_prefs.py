@@ -17,7 +17,7 @@ from calc.mod_prefs import (
     serialize_persistent_request_prefs,
 )
 from calc.views import apply_effective_prefs
-from qutil import FormState
+from qutil import FormFlowState
 
 
 def _request(session=None, extra=None, declared=(), info=None):
@@ -25,7 +25,7 @@ def _request(session=None, extra=None, declared=(), info=None):
     return SimpleNamespace(
         pref=dict(session),
         session_pref=session,
-        fs=FormState(extra=dict(extra or {})),
+        fs=FormFlowState(extra=dict(extra or {})),
         json_doc={
             'declared': list(declared),
             'info': {
@@ -47,24 +47,24 @@ def _resolve(request):
     return request
 
 
-def test_q1141_records_declared_prefs(monkeypatch):
+def test_metadata_reader_records_declared_prefs(monkeypatch):
     from calc.qcatalog.mod_qcals import QCals
-    from calc.views_info_meta import q1141_read_func_meta
+    from calc.views_info_meta import read_calculator_metadata
 
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(
         lambda cls, func_id, scope='qpots': {'layout': 'tb', 'interactive': False, 'title': 'T'}))
-    doc = q1141_read_func_meta('bmi')
+    doc = read_calculator_metadata('bmi')
 
     assert doc['declared'] == ['interactive', 'layout']
     assert doc['info']['layout'] == 'tb'
 
 
-def test_q1141_invalid_layout_is_not_declared(monkeypatch):
+def test_metadata_reader_rejects_invalid_layout(monkeypatch):
     from calc.qcatalog.mod_qcals import QCals
-    from calc.views_info_meta import q1141_read_func_meta
+    from calc.views_info_meta import read_calculator_metadata
 
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(lambda cls, func_id, scope='qpots': {'layout': 'x'}))
-    doc = q1141_read_func_meta('bmi')
+    doc = read_calculator_metadata('bmi')
 
     assert 'layout' not in doc['declared']
     assert doc['info']['layout'] == 'lr'

@@ -124,8 +124,8 @@ def mycal2__info():
         },
         'inserts': {
             'form_bottom':
-                callback_button('mycal2', 'Format Code', '__modify', kwargs={'code': 'format'}) +
-                callback_button('mycal2', 'Validate Code', '__command', args=['validate']) +
+                callback_button('mycal2', 'Format Code', 'modify_input', kwargs={'code': 'format'}) +
+                callback_button('mycal2', 'Validate Code', 'command_hook', args=['validate']) +
                 page_link('/catalog/user/', 'My Catalog', 'btn btnurl', 'icon-tree5'),
             'out_bottom': md_math_script(),
         },
@@ -136,13 +136,13 @@ def mycal2__info():
 
 def mycal2(cal_name='',
            _cal_buttons=qhtml(br(
-               callback_button('mycal2', 'Load Code', '__modify', kwargs={'code': 'load'}) +
-               callback_button('mycal2', 'Delete Code', '__modify', kwargs={'cal_name': 'delete'}))),
+               callback_button('mycal2', 'Load Code', 'modify_input', kwargs={'code': 'load'}) +
+               callback_button('mycal2', 'Delete Code', 'modify_input', kwargs={'cal_name': 'delete'}))),
            reference_cals='',
            ai_prompt: qtexta = '',
            _ai_buttons=qhtml(br(
-               callback_button('mycal2', 'New AI Task', '__command', args=['ai_new']) +
-               callback_button('mycal2', 'Send to AI', '__command', args=['ai_send'], spinner=True))),
+               callback_button('mycal2', 'New AI Task', 'command_hook', args=['ai_new']) +
+               callback_button('mycal2', 'Send to AI', 'command_hook', args=['ai_send'], spinner=True))),
            code: qcode = """
 def addlen(x='7 ft',y='8 m'):
     z=Qty(x)+Qty(y)

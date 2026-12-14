@@ -141,7 +141,7 @@ def demo_hook_modify__info():
             'repeat': {'help_inline': 'Whole number. No hook touches it, the button keeps what you typed.'},
         },
         'inserts': {
-            'form_bottom': callback_button('demo_hook_modify', 'Make upper case', '__modify', args=['text']),
+            'form_bottom': callback_button('demo_hook_modify', 'Make upper case', 'modify_input', args=['text']),
         },
     }
 
@@ -170,7 +170,7 @@ def demo_hook_command__info():
             'height': {'help_inline': 'Feet. Make the area more than 100 sq ft and press the button to see a warning.'},
         },
         'inserts': {
-            'form_bottom': callback_button('demo_hook_command', 'Check size', '__command'),
+            'form_bottom': callback_button('demo_hook_command', 'Check size', 'command_hook'),
         },
     }
 

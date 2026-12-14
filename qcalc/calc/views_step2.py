@@ -132,11 +132,11 @@ class QBridge:
         return fargs
 
 
-def q1_step2(request: HtmxHttpRequest, open_func=None):
+def handle_step2_request(request: HtmxHttpRequest, open_func=None):
     """Execute Step2 action on the cached result of a calculator card (output buttons)."""
     if open_func is None:
-        from .views import q1999_func_to_form
-        open_func = q1999_func_to_form
+        from .views import calculator_form_view
+        open_func = calculator_form_view
     data = request.POST if request.method == 'POST' else request.GET
     return step2_run(request, data, (data.get('src_cid', "") or data.get('cid', "")).strip(), open_func)
 

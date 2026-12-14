@@ -238,7 +238,7 @@ def stock_chart__info():
         'schema': {
             'load_csv': {
                 'button': action_spec(
-                    'load',
+                    'load_table',
                     spec={'from': 'data', 'to': 'data', 'url': 'csv_url'},
                     extra={'delimiter': ',', 'quoting': '1'},
                 ),

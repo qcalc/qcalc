@@ -657,7 +657,7 @@
                 }
                 const cid = getCidOf($(this));
                 const extraFieldId = TOK_EXTRA_PREFIX + cid;
-                $("#" + extraFieldId).val(JSON.stringify({"cmd": "resize"}));
+                $("#" + extraFieldId).val(JSON.stringify({"cmd": "resize_table"}));
                 rememberFullscreenTableState(tableId);
                 submitWithFullFormSwap(cid);
             });
@@ -675,7 +675,8 @@
                 setUpdateButtonEnabled(tableId, false);
                 const cid = getCidOf($(this));
                 const extraFieldId = TOK_EXTRA_PREFIX + cid;
-                const extra = JSON.stringify({"cmd": this.innerText});
+                const action = this.innerText === 'Display' ? 'display_table' : 'edit_table';
+                const extra = JSON.stringify({"cmd": action});
                 $("#" + extraFieldId).val(extra);
                 rememberFullscreenTableState(tableId);
                 submitWithFullFormSwap(cid);

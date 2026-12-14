@@ -20,7 +20,7 @@ Inference layers:
    ``return {...}`` keys give output names.
 4. Overrides and hints supplied by the caller always win.
 
-Only the public keys of ``__info()`` (see ``views_info_meta.q1141_read_func_meta``) are generated.
+Only the public keys of ``__info()`` (see ``views_info_meta.read_calculator_metadata``) are generated.
 Internal keys are set by qcalc itself and legacy keys are superseded by ``input_blocks`` /
 ``output_blocks``, so both are refused, including in the ``extra`` hint.
 """

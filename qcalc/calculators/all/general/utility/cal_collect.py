@@ -164,7 +164,7 @@ def cost__info():
                 spec={'rate_domain': 'rate_domain'},
                 source='input',
             ) + action_button(
-                'cost', 'Apply Rates', '__modify',
+                'cost', 'Apply Rates', 'modify_input',
                 args=['items'],
                 kwargs={'items': {'dataset_type': SHARED_RATES_TYPE}},
                 sync_table=True,

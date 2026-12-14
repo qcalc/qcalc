@@ -2,15 +2,22 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import qvars
-from calc import QTemp, QJson, QFav, QCalAlias, QPref, StdJson
+from calc import QTemp, QJson, QFav, QCalAlias, QPref, QInput, QKeep, QMem, QSave, StdJson
 from django.shortcuts import render
 from django.http import HttpResponse, QueryDict, JsonResponse
 from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 import catalog.views
+from .qcatalog.mod_qcals import QCals
 from .qcatalog.mod_ucals import get_uc_list
+from .mod_cutil import get_help_path
 from .mod_mfunc import get_fhelp
-from .views_form_data import *
+from .views_form_data import (
+    build_input_form_schema,
+    load_user_preferences,
+    build_dynamic_form_context,
+)
+from .views_form_actions import process_form_action
 from .mod_layout_dynamic import has_dynamic_layout, QLayoutPlanner
 from .mod_prefs import (
     apply_persistent_request_prefs,
@@ -18,16 +25,19 @@ from .mod_prefs import (
     serialize_persistent_request_prefs,
 )
 from .views_info_meta import (
-    q1141_read_func_meta,
+    read_calculator_metadata,
     refresh_template,
     resolve_static_side,
     _normalize_layout_blocks,
 )
-from .views_result import q1145_result_to_form_schema, q1146_result_transfer
+from .views_result import build_output_form_schema, transfer_calculator_result
 from .views_step2 import cache_step2_io, cache_step2_input, needs_step2_cache, step2_from_form
-from qutil import HtmxHttpRequest, url_to_user_expr, fid2owner
+from qutil import HtmxHttpRequest, url_to_user_expr, fid2owner, user_name
+from qcore import QFile, QEncoderBase
 import qutil as ut
 import json
+import time
+import traceback
 from urllib.parse import parse_qs, urlparse
 from django.conf import settings
 import logging
@@ -75,7 +85,7 @@ def clear_calcs(request: HtmxHttpRequest):
     return render(request, template, {})
 
 
-def q1119_urlpath_to_func_args(request, dictf):
+def resolve_calculator_route(request, dictf):
     kwargs = {}
     sfunc = ''
     fs = request.fs
@@ -95,14 +105,14 @@ def q1119_urlpath_to_func_args(request, dictf):
     if 'fargs' in dictf:
         fs.recall = False
         fs.remember = True
-        fs.default_cmd('load')
+        fs.default_cmd('load_input')
         skip_precheck = True
         kwargs = dictf['fargs']
 
     if 'cmd' in dictf:
         request.fs.default_cmd(dictf['cmd'])
 
-    if not q1129_is_func_authorised(request, sfunc):
+    if not is_calculator_authorized(request, sfunc):
         raise Exception(f'Error (FTFC): Function ({sfunc}) can be run by an Authorised user only.')
 
     faddr = QCals.addr(sfunc)
@@ -128,14 +138,14 @@ def fill_input_data(request, **kwargs):  # not required, not used
     var_record = QInput.get_variant(fname, variant_id, var_owner)
     fargs = var_record.item['input']
     if scope == 'variants':
-        cmd = 'display_var'
-        return q1999_func_to_form(request, fargs=fargs, fname=fname, part="1", variant=variant_id, cmd=cmd)
+        cmd = 'display_variant'
+        return calculator_form_view(request, fargs=fargs, fname=fname, part="1", variant=variant_id, cmd=cmd)
     else:
-        cmd = 'display_xmp'
-        return q1999_func_to_form(request, fargs=fargs, fname=fname, part="1", example=variant_id, cmd=cmd)
+        cmd = 'display_example'
+        return calculator_form_view(request, fargs=fargs, fname=fname, part="1", example=variant_id, cmd=cmd)
 
 
-def q1999_func_to_form(request: HtmxHttpRequest, **dictf):  # main view
+def calculator_form_view(request: HtmxHttpRequest, **dictf):  # main view
     def get_template(part):
         return {
             '0': 'gen-calculator.html',  # full page e.g. browser url
@@ -152,15 +162,16 @@ def q1999_func_to_form(request: HtmxHttpRequest, **dictf):  # main view
         part = request.GET.get('part', dictf.get('part', '2'))
 
     try:
-        q1199_func_to_form_common(request, **dictf)
-        if request.fs.cmd == 'step2':
-            return step2_from_form(request, q1999_func_to_form)
+        prepare_calculator_request(request, **dictf)
+        if request.fs.cmd == 'run_step':
+            return step2_from_form(request, calculator_form_view)
 
         # Ordinary POST → output only.
         # Structural POST → re-render the requested form/calculator part.
         structural = (
             request.fs.cmd in {
-            'load', 'resize', 'edit', 'display', '__modify',
+            'load_input', 'load_table', 'resize_table', 'edit_table',
+            'display_table', 'modify_input',
         }
             or request.headers.get('X-QCalc-Structural-Cmd') == '1'
             or request.POST.get('qcalc_structural_cmd') == '1'
@@ -178,21 +189,21 @@ def q1999_func_to_form(request: HtmxHttpRequest, **dictf):  # main view
         else:
             template = get_template(part)
 
-        return q1_render(request, template, request.context)
+        return render_calculator_template(request, template, request.context)
     except Exception as e:
-        return q1_render_status(request, str(e), part)
+        return render_status_message(request, str(e), part)
 
 
-def q1_func_to_form_core(request: HtmxHttpRequest, **dictf):  # main view
+def calculator_core_view(request: HtmxHttpRequest, **dictf):  # main view
     template = 'gen-calculator-core.html'
     try:
-        q1199_func_to_form_common(request, **dictf)
-        return q1_render(request, template, request.context)
+        prepare_calculator_request(request, **dictf)
+        return render_calculator_template(request, template, request.context)
     except Exception as e:
-        return q1_render_status(request, str(e))
+        return render_status_message(request, str(e))
 
 
-def q1129_is_func_authorised(request: HtmxHttpRequest, sfunc):
+def is_calculator_authorized(request: HtmxHttpRequest, sfunc):
     node = QCals.calc_root.get_node_by_id(sfunc)
     if sfunc in QCals.qc_user_list:
         return True
@@ -206,8 +217,8 @@ def q1129_is_func_authorised(request: HtmxHttpRequest, sfunc):
         return True
 
 
-def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
-    ut.q1139_request_init(request)
+def prepare_calculator_request(request: HtmxHttpRequest, **dictf):  # main view
+    ut.initialize_qcalc_request(request)
 
     cid = ''
     input_id: int = 0
@@ -227,7 +238,7 @@ def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
             variant = example
             var_owner = '?'  # wait to determine
 
-        execute = request.GET.get('run')
+        execute = request.GET.get('action')
         # printable mode parameter: 'layout' (default) or 'flat'
         request.print_mode = (request.GET.get('print') or '').strip().lower() if request.method == 'GET' else ''
     elif request.method == 'POST':
@@ -245,10 +256,10 @@ def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
 
     variant = int(variant)
     request.fs.variant = variant
-    request.token = token  # required to check authorization inside q1119_urlpath_to_func_args()
-    if execute is not None: request.fs.default_cmd('run')
+    request.token = token  # required to check authorization inside resolve_calculator_route()
+    if execute == 'calculate': request.fs.default_cmd('calculate')
 
-    sfunc, url_kwargs = q1119_urlpath_to_func_args(request, dictf)
+    sfunc, url_kwargs = resolve_calculator_route(request, dictf)
 
     if token == '' and var_owner == '?':  # determine var_owner now
         if '-' in sfunc:
@@ -297,56 +308,12 @@ def q1199_func_to_form_common(request: HtmxHttpRequest, **dictf):  # main view
             raise Exception(f"Error (FTFC): Incorrect Variant ({variant}) or Variant Owner {var_owner}")
 
     request.fs.input_id = input_id
-    q11441a_get_user_pref(request)
+    load_user_preferences(request)
     request.times['common starts'] = time.time()
 
     try:
-        q1149_func_to_form_context(request, sfunc, cid, var_url_kwargs)
-        # propagate print mode into context and json_doc.info for templates
-        request.context['print_mode'] = getattr(request, 'print_mode', '')
-        try:
-            if hasattr(request, 'json_doc') and isinstance(request.json_doc, dict):
-                request.json_doc.setdefault('info', {})['print_mode'] = getattr(request, 'print_mode', '')
-        except Exception:
-            pass
-
-        # Server-side flat printable view: prefer static (non-dynamic) tb layout
-        if getattr(request, 'print_mode', '') == 'flat':
-            try:
-                info = request.json_doc.setdefault('info', {})
-                # Force top-to-bottom preference for reading order
-                info['layout'] = 'tb'
-                # Single column on both sides for the flat printable view
-                info['input_columns'] = 1
-                info['output_columns'] = 1
-                # Empty block lists ensure has_dynamic_layout() is False
-                info['input_blocks'] = []
-                info['output_blocks'] = []
-                # Ensure simple split keys include all fields (static templates rely on inp1/out1)
-                info['inp1'] = '*'
-                info['out1'] = '*'
-                # Flag for client-side Tabulator initializers to render all rows
-                info['tabulator_print_all'] = True
-                request.context['tabulator_print_all'] = True
-
-                # Render with the static top-to-bottom template unless the layout is dynamic.
-                info['template'] = 'dynamic' if has_dynamic_layout(info) else 'tb'
-
-                # Ensure any already-built context entries reflect the modified info
-                try:
-                    if isinstance(request.context.get('input'), dict):
-                        doc = request.context['input'].get('doc')
-                        if isinstance(doc, dict):
-                            doc['info'] = info
-                    if isinstance(request.context.get('output'), dict):
-                        doc = request.context['output'].get('doc')
-                        if isinstance(doc, dict):
-                            doc['info'] = info
-                except Exception:
-                    pass
-            except Exception:
-                # Keep minimal failure surface: do nothing if any step fails
-                pass
+        run_calculator_lifecycle(request, sfunc, cid, var_url_kwargs)
+        prepare_calculator_render_context(request)
     except Exception as e:
         request.fs.mark_failed()
         if settings.DEBUG:
@@ -370,32 +337,32 @@ def jcache(_request: HtmxHttpRequest):
     return JsonResponse({'stat': QJson.json_cache_stat, 'jcache': QJson.json_cache})
 
 
-def q2_open_func(request: HtmxHttpRequest, json_str: str, part='1'):
+def render_opened_calculator(request: HtmxHttpRequest, json_str: str, part='1'):
     json_data = json.loads(json_str)
     try:
         sfname = json_data['function']
         ff = QCals.quick_find_func(sfname)
         if ff is not None:
             fargs = json_data['input']
-            return q1999_func_to_form(request, fname=ff, fargs=fargs, part=part)
+            return calculator_form_view(request, fname=ff, fargs=fargs, part=part)
         else:
             return seek_cal_help(request, sfname, part)
     except Exception as e:
-        return q1_render_status(request, str(e), part)
+        return render_status_message(request, str(e), part)
 
 
-def q1_open_func(request: HtmxHttpRequest):
+def open_calculator_input_view(request: HtmxHttpRequest):
     json_str = request.GET.get('json', '')
     if json_str:
         part = request.GET.get('part', '0')
-        return q2_open_func(request, json_str, part)
+        return render_opened_calculator(request, json_str, part)
 
     qf = QFile.from_request(request, 'io')
     if qf:
         json_str = qf.text()
-        return q2_open_func(request, json_str)
+        return render_opened_calculator(request, json_str)
     else:
-        return q1_render_status(request, 'Error (OPENF): Browse and select a calculator input file first')
+        return render_status_message(request, 'Error (OPENF): Browse and select a calculator input file first')
 
 
 def seek_cal_help(request, sfname, part="1"):
@@ -413,7 +380,7 @@ def seek_help(request, sname, scope='cx', idonly=False, part="1"):
     return catalog.views.search_catalog(request, scope, idonly)
 
 
-def q1_render(request, template, context):
+def render_calculator_template(request, template, context):
     request.times['render starts'] = time.time()
     try:
         ret = render(request, template, context)
@@ -425,11 +392,11 @@ def q1_render(request, template, context):
     return ret
 
 
-def q1_render_status(request: HtmxHttpRequest, msg: str, part='1'):
+def render_status_message(request: HtmxHttpRequest, msg: str, part='1'):
     return ut.show_modal(request, "", msg, part)
 
 
-def q1_add_func(request: HtmxHttpRequest):
+def add_calculator_view(request: HtmxHttpRequest):
     if request.method == 'POST':
         request.GET = QueryDict(mutable=True)
         for key in ('fname', 'path', 'fargs'):
@@ -459,22 +426,22 @@ def q1_add_func(request: HtmxHttpRequest):
             if ff is not None:
                 args = request.GET.get('fargs', "").strip()
                 if len(args) == 0:
-                    return q1999_func_to_form(request, fname=ff, part='1')
+                    return calculator_form_view(request, fname=ff, part='1')
                 else:
-                    return q1999_func_to_form(request, fname=ff, fargs=json.loads(args), part='1')
+                    return calculator_form_view(request, fname=ff, fargs=json.loads(args), part='1')
             else:
                 return seek_cal_help(request, sfname, part='1')
         elif len(spath) != 0:
             # | path func name remains case-sensitive
-            return q1999_func_to_form(request, path=spath, part='1')
+            return calculator_form_view(request, path=spath, part='1')
         else:
             return seek_cal_help(request, sfname, part='1')
     except Exception as e:
         return ut.show_modal(request, "Add Calculator", f'Error (AF): {e}')
 
 
-def q1_add_func_help(request: HtmxHttpRequest, **kwargs):
-    ut.q1139_request_init(request)
+def calculator_help_view(request: HtmxHttpRequest, **kwargs):
+    ut.initialize_qcalc_request(request)
     request.is_public = True
     request.token = request.token or request.GET.get('token', '')
 
@@ -482,7 +449,7 @@ def q1_add_func_help(request: HtmxHttpRequest, **kwargs):
     template = 'calculator-help-partial.html'
 
     try:
-        context = q1141_read_func_meta(func_id)
+        context = read_calculator_metadata(func_id)
         dyn_html = ''
         context['dyn_html'] = dyn_html
         help_path = get_help_path(func_id)
@@ -502,22 +469,30 @@ def q1_add_func_help(request: HtmxHttpRequest, **kwargs):
             context['editable'] = help_exists and help_path.suffix == '.html'
             context['createable'] = not help_exists
     except Exception as e:
-        logger.error(f">>> AFH: Unexpected error in q1_add_func_help for function '{func_id}': {e}")
+        logger.error(f">>> AFH: Unexpected error in calculator_help_view for function '{func_id}': {e}")
         return ut.show_modal("", f"The function '{func_id}' not be found.")
     context["help_path"] = help_path.as_posix()
     return ut.get_page(request, template, context, page=f'{func_id}_help', as_card=True)
 
 
-def q1_run_func(request: HtmxHttpRequest, **dictf):
-    # ut.q1139_request_init(request) # | called inside q1199_func_to_form_common
+def run_calculator_json_view(request: HtmxHttpRequest, **dictf):
+    # ut.initialize_qcalc_request(request) # | called inside prepare_calculator_request
     dictf.update({'cmd': 'save_io'})  # | or 'save'
-    q1199_func_to_form_common(request, **dictf)
+    prepare_calculator_request(request, **dictf)
     result = QSave.getp()
     return JsonResponse(result, encoder=QEncoderBase)
 
 
-def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_kwargs):
-    """Coordinate the calculator request lifecycle."""
+def run_calculator_lifecycle(request: HtmxHttpRequest, func_id, cid, var_url_kwargs):
+    """Coordinate the calculator lifecycle.
+
+    ```mermaid
+    flowchart LR
+        input[Build input] --> action[Process action]
+        action -->|run_step| handoff[Return to Step2]
+        action -->|continue| output[Build output]
+    ```
+    """
 
     phase_build_input(request, func_id, cid, var_url_kwargs)
 
@@ -531,12 +506,45 @@ def q1149_func_to_form_context(request: HtmxHttpRequest, func_id, cid, var_url_k
     phase_build_output(request, func_id, cid, result)
 
 
+def prepare_calculator_render_context(request: HtmxHttpRequest):
+    """Apply render-only print settings after the calculator lifecycle has built its contexts."""
+    print_mode = getattr(request, 'print_mode', '')
+    request.context['print_mode'] = print_mode
+    request.json_doc.setdefault('info', {})['print_mode'] = print_mode
+
+    if print_mode != 'flat':
+        return
+
+    info = request.json_doc['info']
+    info.update({
+        'layout': 'tb',
+        'input_columns': 1,
+        'output_columns': 1,
+        'input_blocks': [],
+        'output_blocks': [],
+        'inp1': '*',
+        'out1': '*',
+        'tabulator_print_all': True,
+    })
+    request.context['tabulator_print_all'] = True
+
+    # Static top-to-bottom layout is preferred for printing.
+    info['template'] = 'dynamic' if has_dynamic_layout(info) else 'tb'
+
+    for section in ('input', 'output'):
+        section_context = request.context.get(section)
+        if isinstance(section_context, dict):
+            doc = section_context.get('doc')
+            if isinstance(doc, dict):
+                doc['info'] = info
+
+
 def phase_build_input(request, func_id, cid, var_url_kwargs):
     """Phase 1: Load metadata and build the input form."""
 
     func_addr = QCals.addr(func_id)
 
-    request.json_doc = q1141_read_func_meta(func_id)
+    request.json_doc = read_calculator_metadata(func_id)
     request.json_doc['info']['help'] = get_fhelp(func_id)
     request.json_doc['info']['inp1'] = ut.specified_args(func_addr, request.json_doc['info']['inp1'], empty_spec='')
     request.json_doc['info']['input_blocks'] = _normalize_layout_blocks(
@@ -549,14 +557,14 @@ def phase_build_input(request, func_id, cid, var_url_kwargs):
             ut.specified_args(func_addr, '*', empty_spec=''),
         )
 
-    q11429_func_to_form_schema(request, func_addr, func_id, cid, var_url_kwargs)
+    build_input_form_schema(request, func_addr, func_id, cid, var_url_kwargs)
     apply_effective_prefs(request)
 
-    request.context['input'] = q11469_form_data_create_dynaform_and_fill(
+    request.context['input'] = build_dynamic_form_context(
         request,
-        request.json_schema,
-        request.json_data,
-        request.json_s2f,
+        request.input_form.schema,
+        request.input_form.data,
+        request.input_form.schema_to_function,
         request.json_doc,
         cid, 0)
 
@@ -567,9 +575,9 @@ def phase_build_input(request, func_id, cid, var_url_kwargs):
 def phase_process_action(request, func_id, cid):
     """Phase 2: Validate input and process the requested action."""
 
-    result = q11449_form_data_postprocess_and_run(request, func_id)
+    result = process_form_action(request, func_id)
 
-    if request.fs.cmd == 'step2':
+    if request.fs.cmd == 'run_step':
         request.step2_status = result
 
         if request.fs.success:
@@ -589,7 +597,7 @@ def phase_build_output(request, func_id, cid, result):
 
     proper_dict = request.json_doc['info']['proper']
 
-    q1145_result_to_form_schema(
+    build_output_form_schema(
         request, func_id, cid, result, proper_dict
     )
 
@@ -597,7 +605,7 @@ def phase_build_output(request, func_id, cid, result):
         'function': func_id,
         'input': request.json_d4f,
         'output': request.ojson_d4f,
-        'status': request.ojson_doc,
+        'status': request.output_form.doc,
     }
 
     if request.fs.cmd == 'save_io':
@@ -605,7 +613,7 @@ def phase_build_output(request, func_id, cid, result):
         QSave.setp(io_dict)
 
     if (
-        request.fs.cmd == ''
+        request.fs.cmd == 'calculate'
         and request.POST
         and needs_step2_cache(request.json_doc['info'])
     ):
@@ -613,20 +621,20 @@ def phase_build_output(request, func_id, cid, result):
             cid, func_id, request.json_d4f, request.ojson_d4f
         )
 
-    q1146_result_transfer(request, func_id)
+    transfer_calculator_result(request, func_id)
 
     if settings.DEBUG:
         qvars.last_dump = ut.request_dump(request)
 
-    request.ojson_doc['name'] = func_id
-    request.ojson_doc.update({'info': {'proper': proper_dict}})
+    request.output_form.doc['name'] = func_id
+    request.output_form.doc.update({'info': {'proper': proper_dict}})
 
-    request.context['output'] = q11469_form_data_create_dynaform_and_fill(
+    request.context['output'] = build_dynamic_form_context(
         request,
-        request.ojson_schema,
-        request.ojson_data,
+        request.output_form.schema,
+        request.output_form.data,
         None,
-        request.ojson_doc,
+        request.output_form.doc,
         cid,
         1,
     )
@@ -704,7 +712,7 @@ def get_file(request, sfunc, sfld, value):
 
 def add_to_cart(request):
     keep = request.GET.get('keep', None)
-    ut.q1139_request_init(request)
+    ut.initialize_qcalc_request(request)
     cnt = 0
     if keep:
         cnt = QKeep.getp1('count', 0) + 1

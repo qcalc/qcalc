@@ -4,17 +4,17 @@
 {% for var in qryset %}
   <div style="display:flex">
     {% if var.is_shared %}
-      {% concat "/calc/" var.item_id "/?token=" var.access_token "&run" as cal_url %}
+      {% concat "/calc/" var.item_id "/?token=" var.access_token "&action=calculate" as cal_url %}
       {% concat cal_url "&part=1" as get_url %}
       <a href="{{cal_url}}" class="btn" hx-get="{{get_url}}"
          hx-target="closest .calc" hx-swap="afterend"><i class="icon-share4"></i></a>
     {% elif scope == 'examples' %}
-      {% concat "/calc/" var.item_id "/?example=" var.variant_id "&run" as cal_url %}
+      {% concat "/calc/" var.item_id "/?example=" var.variant_id "&action=calculate" as cal_url %}
       {% concat cal_url "&part=1" as get_url %}
       <a href="{{cal_url}}" class="btn" hx-get="{{get_url}}"
          hx-target="closest .calc" hx-swap="afterend"><i class="icon-share4"></i></a>
     {% else %}
-      {% concat "/calc/" var.item_id "/?variant=" var.variant_id "&var_owner=" request.user.username  "&run" as cal_url %}
+      {% concat "/calc/" var.item_id "/?variant=" var.variant_id "&var_owner=" request.user.username  "&action=calculate" as cal_url %}
       {% concat cal_url "&part=1" as get_url %}
       <a href="{{cal_url}}" class="btn" hx-get="{{get_url}}"
          hx-target="closest .calc" hx-swap="afterend"><i class="icon-plus-circle2"></i></a>

@@ -63,7 +63,7 @@ def api_view(*methods):
                 # | calculators read the user and per-request state through the thread-bound request
                 request.user = key.user
                 request.api_key = key
-                ut.q1139_request_init(request)
+                ut.initialize_qcalc_request(request)
                 return view(request, *args, **kwargs)
             except ApiError as e:
                 return _error_response(e)

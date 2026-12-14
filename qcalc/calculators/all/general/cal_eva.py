@@ -22,7 +22,7 @@ def eva__info():
         'interactive': False,
         'kins': 'mycal, mycal2, ai_chat',
         'inserts': {
-            'form_top': callback_button('eva', 'Format Code', '__modify', kwargs={'code': 'format'})
+            'form_top': callback_button('eva', 'Format Code', 'modify_input', kwargs={'code': 'format'})
         },
         'layout': 'tb',
     }

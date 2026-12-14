@@ -107,7 +107,7 @@ def _step2_into_inserts(info, func_id):
     info['inserts'] = inserts
 
 
-def q1141_read_func_meta(func_id, scope='qpots'):
+def read_calculator_metadata(func_id, scope='qpots'):
     json_doc = {}
     json_doc['help'] = 'y' if get_help_path(func_id).exists() else 'nohelp.html'  # internal
     json_doc['clean'] = False  # if form has clean_data or not # internal

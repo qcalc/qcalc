@@ -10,7 +10,7 @@ from django.shortcuts import render
 
 import qvars
 from .mod_basic import nzs
-from .mod_formstate import FormState
+from .mod_formstate import FormFlowState, InputFormState, OutputFormState
 from django.http import Http404
 import hashlib
 import logging
@@ -27,18 +27,10 @@ class HtmxHttpRequest(HttpRequest):
     htmx: HtmxDetails
     pref: dict
     context: dict
-    json_schema: list[dict]
-    json_data: dict  # data for schema e.g.  'gold':10, 'gold_part_uom': 'vori',
-    # 'gold_2_part': 8, 'gold_2_part_uom': 'anna'
     json_doc: dict
-    json_s2f: dict  # schema to form (e.g. gold, gold_part_uom, gold_2_part, gold_2_part_uom)
     json_d4f: dict  # data for function (e.g. '10 vori, 8 anna')
-    json_c4f: dict  # count of fields per function argument, used for layout purpose
-
-    ojson_schema: list
-    ojson_data: dict
-    ojson_data_type: list
-    ojson_doc: dict
+    input_form: InputFormState
+    output_form: OutputFormState
 
     ojson_d4f: dict
     ojson_keep_dumps: str
@@ -46,7 +38,7 @@ class HtmxHttpRequest(HttpRequest):
     is_public: bool
     token: str
     token_state: bool
-    fs: FormState
+    fs: FormFlowState
     times = []
     ufunc_dict: dict = {}
 
@@ -69,22 +61,15 @@ def create_session_once_per_session(request):
         new_session(request)
 
 
-def q1139_request_init(request: HtmxHttpRequest):
+def initialize_qcalc_request(request: HtmxHttpRequest):
     request.pref = {}  # effective preferences, resolved by calc.mod_prefs.resolve_effective_prefs
     request.session_pref = {}  # session level: user's saved defaults
     request.req_pref = {}  # request level: values posted by the page
     request.context = {}
-    request.json_schema = []
-    request.json_data = {}
     request.json_doc = {}
-    request.json_s2f = []
-    request.json_c4f = {}
+    request.input_form = InputFormState()
+    request.output_form = OutputFormState()
     request.json_d4f = {}
-
-    request.ojson_schema = []
-    request.ojson_data = {}
-    request.ojson_data_type = []
-    request.ojson_doc = {}
 
     request.ojson_d4f = {}
     request.ojson_keep_dumps = '{}'
@@ -98,7 +83,7 @@ def q1139_request_init(request: HtmxHttpRequest):
     request.embed = False
     request.print_mode = ''  # | '' (normal layout) or set from ?print= on a GET
 
-    request.fs = FormState.from_request(request)  # | state of the form flow: cmd, extra, success, recall, variant ...
+    request.fs = FormFlowState.from_request(request)  # | state of the form flow: cmd, extra, success, recall, variant ...
     request.fs.var_owner = qvars.super_user.username
 
     request.json_doc['fxpr'] = ''
@@ -113,15 +98,15 @@ def request_dump(request: HtmxHttpRequest):
         'fs': request.fs,
         'pref': request.session.get("pref", None),
         'mem': request.session.get("mem", None),
-        'json_schema': request.json_schema,
-        'json_data': request.json_data,
+        'json_schema': request.input_form.schema,
+        'json_data': request.input_form.data,
         'json_doc': request.json_doc,
-        'json_s2f': request.json_s2f,
-        'json_c4f': request.json_c4f,
+        'json_s2f': request.input_form.schema_to_function,
+        'json_c4f': request.input_form.composite_to_function,
         'json_d4f': request.json_d4f,
-        'ojson_data': request.ojson_data,
-        'ojson_data_type': request.ojson_data_type,
-        'ojson_doc': request.ojson_doc,
+        'ojson_data': request.output_form.data,
+        'ojson_data_type': request.output_form.data_type,
+        'ojson_doc': request.output_form.doc,
         'ojson_d4f': request.ojson_d4f,
         'ojson_keep_dumps': request.ojson_keep_dumps,
         'times': request.times,

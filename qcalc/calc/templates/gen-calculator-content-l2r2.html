@@ -154,7 +154,7 @@
     <div class="col">
       {% load qfilter %}
 <div id="output-part-{{ input.cid }}" class="row outpart">
-{% if request.method == 'POST' or request.fs.cmd == 'run' or output.doc.message_only %}
+{% if request.method == 'POST' or request.fs.cmd == 'calculate' or output.doc.message_only %}
 <div class="col section-output1 io">
 
   {% if output.doc.message_only %}

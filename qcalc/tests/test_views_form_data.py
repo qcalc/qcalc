@@ -5,26 +5,27 @@
 from types import SimpleNamespace
 
 import qsett
-
 qsett.init()
 
 import json
-
 import pandas as pd
 import pytest
 
+import calc.views_form_actions as vfa
 import calc.views_form_data as vfd
+from  calc.views_form_posted import get_quantity_unit_fields
 from calc.views_form_data import (
-    _has_large_dataframe,
-    q11426_form_data_qty_unit_fields,
-    q11440b_get_saved_io,
-    q11441_data_for_function,
-    q11442_func_call_by_name,
-    q11449_form_data_postprocess_and_run,
+    saved_io_response,
     schema_type_initial_class,
 )
+from calc.views_form_actions import (
+    _has_large_dataframe,
+    build_calculator_arguments,
+    execute_calculator,
+    process_form_action,
+)
 from qcore import qerror, qinfo, qwarn
-from qutil import FormState
+from qutil import FormFlowState, InputFormState
 
 
 # large dataframe guard -------------------------------------------------------------------------------------------
@@ -84,9 +85,9 @@ def test_unit_fields_of_a_quantity_are_found_by_name():
         {'name': 'masses' + vfd.TOK_UOM, 'type': 'uom'},  # | other field that merely starts with the name
         {'name': 'mass_other', 'type': 'text'},
     ]
-    request = SimpleNamespace(json_schema=schema)
+    request = SimpleNamespace(input_form=InputFormState(schema=schema))
 
-    names = [f['name'] for f in q11426_form_data_qty_unit_fields(request, 'mass')]
+    names = [f['name'] for f in get_quantity_unit_fields(request, 'mass')]
 
     assert 'mass' + vfd.TOK_UOM in names
     assert 'mass' + vfd.TOK_INDEX_SEP + '2' + vfd.TOK_PART_UOM in names
@@ -95,21 +96,25 @@ def test_unit_fields_of_a_quantity_are_found_by_name():
 
 
 def test_a_field_without_unit_fields_gives_an_empty_list():
-    request = SimpleNamespace(json_schema=[{'name': 'a', 'type': 'text'}])
+    request = SimpleNamespace(input_form=InputFormState(schema=[{'name': 'a', 'type': 'text'}]))
 
-    assert q11426_form_data_qty_unit_fields(request, 'a') == []
+    assert get_quantity_unit_fields(request, 'a') == []
 
 
 # data for function -----------------------------------------------------------------------------------------------
 
 def _d4f_request(data, s2f, schema=None):
-    return SimpleNamespace(json_data=data, json_s2f=s2f, json_schema=schema or [{'type': s['type']} for s in s2f])
+    return SimpleNamespace(input_form=InputFormState(
+        data=data,
+        schema_to_function=s2f,
+        schema=schema or [{'type': s['type']} for s in s2f],
+    ))
 
 
 def test_plain_fields_are_copied_to_the_function_data():
     request = _d4f_request({'a': 1, 'b': 'x'}, [{'type': ''}, {'type': ''}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'a': 1, 'b': 'x'}
 
@@ -117,7 +122,7 @@ def test_plain_fields_are_copied_to_the_function_data():
 def test_a_quantity_is_joined_with_its_unit():
     request = _d4f_request({'mass': 3, 'mass_uom': 'kg'}, [{'type': 'qty', 'parts': 1}, {'type': 'uom'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'mass': '3 kg'}
 
@@ -127,7 +132,7 @@ def test_a_multi_part_quantity_is_joined_in_all_parts():
     s2f = [{'type': 'qty', 'parts': 2}, {'type': 'uom'}, {'type': 'qty'}, {'type': 'uom'}]
     request = _d4f_request(data, s2f)
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'t': '1 hr, 30 min'}
 
@@ -135,7 +140,7 @@ def test_a_multi_part_quantity_is_joined_in_all_parts():
 def test_a_composite_quantity_is_joined_pair_by_pair():
     request = _d4f_request({'q': [1, 'm', 2, 'cm']}, [{'type': 'c'}], schema=[{'type': 'qty'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'q': '1 m, 2 cm'}
 
@@ -146,7 +151,7 @@ def test_list_items_are_gathered_under_the_list_name():
     s2f = [{'type': 'qlist'}, {'type': 'x'}, {'type': 'x'}, {'type': ''}]
     request = _d4f_request(data, s2f)
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'items': [1, 2, 3], 'after': 'x'}
 
@@ -155,7 +160,7 @@ def test_a_table_json_text_becomes_a_dataframe():
     payload = json.dumps({'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]})
     request = _d4f_request({'t': payload}, [{'type': 'table'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     df = request.json_d4f['t']
     assert list(df.columns) == ['a', 'b']
@@ -166,7 +171,7 @@ def test_a_dataframe_is_kept_as_it_is():
     df = pd.DataFrame({'a': [1]})
     request = _d4f_request({'t': df}, [{'type': 'table'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f['t'] is df
 
@@ -175,7 +180,7 @@ def test_a_dataframe_is_kept_as_it_is():
 def test_an_empty_or_invalid_table_text_becomes_an_empty_dataframe(value):
     request = _d4f_request({'t': value}, [{'type': 'table'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f['t'].empty
 
@@ -183,7 +188,7 @@ def test_an_empty_or_invalid_table_text_becomes_an_empty_dataframe(value):
 def test_a_missing_table_stays_none():
     request = _d4f_request({'t': None}, [{'type': 'table'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f['t'] is None
 
@@ -192,7 +197,7 @@ def test_a_qtbl_stays_a_plain_dict():
     table = {'columns': ['a'], 'data': [[1]]}
     request = _d4f_request({'t': json.dumps(table), 'u': table, 'v': None}, [{'type': 'tbl'}] * 3)
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f['t'] == table
     assert request.json_d4f['u'] is table
@@ -203,7 +208,7 @@ def test_a_key_value_table_becomes_a_dict_and_blank_rows_are_dropped():
     table = {'columns': ['Key', 'Value'], 'data': [['a', 1], ['', ''], ['b', 'x']]}
     request = _d4f_request({'m': json.dumps(table), 'n': None}, [{'type': 'map'}] * 2)
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'m': {'a': 1, 'b': 'x'}, 'n': None}
 
@@ -212,14 +217,14 @@ def test_a_key_value_row_without_a_key_is_an_error():
     request = _d4f_request({'m': {'columns': ['Key', 'Value'], 'data': [['', 5]]}}, [{'type': 'map'}])
 
     with pytest.raises(ValueError, match='needs a key'):
-        q11441_data_for_function(request)
+        build_calculator_arguments(request)
 
 
 @pytest.mark.parametrize('value', ['', 'null', 'bad json', '[1, 2]'])
 def test_an_empty_invalid_or_non_dict_qtbl_text_becomes_an_empty_table_dict(value):
     request = _d4f_request({'t': value}, [{'type': 'tbl'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f['t'] == {'columns': [], 'data': []}
 
@@ -227,7 +232,7 @@ def test_an_empty_invalid_or_non_dict_qtbl_text_becomes_an_empty_table_dict(valu
 def test_file_fields_are_passed_on_and_unknown_types_are_omitted():
     request = _d4f_request({'f': 'file-obj', 'i': 'img-obj', 'z': 1}, [{'type': 'file'}, {'type': 'image'}, {'type': 'zzz'}])
 
-    q11441_data_for_function(request)
+    build_calculator_arguments(request)
 
     assert request.json_d4f == {'f': 'file-obj', 'i': 'img-obj'}
 
@@ -243,9 +248,9 @@ def _post_request(cmd='', method='POST', clean=True, data=None, info=None, **ext
     base_info = {'related': {}, 'xpr': False, 'url': False, 'loop': False}
     base_info.update(info or {})
     request = SimpleNamespace(
-        method=method, fs=FormState(cmd=cmd), FILES={},
+        method=method, fs=FormFlowState(cmd=cmd or ('calculate' if method == 'POST' else '')), FILES={},
         json_doc={'clean': clean, 'info': base_info},
-        json_data={}, json_schema=[], json_d4f={},
+        input_form=InputFormState(), json_d4f={},
         context={'input': {'data': data if data is not None else {}, 'form': None}},
         pref={}, token=None, token_state=False, times={})
     for key, value in extra.items():
@@ -257,7 +262,7 @@ def test_an_invalid_post_reports_the_form_errors_and_fails():
     request = _post_request(clean=False)
     request.context['input']['form'] = _Form({'a': ['Required'], '__all__': ['Bad combination']})
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert result.startswith('Error (VLD): Input validation failed: ')
     assert 'a: Required' in result
@@ -266,9 +271,9 @@ def test_an_invalid_post_reports_the_form_errors_and_fails():
 
 
 def test_an_invalid_post_without_form_errors_gets_the_generic_message():
-    request = _post_request(cmd='run', clean=False)
+    request = _post_request(cmd='calculate', clean=False)
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert result == 'Error (VLD): Input validation failed. Please review the highlighted input fields.'
     assert request.fs.success is False
@@ -277,7 +282,7 @@ def test_an_invalid_post_without_form_errors_gets_the_generic_message():
 def test_a_get_without_command_does_nothing():
     request = _post_request(method='GET', clean=False)
 
-    assert q11449_form_data_postprocess_and_run(request, 'f') == ''
+    assert process_form_action(request, 'f') == ''
     assert request.fs.success is True
 
 
@@ -288,13 +293,13 @@ def test_a_clean_post_without_command_runs_the_function(monkeypatch):
         calls.append((func_id, dict(arg_dict)))
         return arg_dict, 'RESULT'
 
-    monkeypatch.setattr(vfd, 'q11442_func_call_by_name', fake_call)
-    monkeypatch.setattr(vfd, 'user_name', lambda request: 'tester')
-    monkeypatch.setattr(vfd, 'user_ip', lambda request: '127.0.0.1')
+    monkeypatch.setattr(vfa, 'execute_calculator', fake_call)
+    monkeypatch.setattr(vfa, 'user_name', lambda request: 'tester')
+    monkeypatch.setattr(vfa, 'user_ip', lambda request: '127.0.0.1')
     request = _post_request(data={'a': 1})
-    request.json_s2f = [{'type': ''}]
+    request.input_form.schema_to_function = [{'type': ''}]
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert result == 'RESULT'
     assert calls == [('f', {'a': 1})]
@@ -304,24 +309,24 @@ def test_a_clean_post_without_command_runs_the_function(monkeypatch):
 
 def test_the_related_fields_take_the_cleaned_values():
     request = _post_request(
-        cmd='open', data={'a': 5}, info={'related': {'r': {'fields': {'a': None}}}})
+        cmd='open_input', data={'a': 5}, info={'related': {'r': {'fields': {'a': None}}}})
 
-    q11449_form_data_postprocess_and_run(request, 'f')
+    process_form_action(request, 'f')
 
     assert request.json_doc['info']['related']['r']['fields']['a'] == 5
 
 
 @pytest.mark.parametrize('cmd,text', [
-    ('open', 'Input data is entered from file'),
-    ('display_var', 'Input data is entered from variant'),
-    ('display_xmp', 'Input data is entered from example'),
-    ('__modify', 'Input section updated'),
+    ('open_input', 'Input data is entered from file'),
+    ('display_variant', 'Input data is entered from variant'),
+    ('display_example', 'Input data is entered from example'),
+    ('modify_input', 'Input section updated'),
     ('unknown', 'Input section updated'),
 ])
 def test_informational_commands_return_an_info_message(cmd, text):
     request = _post_request(cmd=cmd)
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert isinstance(result, qinfo)
     assert text in str(result)
@@ -329,22 +334,22 @@ def test_informational_commands_return_an_info_message(cmd, text):
 
 def test_modify_returns_the_message_of_the_hook():
     message = qwarn('check the value')
-    request = _post_request(cmd='__modify', _modify_message=message)
+    request = _post_request(cmd='modify_input', _modify_message=message)
 
-    assert q11449_form_data_postprocess_and_run(request, 'f') is message
+    assert process_form_action(request, 'f') is message
 
 
 def test_a_reload_trigger_reports_nothing():
-    request = _post_request(cmd='__modify')
+    request = _post_request(cmd='modify_input')
     request.fs.extra = {'reload': True}
 
-    assert q11449_form_data_postprocess_and_run(request, 'f') == ''
+    assert process_form_action(request, 'f') == ''
 
 
 def test_a_post_that_is_not_clean_fails_the_request_even_for_modify():
-    request = _post_request(cmd='__modify', clean=False)
+    request = _post_request(cmd='modify_input', clean=False)
 
-    q11449_form_data_postprocess_and_run(request, 'f')
+    process_form_action(request, 'f')
 
     assert request.fs.success is False
 
@@ -354,13 +359,57 @@ def test_save_input_stores_the_input_for_download(monkeypatch):
     monkeypatch.setattr(vfd.QSave, 'clear', lambda: saved.clear())
     monkeypatch.setattr(vfd.QSave, 'setp', lambda value: saved.update(value))
     request = _post_request(cmd='save_input', data={'a': 1})
-    request.json_data = {'a': 1}
-    request.json_s2f = [{'type': ''}]
+    request.input_form.data = {'a': 1}
+    request.input_form.schema_to_function = [{'type': ''}]
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert saved == {'function': 'f', 'input': {'a': 1}}
     assert isinstance(result, qinfo)
+
+
+def test_saving_an_owned_variant_updates_that_variant(monkeypatch):
+    saved = []
+    monkeypatch.setattr(vfa, 'user_name', lambda request: 'tester')
+    monkeypatch.setattr(vfa, 'is_loggedin', lambda request: False)
+    monkeypatch.setattr(vfa.QInput, 'set_variant', lambda *args: saved.append(args) or 7)
+    request = _post_request(cmd='save_variant', data={'a': 1})
+    request.input_form.schema_to_function = [{'type': ''}]
+    request.fs.variant = 7
+    request.fs.var_owner = 'tester'
+    request.fs.var_title = 'My variant'
+
+    result = process_form_action(request, 'f')
+
+    assert saved == [('f', 7, {'function': 'f', 'input': {'a': 1}, 'description': 'My variant'})]
+    assert request.fs.variant == 7
+    assert 'saved' in str(result)
+
+
+def test_saving_a_shared_variant_as_another_user_creates_a_copy(monkeypatch):
+    saved = []
+    shared = []
+    monkeypatch.setattr(vfa, 'user_name', lambda request: 'tester')
+    monkeypatch.setattr(vfa, 'is_loggedin', lambda request: True)
+    monkeypatch.setattr(vfa.QInput, 'set_variant', lambda *args: saved.append(args) or 9)
+    monkeypatch.setattr(
+        vfa.QInput,
+        'save_shared_cal',
+        lambda *args, **kwargs: shared.append((args, kwargs)),
+    )
+    request = _post_request(cmd='save_variant', data={'a': 1}, token='shared-token')
+    request.input_form.schema_to_function = [{'type': ''}]
+    request.fs.variant = 7
+    request.fs.var_owner = 'owner'
+    request.fs.var_title = 'Shared variant'
+    request.token_state = False
+
+    result = process_form_action(request, 'f')
+
+    assert saved == [('f', 0, {'function': 'f', 'input': {'a': 1}, 'description': 'Shared variant'})]
+    assert shared == [(('f', 'shared-token'), {'check_only': False})]
+    assert request.fs.variant == 9
+    assert 'created' in str(result)
 
 
 def test_command_hook_receives_the_context_and_the_function_kwargs(monkeypatch):
@@ -370,23 +419,23 @@ def test_command_hook_receives_the_context_and_the_function_kwargs(monkeypatch):
         seen.append((ctx, kwargs))
         return 'DONE'
 
-    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__command')
-    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
-    request = _post_request(cmd='__command', data={'a': 1}, hook_ctx='CTX')
-    request.json_data = {'a': 1}
-    request.json_s2f = [{'type': ''}]
+    monkeypatch.setattr(vfa.QCals, 'func_exists', lambda name: name == 'f__command')
+    monkeypatch.setattr(vfa.QCals, 'addr', lambda name: hook)
+    request = _post_request(cmd='command_hook', data={'a': 1}, hook_ctx='CTX')
+    request.input_form.data = {'a': 1}
+    request.input_form.schema_to_function = [{'type': ''}]
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert result == 'DONE'
     assert seen == [('CTX', {'a': 1})]
 
 
 def test_a_missing_command_hook_is_an_error(monkeypatch):
-    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: False)
-    request = _post_request(cmd='__command')
+    monkeypatch.setattr(vfa.QCals, 'func_exists', lambda name: False)
+    request = _post_request(cmd='command_hook')
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert isinstance(result, qerror)
     assert 'f__command: not found' in str(result)
@@ -394,10 +443,10 @@ def test_a_missing_command_hook_is_an_error(monkeypatch):
 
 
 def test_an_exception_while_processing_becomes_an_error():
-    request = _post_request(cmd='open')
+    request = _post_request(cmd='open_input')
     request.context = {}  # | no 'input' key
 
-    result = q11449_form_data_postprocess_and_run(request, 'f')
+    result = process_form_action(request, 'f')
 
     assert isinstance(result, qerror)
     assert 'Error (POSTP)' in str(result)
@@ -408,28 +457,28 @@ def test_an_exception_while_processing_becomes_an_error():
 
 def _call_request(memory_allowed=True, remember=True):
     return SimpleNamespace(
-        times={}, pref={'memory': 7 if memory_allowed else 0}, fs=FormState(remember=remember),
+        times={}, pref={'memory': 7 if memory_allowed else 0}, fs=FormFlowState(remember=remember),
         json_doc={'info': {'remember': True}})
 
 
 @pytest.fixture
 def func_env(monkeypatch):
     env = SimpleNamespace(executed=[], remembered=[])
-    monkeypatch.setattr(vfd, 'q11441b_update_req_pref', lambda request: None)
+    monkeypatch.setattr(vfa, 'apply_posted_request_preferences', lambda request: None)
 
     def execute(func_id, args, timeout, pref, request):
         env.executed.append((func_id, args, timeout))
         return 'OK'
 
-    monkeypatch.setattr(vfd, 'q0164_execute_qfunc', execute)
-    monkeypatch.setattr(vfd.QMem, 'setf', lambda func_id, data: env.remembered.append((func_id, data)))
+    monkeypatch.setattr(vfa, 'execute_calculator_function', execute)
+    monkeypatch.setattr(vfa.QMem, 'setf', lambda func_id, data: env.remembered.append((func_id, data)))
     return env
 
 
 def test_the_function_is_executed_with_the_unflattened_arguments(func_env):
     request = _call_request()
 
-    arg_dict, result = q11442_func_call_by_name(request, 'f', {'a': 1, 'b__c': 2})
+    arg_dict, result = execute_calculator(request, 'f', {'a': 1, 'b__c': 2})
 
     assert result == 'OK'
     assert arg_dict == {'a': 1, 'b__c': 2}
@@ -440,7 +489,7 @@ def test_the_function_is_executed_with_the_unflattened_arguments(func_env):
 def test_the_input_is_remembered_after_a_run(func_env):
     request = _call_request()
 
-    q11442_func_call_by_name(request, 'f', {'a': 1})
+    execute_calculator(request, 'f', {'a': 1})
 
     assert func_env.remembered == [('f', {'a': 1})]
 
@@ -452,7 +501,7 @@ def test_the_input_is_not_remembered_when_memory_is_off_or_the_calculator_opts_o
     not_asked = _call_request(remember=False)
 
     for request in (off, opted_out, not_asked):
-        q11442_func_call_by_name(request, 'f', {'a': 1})
+        execute_calculator(request, 'f', {'a': 1})
 
     assert func_env.remembered == []
 
@@ -463,7 +512,7 @@ def test_the_execution_timeout_is_clamped_to_a_valid_range(func_env, configured,
     request = _call_request()
     request.pref['execution_timeout'] = configured
 
-    q11442_func_call_by_name(request, 'f', {})
+    execute_calculator(request, 'f', {})
 
     assert func_env.executed[0][2] == expected
 
@@ -472,10 +521,10 @@ def test_a_failing_function_call_becomes_an_error_result(monkeypatch, func_env):
     def boom(*args, **kwargs):
         raise RuntimeError('boom')
 
-    monkeypatch.setattr(vfd, 'q0164_execute_qfunc', boom)
+    monkeypatch.setattr(vfa, 'execute_calculator_function', boom)
     request = _call_request()
 
-    arg_dict, result = q11442_func_call_by_name(request, 'f', {'a': 1})
+    arg_dict, result = execute_calculator(request, 'f', {'a': 1})
 
     assert isinstance(result, qerror)
     assert 'Error (FCBN): boom' in str(result)
@@ -486,7 +535,7 @@ def test_a_failing_function_call_becomes_an_error_result(monkeypatch, func_env):
 def test_missing_arguments_are_treated_as_empty(func_env):
     request = _call_request()
 
-    arg_dict, result = q11442_func_call_by_name(request, 'f')
+    arg_dict, result = execute_calculator(request, 'f')
 
     assert arg_dict == {}
     assert result == 'OK'
@@ -497,6 +546,6 @@ def test_missing_arguments_are_treated_as_empty(func_env):
 def test_the_saved_input_is_returned_as_json(monkeypatch):
     monkeypatch.setattr(vfd.QSave, 'getp', lambda: {'function': 'f', 'input': {'a': 1}})
 
-    response = q11440b_get_saved_io(None)
+    response = saved_io_response(None)
 
     assert json.loads(response.content) == {'function': 'f', 'input': {'a': 1}}

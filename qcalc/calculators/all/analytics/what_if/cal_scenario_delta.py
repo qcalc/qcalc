@@ -44,7 +44,7 @@ def scenario__info():
         'inserts': {
             'form_bottom': addcal_button('compare', 'What-If Scenario Comparison') +
                            action_button(
-                               'scenario', 'Apply Compare', '__modify',
+                               'scenario', 'Apply Compare', 'modify_input',
                                args=['scenarios'],
                                kwargs={'scenarios': {
                                    'dataset_type': SHARED_SCENARIO_TYPE,

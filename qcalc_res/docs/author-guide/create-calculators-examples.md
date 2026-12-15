@@ -133,35 +133,58 @@ def total_load(area_calc: qfunc = circle, pressure="5 kN/m^2"):
     return {"Total Load": force_q.to("kN")}
 ```
 * qCalc has a powerful feature that allows you to reuse the interface and calculations of another calculator.
-* `area_calc` is a `qfunc` that allows you to assign another calculator, `circle`, to it. The `circle` calculator returns a result titled `"Area"`, and this quantity is assigned to `area` by the statement `area = area_calc["Area"]`.
+* `area_calc` is a `qfunc` that allows you to assign another calculator, `circle`, to it. The `circle` calculator returns a result titled `"Area"`, and this quantity is assigned to `area_q` by the statement `area_q = area_calc["Area"]`.
 * Run the calculator to see how the `circle` calculator's interface and the variables from this calculator are presented together on the screen.
 * The circle's area will be calculated based on the input provided by the user on this screen.
 
-## Example 5: Dynamic metadata with `__info`
+## Example 5: Dynamic metadata with `__schema()`
 
 ```python
-def unit_converter__info(__info=None):
-    category = (__info or 'length').lower()
-    defa_from = {'length': 'm', 'weight': 'kg'}[category]
-    defa_to = {'length': 'ft', 'weight': 'lb'}[category]
+def unit_converter__info():
     return {
-        'title': f'{category.title()} Unit Converter',
+        'title': 'Unit Converter',
         'schema': {
-            'value': {'initial': 10},
-            'from_unit': {'initial': defa_from},
-            'to_unit': {'initial': defa_to},
+            'quantity': {
+                'type': 'choice',
+                'choices': ['length', 'weight'],
+                'initial': 'length',
+            },
+            'from_unit': {'type': 'choice', 'choices': ['m', 'ft']},
+            'to_unit': {'type': 'choice', 'choices': ['m', 'ft']},
+        },
+        'reload': {
+            'quantity': {'fields': ['from_unit', 'to_unit']},
         },
     }
 
 
-def unit_converter(value, from_unit, to_unit, __info: qhide = 'weight'):
+def unit_converter__schema(ctx):
+    quantity = ctx.value('quantity', str, 'length')
+    units = (
+        ['m', 'cm', 'ft', 'in']
+        if quantity == 'length'
+        else ['kg', 'g', 'lb', 'oz']
+    )
+    return {
+        'from_unit': {'choices': units},
+        'to_unit': {'choices': units},
+    }
+
+
+def unit_converter__input(ctx):
+    quantity = ctx.value('quantity', str, 'length')
+    units = ['m', 'ft'] if quantity == 'length' else ['kg', 'lb']
+    return {'from_unit': units[0], 'to_unit': units[1]}
+
+
+def unit_converter(value=10.0, quantity='length', from_unit='m', to_unit='ft'):
     result_q = q(f"{value} {from_unit}")
     return {'Result': result_q.to(to_unit)}
 ```
-* `__info__()` and the calculator itself can both accept an optional `__info` parameter—qCalc passes the currently selected mode into it.
-* Here `category` drives `initial` value of `from_unit` and `to_unit`, so the same calculator serves length conversion and weight conversion depending on the mode qCalc is opened with.
-* The calculator function can use the same `__info` value if it needs the mode during calculation.
-* This pattern is handy whenever a single calculator should adapt its title, choices, or labels to a runtime-selected mode.
+* `__info()` provides the static form structure and a `reload` trigger.
+* `__schema(ctx)` runs when the form is built and supplies request-dependent choices.
+* `__input(ctx)` supplies defaults that are valid for the newly selected category.
+* On a reload, use `ctx.posted()` or `ctx.value()` to read the selected trigger value.
 
 ## Example 6: Autofill fields from a `choice` selection
 
@@ -222,7 +245,7 @@ def wall_paint2(
 ```
 * `'autofill'` links the `brand` choice field to other fields (`coverage`, `tin_size`), filling them in automatically whenever the user picks a different brand.
 * The `autofill` mapping under `brand` lists the target `fields` in order, then supplies one value list per `choices` key (`standard`, `premium`) matching that order.
-* The user can not edit `coverage` or `tin_size`, it locks the field as `{'attrs': {'readonly': True}`.
+* The user cannot edit `coverage` or `tin_size`; the fields are locked with `{'attrs': {'readonly': True}}`.
 * Use this pattern whenever picking one option (a brand, a material, a preset) should reasonably populate several related numeric or unit fields at once.
 
 ## Final tips

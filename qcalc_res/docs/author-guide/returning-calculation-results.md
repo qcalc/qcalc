@@ -263,7 +263,7 @@ A `qpage` result also causes qCalc to disable normal result looping for that out
 
 ## 8. Returning a Pandas DataFrame
 
-A `pandas.DataFrame`, which can be used by backend calculator, is displayed as an HTML table. For a fronend calculator use 'qtbl' dict (section 13).
+A `pandas.DataFrame`, which is available to backend calculators, is displayed as an HTML table. Frontend calculators should use a `qtbl` dictionary (section 13).
 
 For example:
 
@@ -280,7 +280,7 @@ The table is displayed as a table output rather than as individual form fields.
 
 ### Important
 
-A DataFrame is therefore the preferred return type when the calculator produces **tabular results**.
+A DataFrame is appropriate for backend calculators that produce tabular results.
 
 For example:
 

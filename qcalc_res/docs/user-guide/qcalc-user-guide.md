@@ -45,7 +45,7 @@
     * [7.3 Contact and feedback](#73-contact-and-feedback)
   * [8. Practical tips](#8-practical-tips)
 <!-- TOC -->
-The following guide is intended for users of qCalc who access the application through its web interface. 
+The following guide is intended for users of qCalc who access the application through its web interface.
 It is designed to provide instructions on how to navigate and interact with calculators, 
 manage the display of calculator cards, maintain a record of user work, manage user accounts, 
 and seek assistance. This document does not address the development of calculator code, 
@@ -188,7 +188,7 @@ Use the calculator's qCalc name when you know it. If nothing opens, try searchin
 ![Calculator catalog](../static/images/calculator-catalog.png)
 <br>_Standard calculator catalog_<br>
 
-You can use the navigation links (either at the top or bottom of the catalog screen)  to move between the home page and the Standard, Personal, and Public catalog views.
+You can use the navigation links (either at the top or bottom of the catalog screen) to move between the Home, Standard, Personal, and Public catalog views.
 
 ### 4.2 Search the catalog
 

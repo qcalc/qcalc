@@ -241,7 +241,9 @@ Use this in both input (especially Display mode) and output tables.
   - Resize is limited by max rows = floor(50000 / columns).
 
 - I switched mode and cannot edit:
-  - Ensure the button currently indicates Display (meaning table is in Edit mode).
+  - Check the Edit/Display button below the table. The button text identifies the action it will perform next:
+    - **Edit** means the table is currently read-only and will switch to editing.
+    - **Display** means the table is currently editable and will switch to display-only mode.
 
 ## 13. Quick reference
 

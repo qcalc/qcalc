@@ -328,15 +328,17 @@ columns = employees.columns
 # ['ID', 'Name', 'Department', 'Salary', 'Active']
 ```
 
-### 3.2 `data`
+### 3.2 Row data
 
-Returns a deep copy of the row data:
+Use `raw()` or `to_dict()` to export row data. `raw()` copies row
+lists, and `to_dict()` returns a detached qtbl-compatible payload:
 
 ``` python
-rows = employees.data
+rows = employees.raw()
+qtbl = employees.to_dict()
 ```
 
-Changing the returned list does not change the table:
+Changing the exported row structure does not change the table:
 
 ``` python
 rows[0][1] = 'Changed'
@@ -365,7 +367,7 @@ count = len(employees)
 
 ### 3.5 Iteration
 
-Iteration yields row dictionaries:
+Iteration yields column-aware row accessors:
 
 ``` python
 for employee in employees:
@@ -408,7 +410,8 @@ names = employees.column('Name')
 salaries = employees.column('Salary')
 ```
 
-Column lookup through `column()` uses the exact stored column name.
+Column lookup through `column()` is case-insensitive; the stored column
+name may differ from the name used for lookup.
 
 ### 4.3 `find(**criteria)`
 
@@ -430,22 +433,22 @@ Three forms of access are supported:
 
 | Syntax | Description | Returns        |
 |---|---|----------------|
-| `table['Name']` | Retrieve a column by name | List of values |
+| `table['Name']` | Retrieve a column by name | QList of values |
 | `table[0]` | Retrieve a row by index | List of values |
-| `table[['Name', 'Salary']]` | Select multiple columns | New list       |
-| `table[('ID', 'Department')]` | Select multiple columns using a tuple | New list       |
+| `table[['Name', 'Salary']]` | Select multiple columns | List of row accessors |
+| `table[('ID', 'Department')]` | Select multiple columns using a tuple | List of row accessors |
 
 **Examples:**
 
 ```python
 # Retrieve a column
 names = employees['Name']
-# ['Alice', 'Bob', 'Carol']
+# QList(['Alice', 'Bob', 'Carol']) (QList is list-like)
 # same as: employees.column('Name')
 
 # Retrieve a row by index (zero-based)
 first_employee = employees[0]
-# [101, 'Alice', 'IT', 65000]
+# [101, 'Alice', 'IT', 65000, True]
 
 # Select multiple columns
 summary = employees[['Name', 'Salary']]
@@ -453,6 +456,7 @@ summary = employees[['Name', 'Salary']]
 
 # Tuple notation is also supported
 departments = employees[('ID', 'Department')]
+```
 ------------------------------------------------------------------------
 
 ## 5. Selecting and filtering records
@@ -770,7 +774,7 @@ mutable cell objects through the DataFrame.
 
 ## 9. Schema validation and coercion
 
-### 9.1 `validate(coerce=True, raise_exception=False)`
+### 9.1 `validate(raise_exception=False)`
 
 Validates table structure, schema, and primary/unique keys.
 
@@ -787,15 +791,10 @@ Raise an exception instead of returning an error result:
 employees.validate(raise_exception=True)
 ```
 
-Disable coercion:
-
-``` python
-result = employees.validate(coerce=False)
-```
-
-With `coerce=True` (the default), values are prepared/coerced according
-to the schema and fully blank rows are removed. With `coerce=False`,
-validation does not replace the table's rows with the prepared rows.
+Validation prepares and coerces values according to the schema, removes
+fully blank rows, and checks primary/unique key constraints. When
+`raise_exception=True`, validation raises `ValueError` with joined error
+messages instead of returning an error dictionary.
 
 ### 9.2 Schema example
 
@@ -1355,14 +1354,13 @@ return summary_table.to_dict()
     contribute zero.
 10. **`to_dict()` returns detached data.** It is suitable for returning
     or serializing a qtbl payload.
-11. **`data` returns a deep copy.** Mutating the returned data does not
-    mutate the table.
+11. **Use `raw()` or `to_dict()` for detached row data.** Neither export
+    changes the table's internal rows.
 12. **`deep=True` copies input cell values.** With the default
     `deep=False`, the row structure becomes private, but cell objects
     may be shared with the input.
-13. **Validation can change the table.** The default
-    `validate(coerce=True)` coerces schema values and removes fully
-    blank rows.
+13. **Validation can change the table.** `validate()` coerces schema
+    values and removes fully blank rows.
 14. **Assertions can change headers or cell spelling.** In particular,
     `assert_columns()` may canonicalize headers and `assert_in()` /
     related methods may canonicalize values when case is ignored.
@@ -1389,7 +1387,7 @@ return summary_table.to_dict()
 
   `columns`                            Column names
 
-  `data`                               Deep-copied row data
+  `raw()`                              Export copied rows or one raw column
 
   `shape`                              `(nrows, ncols)`
 

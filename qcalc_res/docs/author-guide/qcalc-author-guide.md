@@ -118,7 +118,7 @@ The optional hooks are explained in the [Calculator hooks guide](calculator-hook
 
 For a frontend calculator you can simply cut and paste the code into `mycal` to create it.
 
-For a backend calculator, provided you are hosting your onw qCalc server, create a file under a suitable folder, for example:
+For a backend calculator, provided you are hosting your own qCalc server, create a file under a suitable folder, for example:
 - `qcalc/calculators/ext/estimation/slab_weight.py`
 - add following import to the top: `from qcore import Qty`
 
@@ -291,7 +291,7 @@ from qcore import Qty
 from qcore.qf_anno import qtexta
 
 
-def mycalfunc__info(__info=None):
+def mycalfunc__info():
     return {
         "title": "My Calculator",
         "desc": "Describe what it computes",

@@ -1,6 +1,6 @@
 # Calculator Field Naming
 
-This note describes the field-naming (function arguement naming) limits and conventions that matter when writing qCalc calculator functions.
+This note describes the field-naming (function argument naming) limits and conventions that matter when writing qCalc calculator functions.
 
 ## Why field names matter
 

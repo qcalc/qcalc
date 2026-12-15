@@ -1,6 +1,6 @@
 # qCalc API Reference (for calculator authors)
 
-This document summarizes calculator-facing symbols exposed by qCalc, with practical descriptions and examples. You can type `help <symbol>` in cosole to know more about input and output interface of a symbol.
+This document summarizes calculator-facing symbols exposed by qCalc, with practical descriptions and examples. You can type `help <symbol>` in the console to learn more about a symbol's input and output interface.
 
 ---
 

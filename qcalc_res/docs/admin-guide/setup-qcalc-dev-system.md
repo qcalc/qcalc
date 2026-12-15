@@ -206,7 +206,7 @@ python manage.py collectstatic
 Required toolchain versions:
 - Node 24.18.0
 - gulp cli 3.1.0
-- saas 1.99.0
+- sass 1.99.0
 
 ---
 
@@ -267,7 +267,7 @@ pip install -r requirements.txt
 ```bash
 mkdir -p ~/qcalc_dock/.local/log/qcalc
 mkdir -p ~/qcalc_dock/.temp
-mkdir -p ~/qcalc_dock/qcal/.setup
+mkdir -p ~/qcalc_dock/qcalc/.setup
 ```
 
 ### 6. Copy Configuration Templates
@@ -374,7 +374,7 @@ Required toolchain versions:
 Step-by-step production installation guides are provided in the `docs` folder:
 
 - Bare-metal Ubuntu Linux/VPS using Python, Gunicorn, Nginx, PostgreSQL, and Certbot: [qCalc Production Server on Linux](setup-qcalc-prod-server-on-linux.md)
-- Docker Compose deployment with Nginx, Certbot, PostgreSQL, and Memcached containers: [qCalc Production Server on Docker](setup-qcalc-prod-server-on-docker.md)
+- Docker Compose deployment with Nginx, Certbot, PostgreSQL, and Redis containers: [qCalc Production Server on Docker](setup-qcalc-prod-server-on-docker.md)
 
 ## Directory Layout After Setup
 

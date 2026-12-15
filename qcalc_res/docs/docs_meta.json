@@ -65,7 +65,17 @@
   "author-guide/qcalc-qtable-guide.md": {
     "title": "qCalc QTable guide",
     "desc": "How to manage tabular data for input, processing and output",
-    "order": "2.40."
+    "order": "2.40"
+  },
+  "author-guide/calculator-field-naming.md": {
+    "title": "Calculator field naming",
+    "desc": "Field-name limits, reserved suffixes, and naming conventions for calculator authors",
+    "order": "2.45"
+  },
+  "author-guide/related-topics/qcalc-api-reference.md": {
+    "title": "qCalc API reference",
+    "desc": "Calculator-facing qCalc symbols, classes, functions, units, and annotations",
+    "order": "2.00.05"
   },
   "author-guide/related-topics/qcalc-field-types.md": {
     "title": "qCalc field types (annotations)",
@@ -132,6 +142,11 @@
     "title": "Initial Linux server setup",
     "desc": "Setting up a user account in linux.",
     "order": "3.00.10"
+  },
+  "admin-guide/related-topics/file-size-limits.md": {
+    "title": "File size limits",
+    "desc": "Configuring Nginx, Django, upload field, and URL download file-size limits",
+    "order": "3.00.20"
   },
 
   "nodoc.html": {

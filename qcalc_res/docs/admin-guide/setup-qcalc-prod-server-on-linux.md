@@ -1,7 +1,7 @@
 # qCalc — Dockerless, Ubuntu Linux, VPS: Installation Guide
 
 This guide covers a bare-metal (no Docker) deployment of qCalc on an Ubuntu VPS using:
-**Python 3.12 · Django 5 · Gunicorn · PostgreSQL/MySQL · Memcached · Nginx · Certbot (Let's Encrypt)**
+**Python 3.12 · Django 5 · Gunicorn · PostgreSQL/MySQL · Redis/Memcached · Nginx · Certbot (Let's Encrypt)**
 
 ---
 
@@ -109,7 +109,7 @@ sudo -u postgres psql
 ```sql
 CREATE DATABASE qcalc;
 CREATE USER qcalc WITH PASSWORD '<pg_user_password>';
-GRANT ALL PRIVILEGES ON DATABASE qcalc TO qcalc;
+ALTER DATABASE qcalc OWNER TO qcalc;
 ```
 > Replace `pg_user_password` with a strong password. Record it — you will need it later.
 
@@ -138,8 +138,8 @@ sudo mysql -u root -p
 
 ```sql
 CREATE DATABASE qcalc;
-CREATE USER 'qcalc'@'localhost' IDENTIFIED BY '<mysql_user_password>';
-GRANT ALL PRIVILEGES ON qcalc.* TO 'qcalc'@'localhost';
+CREATE USER 'qcalc'@'127.0.0.1' IDENTIFIED BY '<mysql_user_password>';
+GRANT ALL PRIVILEGES ON qcalc.* TO 'qcalc'@'127.0.0.1';
 FLUSH PRIVILEGES;
 EXIT;
 ```
@@ -347,7 +347,7 @@ python manage.py createsuperuser --noinput
 
 ## 12. Configure Gunicorn as a systemd Service
 
-Create a systemd unit file that mirrors the three-instance setup used in Docker:
+Create a systemd unit file for your Gunicorn instances:
 
 ```bash
 sudo nano /etc/systemd/system/qcalc.service
@@ -359,7 +359,10 @@ If you want a stable low load in-house production environment you can keep just 
 ```ini
 [Unit]
 Description=qCalc Gunicorn workers
-After=network.target postgresql.service memcached.service
+After=network.target
+# Add the selected database/cache services here when systemd unit names exist:
+# After=network.target postgresql.service redis-server.service
+# After=network.target mysql.service redis-server.service
 
 [Service]
 User=<user_id>
@@ -399,10 +402,10 @@ sudo systemctl status qcalc
 
 ### 13a. Main `nginx.conf`
 
-Base your config on `setup/nginx/template_default.conf.template-prod.conf`:
+Base the main Nginx process configuration on `setup/nginx/template_nginx.conf-common.conf`:
 
 ```bash
-sudo cp ~/qcalc_dock/qcalc/setup/nginx/template_default.conf.template-prod.conf /etc/nginx/nginx.conf
+sudo cp ~/qcalc_dock/qcalc/setup/nginx/template_nginx.conf-common.conf /etc/nginx/nginx.conf
 ```
 
 Review and adjust `worker_processes`, `worker_connections`, and `client_max_body_size` as needed.
@@ -481,7 +484,7 @@ upstream qcalc_servers {
 
 # Static files — use the local filesystem path
 location ^~ /static/ {
-    alias /home/ubuntu/qcalc_dock/qcalc/staticfiles/;
+    alias /home/<user_id>/qcalc_dock/qcalc/staticfiles/;
     expires 1y;
     add_header Cache-Control "public, immutable";
     access_log off;
@@ -492,7 +495,7 @@ ssl_certificate /etc/letsencrypt/live/yourdomain.com/fullchain.pem;
 ssl_certificate_key /etc/letsencrypt/live/yourdomain.com/privkey.pem;
 
 # Log files
-access_log /home/ubuntu/qcalc_dock/.local/log/nginx/access.log;
+access_log /home/<user_id>/qcalc_dock/.local/log/nginx/access.log;
 ```
 
 Validate and reload:
@@ -509,8 +512,8 @@ sudo systemctl reload nginx
 Ensure Nginx can read static files:
 
 ```bash
-chmod o+x /home/ubuntu
-chmod -R o+r /home/ubuntu/qcalc_dock/qcalc/staticfiles/
+chmod o+x /home/<user_id>
+chmod -R o+r /home/<user_id>/qcalc_dock/qcalc/staticfiles/
 ```
 
 ---
@@ -521,8 +524,11 @@ chmod -R o+r /home/ubuntu/qcalc_dock/qcalc/staticfiles/
 # Check all services are running
 sudo systemctl status qcalc
 sudo systemctl status nginx
-sudo systemctl status postgresql
-sudo systemctl status memcached
+# If installed:
+sudo systemctl status postgresql   # PostgreSQL
+sudo systemctl status mysql        # MySQL
+sudo systemctl status redis-server # Redis
+sudo systemctl status memcached    # Memcached
 
 # Tail logs for errors
 tail -f ~/qcalc_dock/.local/log/gunicorn/error_1.log
@@ -537,7 +543,7 @@ Open `https://yourdomain.com` in a browser to confirm the site is live.
 
 - Log in to the Django admin at `https://yourdomain.com/admin/` with username `super` and **immediately change the password**.
 - Replace the placeholder API keys in `.setup/prod.env` (Fixer.io, OpenWeather, OpenAI, etc.) with your own keys.
-- Review `robots.txt` — copy and rename a template from `~/qcalc_dock/qcalc/setup/txt/` to `~/qcalc_dock/qcalc/qsite/static/qsiite/` folder.
+- Review `robots.txt` — copy a template from `~/qcalc_dock/qcalc/setup/txt/` to `~/qcalc_dock/qcalc/qsite/static/qsite/robots.txt`.
 
 ```bash
 cp ~/qcalc_dock/qcalc/setup/txt/template_robots.prod.txt \

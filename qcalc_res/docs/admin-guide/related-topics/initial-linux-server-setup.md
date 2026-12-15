@@ -27,7 +27,7 @@ exit
 # On your local machine
 cd ~/.ssh
 ssh-keygen           # skip if a key already exists
-scp id_rsa.pub <your_email_id>:~/.ssh/authorized_keys
+ssh-copy-id -i ~/.ssh/id_rsa.pub <user_name>@<yourdomain.com>
 ```
 
 Log in as the new user for all remaining steps:

@@ -35,7 +35,7 @@
   * [Directory Layout Summary](#directory-layout-summary)
 <!-- TOC -->
 This guide covers a Docker-based deployment of qCalc on an Ubuntu VPS.
-All services (qCalc/Gunicorn, Nginx, Certbot, PostgreSQL, Memcached) run as Docker containers defined in `setup/docker/template_docker.yml`.
+All services (qCalc/Gunicorn, Nginx, Certbot, PostgreSQL, and Redis) run as Docker containers defined in `setup/docker/template_docker_compose.yml`. Memcached is an optional alternative to Redis.
 
 ---
 
@@ -109,6 +109,7 @@ mkdir -p ~/qcalc_dock/.local/certbot/www
 mkdir -p ~/qcalc_dock/.local/log/nginx
 mkdir -p ~/qcalc_dock/.local/log/gunicorn
 mkdir -p ~/qcalc_dock/.local/log/certbot
+mkdir -p ~/qcalc_dock/.local/log/qcalc
 mkdir -p ~/qcalc_dock/.temp
 mkdir -p ~/qcalc_dock/qcalc/.setup
 mkdir -p ~/qcalc_dock/.cache
@@ -118,7 +119,7 @@ mkdir -p ~/qcalc_dock/.cache
 
 ## 5. Set Up the Docker Files
 
-The compose template is at `qcalc/setup/docker/template_docker.yml`. Copy it one level up as `docker-compose.yml`:
+The compose template is at `qcalc/setup/docker/template_docker_compose.yml`. Copy it one level up as `docker-compose.yml`:
 
 ```bash
 cp ~/qcalc_dock/qcalc/setup/docker/template_docker_compose.yml ~/qcalc_dock/docker-compose.yml
@@ -142,8 +143,8 @@ nano ~/qcalc_dock/Dockerfile
 
 Search and replace the following placeholders:
 
-- `<your_host_name>` (1 occurrence)
-- `<pg_user_password>` or `<mysql_user_password>` and `<mysql_root_password>` (1 occurrence)
+- `<your_host_name>` in `NGINX_HOST` and the Nginx host placeholders
+- `<pg_user_password>` for PostgreSQL, or `<mysql_user_password>` and `<mysql_root_password>` if MySQL is enabled
 
 Review Gunicorn instances (look for `GUNICORN_INSTANCE_ID`) and number of workers (look for `--workers`).
 There are multiple lines for multiple instances, keep/delete according to the number of instances you want.
@@ -187,9 +188,9 @@ cp ~/qcalc_dock/qcalc/setup/nginx/template_default.conf.template-prod.conf \
 
 Edit the default.conf.template.off file to make the number of instances consistent:
 ```bash
-upstream qcal_servers {
-    server qcal:8001;
-    server qcal:8002;
+upstream qcalc_servers {
+    server qcalc:8001;
+    server qcalc:8002;
     ...
 }
 ```
@@ -339,7 +340,7 @@ docker exec -it certbot certbot certonly \
   --email <your_email_id> \
   --agree-tos --no-eff-email \
   --cert-name <your_domain> \
-  -d <your_domainm> -d www.<your_domain>
+  -d <your_domain> -d www.<your_domain>
 ```
 
 Expected output confirms certificate paths:
@@ -383,10 +384,10 @@ Restart the containers to pick up the new config:
 cd ~/qcalc_dock
 docker compose restart
 ```
-Wait for about 2 minutes. You can use the follwoing command to check the status:
+Wait for about 2 minutes. Use the following commands to check the status:
 ```bash
 docker ps
-docker logs qclac
+docker logs qcalc
 ```
 Open `https://<your_domain>` in a browser to verify the site is live and the certificate is valid.
 
@@ -394,9 +395,9 @@ Open `https://<your_domain>` in a browser to verify the site is live and the cer
 
 ## 12. Post-Installation
 
-- Log in to the Django admin at `https://<your_domain>/admin/` with the superuser created during `collectstatic`/`migrate` (the qCalc container runs these automatically on startup per `docker-compose.yml`). The default credentials are `super` / `super` — **change the password immediately**.
+- Log in to the Django admin at `https://<your_domain>/admin/` with the superuser credentials created in step 11a. Change the password immediately if you choose a temporary password.
 - Replace placeholder API keys in `.setup/prod.env` (Fixer.io, OpenWeather, OpenAI, etc.).
-- Review `robots.txt` — copy and rename a template from `~/qcalc_dock/qcalc/setup/txt/` to `~/qcalc_dock/qcalc/qsite/static/qsiite/` folder.
+- Review `robots.txt` — copy a template from `~/qcalc_dock/qcalc/setup/txt/` to `~/qcalc_dock/qcalc/qsite/static/qsite/robots.txt`.
 
 if you want to expose the site to search engine, then issue following command:
 ```bash
@@ -422,7 +423,7 @@ You verify it using the url: `https://<your_domain>/robots.txt`
 ```bash
 cd ~/qcalc_dock/
 git pull
-docker compose restart qcalc
+docker compose up -d --build qcalc
 ```
 
 ### Verify static files inside the container
@@ -457,7 +458,7 @@ docker compose logs -f nginx
 ```shell
 docker exec -it qcalc bash   # docker shell access
 docker logs --tail 100 qcalc # last 100 lines of log
-docker logs qcalc            # follow the log LIVE
+docker logs --follow qcalc   # follow the log live
 docker ps              # Running containers
 docker stop qcalc      # Stop
 docker start qcalc     # Start again
@@ -487,7 +488,7 @@ docker rm qcalc        # Remove a stopped container
 
 ```
 ~/qcalc_dock/                      # qCalc PROJECT dir (Git-managed)
-├── docker-compose.yml             # Copied from qcalc/setup/docker/template_docker.yml
+├── docker-compose.yml             # Copied from qcalc/setup/docker/template_docker_compose.yml
 ├── qcalc/                         # Django project, qCalc ROOT dir
 │   ├── setup.env                  # Startup configuration (not in Git)
 │   ├── .setup/                    # not in Git

@@ -4,7 +4,6 @@
 import pandas as pd
 import pulp
 from qcore import qtable
-from qcore import validate_schema_if_needed
 from qcore import QTable
 
 from calc import (
@@ -35,7 +34,6 @@ def optima_production_inventory(
     prodinv_allow_backlog,
     show_zero,
 ):
-    validate_schema_if_needed('optima_production_inventory')
     item_master = QTable(prodinv_item_master, name='prodinv_item_master', schema=PRODINV_ITEM_MASTER_SCHEMA)
     demand_table = QTable(prodinv_demand, name='prodinv_demand', schema=PRODINV_DEMAND_SCHEMA)
     production = QTable(prodinv_production, name='prodinv_production', schema=PRODINV_PRODUCTION_SCHEMA)

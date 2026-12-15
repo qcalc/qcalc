@@ -3,10 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
-from qcore import validate_schema_if_needed
-from qcore import css2set
-
+from qcore import qtable, QTable, css2set
 from calc import (
     WORKFORCE_SHIFT_DEMAND_SCHEMA,
     WORKFORCE_STAFF_SCHEMA,
@@ -24,7 +21,6 @@ def optima_workforce(
     shortage_penalty,
     show_zero,
 ):
-    validate_schema_if_needed('optima_workforce')
     staff = QTable(workforce_staff, name='workforce_staff', schema=WORKFORCE_STAFF_SCHEMA)
     shift_demand = QTable(workforce_shift_demand, name='workforce_shift_demand',
                           schema=WORKFORCE_SHIFT_DEMAND_SCHEMA)

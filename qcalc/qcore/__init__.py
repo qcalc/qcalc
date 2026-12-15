@@ -3,7 +3,6 @@ from .qb_table_helper import *
 from .qb_df_proxy import *
 from .qb_np_proxy import qnp, np_names
 from .qb_qlist import *
-from .qb_table_validate import QTableValidationError, table_columns_validator
 
 from .qc_mbase import _base_categories, _base_categ_list, _base_categ_list2, _base_categ_s2d,\
     _base_names, _base_slugs, dim_to_bname, _conv_names, _base_categ_d2s, _unit_operators,\
@@ -39,4 +38,3 @@ from .mod_qmap import QMap
 from .mod_fields import *
 from .mod_autil import *
 from .mod_qcalc import *
-from .mod_schema_validate import validate_schema_if_needed

@@ -3,9 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable
-from qcore import validate_schema_if_needed
-from qcore import QTable
+from qcore import qtable, QTable
 from calc import AGENTS_SCHEMA, ASSIGN_COST_SCHEMA, TASKS_SCHEMA
 from calc import field_show_zero, table_agents, table_assign_cost, table_tasks
 from calc import safe_objective_value, solver, slack_table
@@ -17,7 +15,6 @@ def optima_assignment(
     assign_cost: qtable,
     show_zero,
 ):
-    validate_schema_if_needed('optima_assignment')
     agents = QTable(agents, name='agents', schema=AGENTS_SCHEMA)
     tasks = QTable(tasks, name='tasks', schema=TASKS_SCHEMA)
     assign_cost = QTable(assign_cost, name='assign_cost', schema=ASSIGN_COST_SCHEMA)

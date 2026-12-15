@@ -987,7 +987,7 @@ class QTable():
 
             if self.unique:
                 for spec in self.unique:
-                    self.assert_unique(spec, ignore_blank=True)
+                    self.assert_unique(spec)
 
         except Exception as exc:
             errors.append(str(exc))
@@ -1046,9 +1046,9 @@ class QTable():
                        columns_can_grow: bool = True, required_col_uoms: dict | None = None) -> None:
         """Validate table headers against a required/optional schema.
 
-        Column names are matched case-insensitively. Unit suffixes are ignored during base-name matching
-        and preserved during canonical renaming. Optional unit compatibility checks are performed when
-        expected units are supplied.
+        Column names are matched case-insensitively. Unit suffixes are ignored
+        during base-name matching. Optional unit compatibility checks are
+        performed when expected units are supplied.
 
         Args:
             required_cols: Column names that must exist.
@@ -1070,8 +1070,8 @@ class QTable():
             )
 
         Notes:
-            The method may rename columns in-place to canonical names (for
-            example fixing case/spacing or preserving a validated header unit).
+            This method validates column names and optional unit compatibility.
+            It does not rename or modify columns.
         """
         required_cols = _fields(required_cols)
         optional_cols = _fields(optional_cols) if optional_cols is not None else []
@@ -1186,18 +1186,18 @@ class QTable():
                     f"Strict Table Input mode: {found}. Allowed columns: {allowed}."
                 )
 
-    def assert_unique(self, columns: str | list[str], ignore_blank=False) -> list:
+    def assert_unique(self, columns: str | list[str], ignore_blank=True) -> list:
         """Assert that values or combinations of values are unique.
 
         Values are compared per the table's ``case_sensitive`` setting.
-        By default, blank values are considered as non-unique and will raise
-        an error unless ``ignore_blank`` is set to True.
+        By default, rows with blank values in any selected column are ignored.
+        Set ``ignore_blank=False`` to include blank values in uniqueness checks.
 
         Supports a single column name or multiple column names.
 
         Example:
-            a) assert_unique('Project', ignore_blank=True)
-            b) assert_unique('Item')
+            a) assert_unique('Project')
+            b) assert_unique('Item', ignore_blank=False)
             c) assert_unique(['Column A', 'Column B'])
 
         Args:
@@ -1255,8 +1255,22 @@ class QTable():
 
         return keys
 
-    def assert_primary_key(self) -> list:
-        indexes = [self._index(col) for col in self.primary_key]
+    def assert_primary_key(self, columns: str | list[str] | None = None) -> list:
+        """Assert that the specified columns form a valid primary key.
+
+        If columns is omitted, use the configured primary_key.
+        This method does not modify the configured primary_key.
+        """
+        if columns is None:
+            columns = self.primary_key
+        else:
+            columns = [columns] if isinstance(columns, str) else list(columns)
+
+        if not columns:
+            raise ValueError(f'{self.name}: no primary key columns specified')
+
+        indexes = [self._index(col) for col in columns]
+        actual_columns = [self._columns[i] for i in indexes]
 
         for row_num, row in enumerate(self._data, start=1):
             values = [row[i] for i in indexes]
@@ -1264,10 +1278,10 @@ class QTable():
             if any(is_blank(v) for v in values):
                 raise ValueError(
                     f'{self.name}: blank primary key '
-                    f'{self.primary_key} at row {row_num}'
+                    f'{actual_columns} at row {row_num}'
                 )
 
-        return self.assert_unique(self.primary_key)
+        return self.assert_unique(actual_columns, ignore_blank=False)
 
     def _canonical_values(self, values, label) -> dict:
         """Map each comparison key to the first-seen spelling; reject spellings that differ only by case."""
@@ -1532,6 +1546,8 @@ class QTable():
             try:
                 value = info.convert(raw, to_uom, data_type=data_type)
             except (ValueError, TypeError):
+                if collect:
+                    values = [r[index] for r in self._data]
                 return None, None, values
 
             has_value = True

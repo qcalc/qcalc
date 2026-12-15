@@ -5,9 +5,7 @@ import pandas as pd
 import pulp
 
 from calc import QResults
-from qcore import qhtml, qtable, QTable
-from qcore import validate_schema_if_needed
-from qcore import to_bool
+from qcore import qhtml, qtable, QTable, to_bool
 from qutil import when_show
 from calc import (
     SOP_CAPACITY_SCHEMA,
@@ -319,8 +317,6 @@ def _prepare_sop_inputs(
     scenarios_enabled,
     sop_scenarios,
 ):
-    validate_schema_if_needed('optima_sop')
-
     product = QTable.optional(sop_product_master, name='sop_product_master', schema=SOP_PRODUCT_MASTER_SCHEMA)
     demand = QTable.optional(sop_demand, name='sop_demand', schema=SOP_DEMAND_SCHEMA)
     capacity = QTable.optional(sop_capacity, name='sop_capacity', schema=SOP_CAPACITY_SCHEMA)

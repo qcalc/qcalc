@@ -4,7 +4,6 @@
 import pandas as pd
 import pulp
 from qcore import qtable, QTable, Qty
-from qcore import validate_schema_if_needed
 from qcore import normalize_name, val2fraction
 
 from calc import FERT_NUTRIENTS_SCHEMA, FERT_PRODUCTS_SCHEMA
@@ -23,7 +22,6 @@ def optima_fertilizer(
     currency,
     show_zero,
 ):
-    validate_schema_if_needed('optima_fertilizer')
     needs = QTable(nutrients, name='nutrients', schema=FERT_NUTRIENTS_SCHEMA)
     products = QTable(fertilizers, name='fertilizers', schema=FERT_PRODUCTS_SCHEMA)
     # units are labels only: every table value is already in these units, so nothing is converted

@@ -11,7 +11,15 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from calc.mod_cutil import furl_from_json, fxpr_from_json, json_to_func_call
+from calc.mod_cutil import (
+    furl_from_json,
+    fxpr_from_json,
+    is_scalar,
+    is_result_scalar,
+    json_to_func_call,
+    scalar_or_none,
+    serialize_scalar_input_or_none,
+)
 
 """
 furl_from_json() builds URL paths from scalar inputs
@@ -24,6 +32,24 @@ fxpr_from_json() handles nested qfunc-style flattened keys (f--@, f--p)
 fxpr_from_json() returns empty string for complex expression input types (like codeedit)
 fxpr_from_json() returns empty string for overlong scalar strings
 """
+class TestScalarHelpers(unittest.TestCase):
+    def test_result_scalar_predicate_excludes_text(self):
+        self.assertTrue(is_result_scalar(None))
+        self.assertTrue(is_result_scalar(10))
+        self.assertTrue(is_result_scalar(2.5))
+        self.assertTrue(is_result_scalar(True))
+        self.assertFalse(is_result_scalar("text"))
+        self.assertIs(is_scalar, is_result_scalar)
+
+    def test_scalar_or_none_serializes_strings_with_limit(self):
+        self.assertEqual(
+            serialize_scalar_input_or_none("A/B", "text", lambda value: value.replace("/", "!")),
+            "A!B",
+        )
+        self.assertIsNone(serialize_scalar_input_or_none("x" * 512, "text"))
+        self.assertIs(scalar_or_none, serialize_scalar_input_or_none)
+
+
 class TestFurlFromJson(unittest.TestCase):
     def test_builds_url_for_scalar_inputs(self):
         json_data = {

@@ -4,8 +4,6 @@
 import pandas as pd
 import pulp
 from qcore import qtable, QTable
-from qcore import validate_schema_if_needed
-
 from calc import ITEMS_SCHEMA, field_show_zero, table_items
 from calc import safe_objective_value, solver, slack_table
 
@@ -16,7 +14,6 @@ def optima_knapsack(
     decision_type,
     show_zero,
 ):
-    validate_schema_if_needed('optima_knapsack')
     items = QTable(items, name='items', schema=ITEMS_SCHEMA)
     item_list = items.assert_unique('Item')
     value = items.to_map('Item', 'Value')

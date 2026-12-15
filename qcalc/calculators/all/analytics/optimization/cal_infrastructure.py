@@ -4,8 +4,6 @@
 import pandas as pd
 import pulp
 from qcore import qtable, QTable
-from qcore import validate_schema_if_needed
-
 from calc import (
     CAPACITY_OBJECT_SCHEMA,
     PLACEMENT_OBJECT_SCHEMA,
@@ -26,9 +24,7 @@ def optima_capacity(
     shortage_penalty,
     show_zero,
 ):
-    validate_schema_if_needed('optima_capacity')
     capacity_object = QTable(capacity_object, name='capacity_object', schema=CAPACITY_OBJECT_SCHEMA)
-
     resources = capacity_object.assert_unique('Resource')
     available = capacity_object.to_map('Resource', 'Available')
     required = capacity_object.to_map('Resource', 'Required')
@@ -97,9 +93,7 @@ def optima_routing(
     routing_flow_type,
     show_zero,
 ):
-    validate_schema_if_needed('optima_routing')
     routing_object = QTable(routing_object, name='routing_object', schema=ROUTING_OBJECT_SCHEMA)
-
     cost = routing_object.to_map(['From', 'To'], 'Cost')
     capacity = routing_object.to_map(['From', 'To'], 'Capacity')
     edges = list(cost)
@@ -179,9 +173,7 @@ def optima_placement(
     score_weight,
     show_zero,
 ):
-    validate_schema_if_needed('optima_placement')
     placement_object = QTable(placement_object, name='placement_object', schema=PLACEMENT_OBJECT_SCHEMA)
-
     pair_score = placement_object.to_map(['Entity', 'Location'], 'Score')
     pair_cost = placement_object.to_map(['Entity', 'Location'], 'Cost')
     entities = list(dict.fromkeys(entity for entity, _ in pair_score))
@@ -266,9 +258,7 @@ def optima_redundancy(
     redundancy_budget_limit,
     show_zero,
 ):
-    validate_schema_if_needed('optima_redundancy')
     redundancy_object = QTable(redundancy_object, name='redundancy_object', schema=REDUNDANCY_OBJECT_SCHEMA)
-
     rows = [
         {
             'id': idx,

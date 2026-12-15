@@ -4,8 +4,6 @@
 import pandas as pd
 import pulp
 from qcore import as_float, qtable, QTable
-from qcore import validate_schema_if_needed
-
 from calc import (
     PROJECT_RULES_SCHEMA,
     PROJECTS_SCHEMA,
@@ -26,7 +24,6 @@ def optima_project(
     project_min_selected,
     show_zero,
 ):
-    validate_schema_if_needed('optima_project')
     prj = QTable(projects, name='projects', schema=PROJECTS_SCHEMA)
     project_list = prj.assert_unique('Project')
     if not project_list:

@@ -12,8 +12,6 @@ Architecture notes:
 """
 
 import pandas as pd
-from qcore import table_columns_validator
-
 
 _NON_NEGATIVE = {'type': float, 'min': 0}
 
@@ -22,8 +20,7 @@ def _optional(typ, **extra):
     return {'type': typ, 'value_required': False, **extra}
 
 
-# QTable schemas shared by the form validators below and by the calculators that read these
-# tables. Every column is required (and must be filled) unless it is declared optional.
+# Every column is required (and must be filled) unless it is declared optional.
 SUPPLY_SCHEMA = {'Source': str, 'Capacity': float}
 DEMAND_SCHEMA = {'Destination': str, 'Demand': float}
 SHIP_COST_SCHEMA = {'Source': str, 'Destination': str, 'Cost': float}
@@ -158,7 +155,6 @@ def table_blend_materials(field_name):
             'Protein %': [30, 15, 40],
             'Fiber %': [2, 4, 8],
         }),
-        'validators': [table_columns_validator(field_name, schema=BLEND_MATERIALS_SCHEMA)],
         'help_text': (
             'Material table with Unit Cost, optional Min Qty/Max Qty, and one column per property '
             '(for example Protein %, Fiber %, Moisture %).'
@@ -175,7 +171,6 @@ def table_blend_specs(field_name):
             'Min %': [20, None],
             'Max %': [None, 5],
         }),
-        'validators': [table_columns_validator(field_name, schema=BLEND_SPECS_SCHEMA)],
         'help_text': (
             "Specification table with Property, Min %, Max %. "
             "Property names must match blend_materials property columns (ignoring trailing '%'). "
@@ -194,7 +189,6 @@ def table_fert_nutrients(field_name):
             'Soil Supply': [0, 0, 0],
             'Max Supply': [150, 80, 60],
         }),
-        'validators': [table_columns_validator(field_name, schema=FERT_NUTRIENTS_SCHEMA)],
         'help_text': (
             'Crop nutrient table in quantity per area unit. Required is the crop recommendation; optional Soil Supply '
             'is the agronomic credit from soil or manure; optional Max Supply caps the nutrient the fertilizers may supply.'
@@ -214,7 +208,6 @@ def table_fert_products(field_name):
             'P2O5 %': [0, 46, 0, 46],
             'K2O %': [0, 0, 60, 0],
         }),
-        'validators': [table_columns_validator(field_name, schema=FERT_PRODUCTS_SCHEMA)],
         'help_text': (
             'Fertilizer table with Price per quantity unit, optional Min Qty/Max Qty (quantity per area unit), and one '
             'content column in % per nutrient (for example N %, P2O5 %, K2O %, S %). Use actual product specifications. '
@@ -228,7 +221,6 @@ def table_supply(field_name):
     # Example use: plant capacity, warehouse stock, server throughput caps.
     return {
         'initial': pd.DataFrame({'Source': ['P1', 'P2'], 'Capacity': [100, 125]}),
-        'validators': [table_columns_validator(field_name, schema=SUPPLY_SCHEMA)],
         'help_text': 'Source capacity table. Capacity must use the same quantity unit basis as demand and flow decisions.',
     }
 
@@ -238,7 +230,6 @@ def table_demand(field_name):
     # Example use: customer orders, department demand, service request volume.
     return {
         'initial': pd.DataFrame({'Destination': ['C1', 'C2', 'C3'], 'Demand': [25, 95, 80]}),
-        'validators': [table_columns_validator(field_name, schema=DEMAND_SCHEMA)],
         'help_text': 'Demand table by destination. Demand must use the same quantity unit basis as supply capacity and flow decisions.',
     }
 
@@ -252,7 +243,6 @@ def table_ship_cost(field_name):
             'Destination': ['C1', 'C2', 'C3', 'C1', 'C2', 'C3'],
             'Cost': [250, 325, 445, 275, 260, 460],
         }),
-        'validators': [table_columns_validator(field_name, schema=SHIP_COST_SCHEMA)],
         'help_text': 'Shipping cost per unit flow for each Source-Destination pair. Cost is interpreted per one quantity unit.',
     }
 
@@ -262,7 +252,6 @@ def table_agents(field_name):
     # Example use: workers, machines, support teams, compute nodes.
     return {
         'initial': pd.DataFrame({'Agent': ['A1', 'A2', 'A3'], 'Capacity': [1, 1, 1]}),
-        'validators': [table_columns_validator(field_name, schema=AGENTS_SCHEMA)],
         'help_text': 'Agent capacity table. Capacity is maximum number of tasks assignable to each agent.',
     }
 
@@ -272,7 +261,6 @@ def table_tasks(field_name):
     # Example use: jobs, tickets, inspection points, deployment tasks.
     return {
         'initial': pd.DataFrame({'Task': ['T1', 'T2', 'T3']}),
-        'validators': [table_columns_validator(field_name, schema=TASKS_SCHEMA)],
         'help_text': 'Task list. Each task requires exactly one assignment in the standard assignment model.',
     }
 
@@ -286,7 +274,6 @@ def table_assign_cost(field_name):
             'Task': ['T1', 'T2', 'T3', 'T1', 'T2', 'T3', 'T1', 'T2', 'T3'],
             'Cost': [14, 5, 8, 2, 12, 6, 7, 8, 3],
         }),
-        'validators': [table_columns_validator(field_name, schema=ASSIGN_COST_SCHEMA)],
         'help_text': 'Assignment cost per Agent-Task pair. Cost is compared across feasible assignment combinations.',
     }
 
@@ -301,7 +288,6 @@ def table_items(field_name):
             'Weight': [2, 1, 3, 2],
             'Max Qty': [1, 1, 1, 1],
         }),
-        'validators': [table_columns_validator(field_name, schema=ITEMS_SCHEMA)],
         'help_text': 'Item table with Value and Weight per unit item. Weight is resource consumption per unit and must match capacity_limit units.',
     }
 
@@ -334,7 +320,6 @@ def table_material_demand(field_name, profile='supplier_selection', **kwargs):
             'Item': items,
             'Demand': [100, 80, 60],
         }),
-        'validators': [table_columns_validator(field_name, schema=MATERIAL_DEMAND_SCHEMA)],
         'help_text': 'Item demand quantities. Demand units should match supplier capacities and supplier-item Max Qty units.',
     }
 
@@ -351,7 +336,6 @@ def table_supplier_master(field_name):
             'Risk': [4, 7, 3],
             'Quality': [82, 75, 88],
         }),
-        'validators': [table_columns_validator(field_name, schema=SUPPLIER_MASTER_SCHEMA)],
         'help_text': (
             "Supplier attributes table. Capacity uses the same quantity units as item demand. "
             "Fixed Cost is per selected supplier. Optional Risk/Quality values use user-defined scales; "
@@ -390,7 +374,6 @@ def table_supplier_item_cost(field_name, profile='supplier_selection', **kwargs)
 
     return {
         'initial': pd.DataFrame(rows),
-        'validators': [table_columns_validator(field_name, schema=SUPPLIER_ITEM_COST_SCHEMA)],
         'help_text': 'Supplier-item variable cost table. Unit Cost is cost per one quantity unit; Max Qty uses the same quantity basis as demand.',
     }
 
@@ -405,7 +388,6 @@ def table_capacity_object(field_name):
             'Required': [70, 60, 50],
             'Unit Cost': [5, 6, 7],
         }),
-        'validators': [table_columns_validator(field_name, schema=CAPACITY_OBJECT_SCHEMA)],
         'help_text': 'Resource table. Available and Required must use the same quantity units. Unit Cost is per one quantity unit.',
     }
 
@@ -420,7 +402,6 @@ def table_routing_object(field_name):
             'Cost': [4, 7, 3, 6, 2],
             'Capacity': [100, 80, 90, 70, 110],
         }),
-        'validators': [table_columns_validator(field_name, schema=ROUTING_OBJECT_SCHEMA)],
         'help_text': 'Route edge table. Capacity must use the same units as demand_qty. Cost is per one unit of routed flow.',
     }
 
@@ -435,7 +416,6 @@ def table_placement_object(field_name):
             'Score': [9, 7, 8, 6, 7, 9],
             'Cost': [5, 4, 6, 3, 4, 5],
         }),
-        'validators': [table_columns_validator(field_name, schema=PLACEMENT_OBJECT_SCHEMA)],
         'help_text': 'Table of entity-location options with score and cost.',
     }
 
@@ -450,7 +430,6 @@ def table_redundancy_object(field_name):
             'Coverage %': [99.0, 97.5, 98.8],
             'Extra Cost': [12, 9, 11],
         }),
-        'validators': [table_columns_validator(field_name, schema=REDUNDANCY_OBJECT_SCHEMA)],
         'help_text': 'Primary-backup options with Coverage % and Extra Cost. Coverage % uses percent scale (0-100).',
     }
 
@@ -466,7 +445,6 @@ def table_projects(field_name):
             'Resource': [5, 4, 6, 3, 2],
             'Must Do': [0, 0, 0, 0, 0],
         }),
-        'validators': [table_columns_validator(field_name, schema=PROJECTS_SCHEMA)],
         'help_text': 'Project table with Project, Value, Cost and optional Resource, Must Do columns.',
     }
 
@@ -480,7 +458,6 @@ def table_project_rules(field_name):
             'To': ['P1', 'P4'],
             'Type': ['depends_on', 'excludes'],
         }),
-        'validators': [table_columns_validator(field_name, schema=PROJECT_RULES_SCHEMA)],
         'help_text': "Optional relation rules: Type in {'depends_on', 'excludes'}.",
     }
 
@@ -495,7 +472,6 @@ def table_workforce_staff(field_name):
             'Cost per Shift': [100, 90, 95, 110],
             'Skills': ['packing,forklift', 'packing', 'quality', 'forklift,quality'],
         }),
-        'validators': [table_columns_validator(field_name, schema=WORKFORCE_STAFF_SCHEMA)],
         'help_text': 'Worker table with max shifts, cost per shift, and optional comma-separated skills.',
     }
 
@@ -508,7 +484,6 @@ def table_workforce_shift_demand(field_name):
             'Required': [2, 2, 1],
             'Required Skill': ['packing', '', 'quality'],
         }),
-        'validators': [table_columns_validator(field_name, schema=WORKFORCE_SHIFT_DEMAND_SCHEMA)],
         'help_text': "Shift demand table with required headcount/assignments and optional 'Required Skill'. Required should generally be integer-valued.",
     }
 
@@ -522,7 +497,6 @@ def table_prodinv_item_master(field_name):
             'Holding Cost': [1.5, 1.0],
             'Backlog Penalty': [12, 10],
         }),
-        'validators': [table_columns_validator(field_name, schema=PRODINV_ITEM_MASTER_SCHEMA)],
         'help_text': 'Item economics table. Initial Inventory uses the same quantity units as Demand and Max Production. Holding Cost and Backlog Penalty are per one quantity unit.',
     }
 
@@ -535,7 +509,6 @@ def table_prodinv_demand(field_name):
             'Item': ['A', 'B', 'A', 'B', 'A', 'B'],
             'Demand': [50, 45, 55, 40, 60, 50],
         }),
-        'validators': [table_columns_validator(field_name, schema=PRODINV_DEMAND_SCHEMA)],
         'help_text': 'Period-wise demand by item. Demand units should match Initial Inventory and Max Production units.',
     }
 
@@ -550,7 +523,6 @@ def table_prodinv_production(field_name):
             'Max Production': [65, 55, 65, 55, 70, 60],
             'Setup Cost': [20, 15, 20, 15, 20, 15],
         }),
-        'validators': [table_columns_validator(field_name, schema=PRODINV_PRODUCTION_SCHEMA)],
         'help_text': 'Period-item production table. Max Production uses same quantity units as demand/inventory; Unit Cost is per one quantity unit.',
     }
 
@@ -568,7 +540,6 @@ def table_sop_product_master(field_name):
             'Backlog Penalty': [12, 10, 14],
             'Setup Cost': [20, 15, 18],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_PRODUCT_MASTER_SCHEMA)],
         'help_text': (
             'Product planning table with opening inventory, safety stock, production cost, holding cost, '
             'max production, and backlog penalty. Setup Cost is optional and used only when positive.'
@@ -584,7 +555,6 @@ def table_sop_demand(field_name):
             'Product': ['A', 'B', 'A', 'B', 'A', 'B'],
             'Demand': [50, 45, 55, 40, 60, 50],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_DEMAND_SCHEMA)],
         'help_text': 'Period-wise demand by product. Demand units should match Opening Inventory and Max Production units.',
     }
 
@@ -596,7 +566,6 @@ def table_sop_capacity(field_name):
             'Period': ['1', '2', '3'],
             'Capacity': [120, 115, 125],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_CAPACITY_SCHEMA)],
         'help_text': 'Production capacity table for each period. Capacity must use the same quantity basis as product production.',
     }
 
@@ -609,7 +578,6 @@ def table_sop_overtime(field_name):
             'Overtime Capacity': [0, 0, 0],
             'Overtime Cost': [0, 0, 0],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_OVERTIME_SCHEMA)],
         'help_text': 'Optional overtime capacity table for extra production by period. Overtime Capacity uses the same quantity basis as product production.',
     }
 
@@ -622,7 +590,6 @@ def table_sop_previous_plan(field_name):
             'Product': ['A', 'B', 'C', 'A', 'B', 'C', 'A', 'B', 'C'],
             'Previous Production': [48, 44, 40, 52, 41, 43, 58, 49, 47],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_PREVIOUS_PLAN_SCHEMA)],
         'help_text': 'Optional previous approved production plan. Previous Production uses the same quantity basis as Production.',
     }
 
@@ -635,7 +602,6 @@ def table_sop_material_requirements(field_name):
             'Material': ['RM1', 'RM2', 'RM1', 'RM3', 'RM2', 'RM3'],
             'Qty per Unit': [1.2, 0.4, 1.0, 0.8, 0.6, 1.1],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_MATERIAL_REQUIREMENTS_SCHEMA)],
         'help_text': (
             'Bill-of-materials / material-requirement table. Qty per Unit is the amount of each Material consumed per one unit of Product production.'
         ),
@@ -653,7 +619,6 @@ def table_sop_scenarios(field_name):
             'Holding Cost Multiplier': [1.0, 1.0, 1.0, 1.0],
             'Backlog Penalty Multiplier': [1.0, 1.0, 1.0, 1.0],
         }),
-        'validators': [table_columns_validator(field_name, schema=SOP_SCENARIOS_SCHEMA)],
         'help_text': 'Scenario table used to rerun the same S&OP model under demand/capacity/cost multipliers.',
     }
 
@@ -691,7 +656,6 @@ def table_poultry_ingredients(field_name):
             'Methionine | pct': [0.19, 0.65, 0.22, 1.80, 0.0, 0.0, 0.0, 0.0, 99.0, 0.0],
             'Crude Fiber | pct': [2.5, 3.5, 13.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         }),
-        'validators': [table_columns_validator(field_name, schema=POULTRY_INGREDIENTS_SCHEMA)],
         'help_text': (
             'Feed ingredient table with Price per quantity unit, optional Min Qty/Max Qty, and one '
             'nutrient content column per nutrient.'
@@ -711,7 +675,6 @@ def table_poultry_nutrients(field_name):
             'Min': [20.0, 2850.0, 0.90, 0.60, 1.0, 0.45, 0.0],
             'Max': [100, 9999, 1.20, 1.00, 100, 100, 7.0],
         }),
-        'validators': [table_columns_validator(field_name, schema=POULTRY_NUTRIENT_SPECS_SCHEMA)],
         'help_text': (
             'Nutrient specification for the complete feed. Min is the required minimum; Max is an '
             'optional upper limit (for example maximum crude fiber). Values match the ingredient '

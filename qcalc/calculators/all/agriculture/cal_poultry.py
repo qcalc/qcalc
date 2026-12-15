@@ -4,9 +4,7 @@
 import pandas as pd
 import pulp
 
-from qcore import qtable, QTable, Qty
-from qcore import validate_schema_if_needed, as_float
-
+from qcore import qtable, QTable, Qty, as_float
 from calc import POULTRY_INGREDIENTS_SCHEMA, POULTRY_NUTRIENT_SPECS_SCHEMA
 from calc import field_show_zero, table_poultry_ingredients, table_poultry_nutrients
 from calc import safe_objective_value, solver, slack_table
@@ -36,8 +34,6 @@ def optima_poultry(
     currency,
     show_zero,
 ):
-    validate_schema_if_needed('optima_poultry')
-
     ingr = QTable(
         ingredients, name='ingredients', schema=POULTRY_INGREDIENTS_SCHEMA
     )

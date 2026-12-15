@@ -10,6 +10,7 @@ from qutil import title_to_variable, replace_variables, replace_parameter_values
 from qcore import QTable, is_qtbl, Qty, QDateTime
 from qvars import qc_gpref as gs
 from .mod_input_fields import ResultCellsError
+from .mod_cutil import is_result_scalar
 
 
 def _cell_value(value):
@@ -168,18 +169,6 @@ def flatten_tables(result, cells_spec: str):
     return merged
 
 
-def is_scalar(value):
-    return value is None or isinstance(value, (
-        Qty,
-        int,
-        float,
-        QDateTime,
-        datetime.datetime,
-        datetime.date,
-        datetime.time,
-    ))
-
-
 def scalar_results(xpr: str, variable: str, var_vals: list, variation_target: str = 'p', cells: str = ''):
     # imported lazily: eva -> cal_eva -> "from calc import QCals" would otherwise
     # circular-import back into this module while calc/__init__.py is still loading
@@ -188,13 +177,13 @@ def scalar_results(xpr: str, variable: str, var_vals: list, variation_target: st
     from calculators.all.general import eva
 
     def filter_scalar(result) -> dict | list | None:
-        if is_scalar(result):
+        if is_result_scalar(result):
             return result
 
         filtered = []
         if isinstance(result, set) or isinstance(result, tuple) or isinstance(result, list):
             for value in result:
-                if is_scalar(value):
+                if is_result_scalar(value):
                     filtered.append(value)
 
             return filtered
@@ -202,7 +191,7 @@ def scalar_results(xpr: str, variable: str, var_vals: list, variation_target: st
         if isinstance(result, dict):
             filtered = ResultCells() if isinstance(result, ResultCells) else {}
             for key, value in result.items():
-                if is_scalar(value):
+                if is_result_scalar(value):
                     filtered[key] = value
             if isinstance(result, ResultCells):
                 filtered.aliases = {key: names for key, names in result.aliases.items() if key in filtered}
@@ -226,7 +215,6 @@ def scalar_results(xpr: str, variable: str, var_vals: list, variation_target: st
                 code = replace_parameter_values(xpr, {variable: var_val})
             else:  # 'v'
                 code = replace_variables(xpr, {variable: str(var_val)})
-                # code = replace_words(xpr, [variable], str(var_val))
 
         try:
             result = eva(code=code)

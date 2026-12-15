@@ -77,7 +77,7 @@ def furl_from_json(func_id, json_data, json_data_type):
             empties += 1
             continue
         else:
-            sc_val = scalar_or_none(val, json_data_type[name])
+            sc_val = serialize_scalar_input_or_none(val, json_data_type[name])
             if sc_val is None:
                 empties += 1
                 return ''
@@ -90,7 +90,18 @@ def furl_from_json(func_id, json_data, json_data_type):
     return furl
 
 
-def scalar_or_none(val, jdata_type: str, serializer=val_de_quote):
+def serialize_scalar_input_or_none(val, jdata_type: str, serializer=val_de_quote):
+    """Prepare a scalar form value for URL or expression transport.
+
+    Strings are included because text is a valid calculator input and must be
+    serialized with the caller's transport format.  The 512-character limit
+    prevents overlong values from entering the calculator expression.  None
+    rejects complex input types or values that cannot be safely transported.
+
+    This helper is for submitted input values; it does not define whether a
+    text value returned by a calculation is scalar result data.  See
+    is_result_scalar() for that result-filtering distinction.
+    """
     if isinstance(val, int) or isinstance(val, float):
         return val
     elif isinstance(val, str):
@@ -105,6 +116,29 @@ def scalar_or_none(val, jdata_type: str, serializer=val_de_quote):
     else:
         return val  # bool
     # return None
+
+
+def is_result_scalar(value):
+    """Check whether a value is scalar for result collection and tabulation.
+
+    Strings are intentionally excluded: they may be valid serialized input
+    values, but scalar_results() must continue to treat text results as
+    non-scalar output rather than chart or simulation data.
+    """
+    return value is None or isinstance(value, (
+        Qty,
+        int,
+        float,
+        QDateTime,
+        date,
+        datetime,
+        dt_time,
+    ))
+
+
+# Compatibility aliases for existing external imports.
+scalar_or_none = serialize_scalar_input_or_none
+is_scalar = is_result_scalar
 
 
 def _plain_fxpr_value(value):
@@ -125,8 +159,8 @@ def fxpr_from_json(func_id, json_data, json_data_type, forced=False):
     json_data_copy = QFuncArgs(flat=json_data).nested
     json_data_type_copy = QFuncArgs(flat=json_data_type).nested
 
-    # scalar = scalar_or_none  # Old GET transport used the URL serializer by default.
-    scalar = lambda value, value_type: scalar_or_none(value, value_type, val_expression_path)
+    # scalar = serialize_scalar_input_or_none  # Old GET transport used the URL serializer by default.
+    scalar = lambda value, value_type: serialize_scalar_input_or_none(value, value_type, val_expression_path)
     plain_value = _plain_fxpr_value
     complex_types = complex_input_xpr
 

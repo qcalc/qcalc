@@ -17,7 +17,7 @@ def _schema_from_info_function(func_id: str, caller):
     return (info_fn() or {}).get('schema', {}) or {}
 
 
-def validate_schema_if_needed(func_id: str):
+def run_input_validators(func_id: str):
     req = QThread.get_req()
 
     schema = None

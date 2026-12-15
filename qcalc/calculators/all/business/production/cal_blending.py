@@ -3,8 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable, validate_schema_if_needed, is_blank, normalize_name, to_float, val2fraction
-
+from qcore import qtable, QTable, is_blank, normalize_name, to_float, val2fraction
 from calc import BLEND_MATERIALS_SCHEMA, BLEND_SPECS_SCHEMA
 from calc import field_show_zero, table_blend_materials, table_blend_specs
 from calc import safe_objective_value, solver, slack_table
@@ -17,7 +16,6 @@ def optima_blending(
     blend_qty_type,
     show_zero,
 ):
-    validate_schema_if_needed('optima_blending')
     materials = QTable(blend_materials, name='blend_materials', schema=BLEND_MATERIALS_SCHEMA)
     specs = QTable(blend_specs, name='blend_specs', schema=BLEND_SPECS_SCHEMA)
     has_min_qty_col = 'Min Qty' in materials.columns

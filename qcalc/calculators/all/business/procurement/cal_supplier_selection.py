@@ -3,8 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, as_float, validate_schema_if_needed, QTable
-
+from qcore import qtable, as_float, QTable
 from calc import (
     MATERIAL_DEMAND_SCHEMA,
     SUPPLIER_ITEM_COST_SCHEMA,
@@ -32,7 +31,6 @@ def optima_supplier_selection(
     max_avg_risk,
     show_zero,
 ):
-    validate_schema_if_needed('optima_supplier_selection')
     material_demand = QTable(material_demand, name='material_demand', schema=MATERIAL_DEMAND_SCHEMA)
     supplier_master = QTable(supplier_master, name='supplier_master', schema=SUPPLIER_MASTER_SCHEMA)
     supplier_item_cost = QTable(supplier_item_cost, name='supplier_item_cost', schema=SUPPLIER_ITEM_COST_SCHEMA)

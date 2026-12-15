@@ -3,9 +3,7 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable
-from qcore import validate_schema_if_needed
-from qcore import QTable
+from qcore import qtable, QTable
 from calc import DEMAND_SCHEMA, SHIP_COST_SCHEMA, SUPPLY_SCHEMA
 from calc import field_show_zero, table_demand, table_ship_cost, table_supply
 from calc import safe_objective_value, solver, slack_table
@@ -18,7 +16,6 @@ def optima_transport(
     flow_type,
     show_zero,
 ):
-    validate_schema_if_needed('optima_transport')
     supply = QTable(supply, name='supply', schema=SUPPLY_SCHEMA)
     demand = QTable(demand, name='demand', schema=DEMAND_SCHEMA)
     ship_cost = QTable(ship_cost, name='ship_cost', schema=SHIP_COST_SCHEMA)

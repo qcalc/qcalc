@@ -217,9 +217,11 @@ var SCRIPT_RUNTIME_VAR = "@";
                 var changedId = idPrefix + key;
                 var changedElem = document.getElementById(changedId);
                 if (changedElem) {
-                    changedElem.dataset.qcalcSyntheticChange = "1";
-                    changedElem.dispatchEvent(new Event("change", { bubbles: true }));
-                    delete changedElem.dataset.qcalcSyntheticChange;
+                    var checkedRadio = changedElem.querySelector('input[type="radio"]:checked');
+                    var initialElem = checkedRadio || changedElem;
+                    initialElem.dataset.qcalcSyntheticChange = "1";
+                    initialElem.dispatchEvent(new Event("change", { bubbles: true }));
+                    delete initialElem.dataset.qcalcSyntheticChange;
                 }
             }
         });

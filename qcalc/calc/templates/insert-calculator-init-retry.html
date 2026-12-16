@@ -13,6 +13,11 @@
         setTimeout(tryInit, 50);
       }
     }
-    tryInit();
+    // Let calculator scripts emitted after this include define their callbacks first.
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tryInit);
+    } else {
+      setTimeout(tryInit, 0);
+    }
   })();
 </script>

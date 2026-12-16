@@ -563,6 +563,58 @@ def test_sum_by_groups_and_totals_like_sql():
     assert table.sum_by('Product', 'Demand') == {'A': 13.0, 'B': 2.0}
 
 
+def test_aggr_supports_group_by_and_multiple_functions():
+    table = QTable(
+        {
+            'columns': ['Period', 'Product', 'Demand', 'Cost'],
+            'data': [
+                ['Jan', 'A', 10, 100],
+                ['Jan', 'A', 20, 200],
+                ['Jan', 'B', 5, 50],
+                ['Feb', 'A', 30, 300],
+            ],
+        },
+    )
+
+    assert table.aggr('Demand', func='sum', group_by='Period') == {
+        'Jan': 35,
+        'Feb': 30,
+    }
+    assert table.aggr(['Demand', 'Cost'], func='mean',
+                      group_by=['Period', 'Product']) == {
+        ('Jan', 'A'): {'Demand': 15.0, 'Cost': 150.0},
+        ('Jan', 'B'): {'Demand': 5.0, 'Cost': 50.0},
+        ('Feb', 'A'): {'Demand': 30.0, 'Cost': 300.0},
+    }
+
+
+def test_aggr_grouped_preserves_qty_and_ignores_blank_values():
+    table = QTable(
+        {
+            'columns': ['Period', 'Weight | kg'],
+            'data': [['Jan', 10], ['Jan', 20], ['Feb', None]],
+        },
+    )
+
+    assert table.aggr('Weight', func='sum', group_by='Period') == {
+        'Jan': Qty(30, 'kg'),
+        'Feb': 0,
+    }
+
+
+def test_aggr_grouped_rejects_blank_group_keys():
+    table = QTable(
+        {
+            'columns': ['Period', 'Demand'],
+            'data': [['Jan', 10], [None, 20]],
+        },
+        name='demand',
+    )
+
+    with pytest.raises(ValueError, match=r"demand: blank key \['Period'\]"):
+        table.aggr('Demand', func='sum', group_by='Period')
+
+
 def test_strict_mode_does_not_rewrite_and_reports_the_mismatch():
     parent = QTable({'columns': ['Plant'], 'data': [['P1']]}, name='supply')
     child = QTable({'columns': ['Plant'], 'data': [['p1']]}, name='cost', case_sensitive=True)

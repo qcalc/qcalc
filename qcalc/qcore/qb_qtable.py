@@ -817,28 +817,7 @@ class QTable():
         Example:
             demand.sum_by(['Period', 'Product'], 'Demand')
         """
-        key_fields = [
-            self._columns[self._index(col)]
-            for col in _fields(key)
-        ]
-        value = self._columns[self._index(value)]
-
-        out = {}
-        groups = {}
-
-        for rec in self.select(key_fields + [value]):
-            self._check_key_filled(rec, key_fields)
-
-            values = [rec[c] for c in key_fields]
-            lookup_key = self._key(values)
-            result_key = groups.setdefault(lookup_key, _pack_key(values))
-            # | Skip blank values, as in SQL SUM; add only non-blank values.
-            # | if value is a Qty, handle it appropriately (Qty+0 is ok)
-            out[result_key] = out.get(result_key, 0) + (
-                0 if is_blank(rec[value]) else rec[value]
-            )
-
-        return out
+        return self.aggr(value, func='sum', group_by=key)
 
     def get(self, key) -> _RowAccessor | None:
         """Return the row matching the primary key, or None if not found."""
@@ -1922,8 +1901,13 @@ class QTable():
     def total(self, cols: ColID | list[ColID] = None) -> float | dict:
         return self.aggr(cols, 'sum')
 
-    def aggr(self, cols: ColID | list[ColID] = None, func='sum') -> float | dict:
-        """Return totals for one or more column names or indexes."""
+    def aggr(self, cols: ColID | list[ColID] = None, func='sum',
+             group_by: ColID | list[ColID] = None) -> float | dict:
+        """Return totals for one or more columns, optionally grouped by columns.
+
+        With ``group_by=None``, the result is the aggregate for the entire table.
+        With ``group_by`` supplied, multiple group columns form tuple keys.
+        """
         single = isinstance(cols, ColID.__value__)
 
         if single:
@@ -1933,19 +1917,69 @@ class QTable():
         else:
             cols = list(cols)
 
-        result = {}
+        resolved_cols = []
         for col in cols:
             idx = self._index(col)
-            name = self.columns[idx]
-            values = self.column(col)
-            try:
-                method = getattr(values, func)
-                result[name] = method()
-            except (TypeError, AttributeError):
-                continue
+            resolved_cols.append((idx, self.columns[idx]))
 
-        if single:
-            return next(iter(result.values()), 0)
+        if group_by is None:
+            result = {}
+            for idx, name in resolved_cols:
+                values = self.column(idx)
+                try:
+                    method = getattr(values, func)
+                    result[name] = method()
+                except (TypeError, AttributeError):
+                    continue
+
+            if single:
+                return next(iter(result.values()), 0)
+
+            return result
+
+        group_fields = [
+            self._columns[self._index(col)]
+            for col in _fields(group_by)
+        ]
+
+        selected_fields = list(dict.fromkeys(
+            group_fields + [name for _, name in resolved_cols]
+        ))
+
+        groups = {}
+        for rec in self.select(selected_fields):
+            self._check_key_filled(rec, group_fields)
+
+            group_values = [rec[col] for col in group_fields]
+            lookup_key = self._key(group_values)
+            group = groups.setdefault(
+                lookup_key,
+                {
+                    'key': _pack_key(group_values),
+                    'values': {name: [] for _, name in resolved_cols},
+                },
+            )
+
+            for _, name in resolved_cols:
+                group['values'][name].append(rec[name])
+
+        result = {}
+        for group in groups.values():
+            result_key = group['key']
+            aggregates = {}
+
+            for _, name in resolved_cols:
+                values = QList.from_converted(group['values'][name])
+                try:
+                    method = getattr(values, func)
+                    aggregates[name] = method()
+                except (TypeError, AttributeError):
+                    continue
+
+            if single:
+                result[result_key] = next(iter(aggregates.values()), 0)
+            else:
+                result[result_key] = aggregates
 
         return result
 

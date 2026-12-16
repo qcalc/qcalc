@@ -67,6 +67,21 @@
     "desc": "How to manage tabular data for input, processing and output",
     "order": "2.40"
   },
+  "author-guide/qcalc-qty-guide.md": {
+    "title": "qCalc Qty guide",
+    "desc": "How to create, calculate with, parse, and convert unit-aware quantities",
+    "order": "2.41"
+  },
+  "author-guide/qcalc-qlist-guide.md": {
+    "title": "qCalc QList guide",
+    "desc": "How to perform element-wise calculations, formulas, and aggregates on value sequences",
+    "order": "2.42"
+  },
+  "author-guide/qcalc-qdatetime-guide.md": {
+    "title": "qCalc QDateTime guide",
+    "desc": "How to parse and work with dates, times, timezones, and timestamps",
+    "order": "2.43"
+  },
   "author-guide/calculator-field-naming.md": {
     "title": "Calculator field naming",
     "desc": "Field-name limits, reserved suffixes, and naming conventions for calculator authors",

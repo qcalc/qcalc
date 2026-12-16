@@ -880,7 +880,7 @@ supported:
 
 ``` python
 qtbl = {
-    'columns': ['Flow :: m3/hr', 'Pressure :: bar'],
+    'columns': ['Flow | m3/hr', 'Pressure | bar'],
     'data': [[120, 2.5], [150, 2.8]],
 }
 
@@ -903,7 +903,7 @@ compatible with the expected unit.
 Strict Table Input preference. When strict mode is enabled,
 `columns_can_grow=False` rejects unexpected columns.
 
-### 10.2 `assert_unique(column_name, ignore_blank=False)`
+### 10.2 `assert_unique(column_name, ignore_blank=True)`
 
 Checks that values in one column are unique and returns the first-seen
 canonical values.
@@ -923,20 +923,21 @@ projects = QTable(project_data)
 project_names = projects.assert_unique('Project')
 ```
 
-By default, blank values are treated as duplicates. Use
-`ignore_blank=True` to skip them:
+By default, blank values are ignored (`ignore_blank=True`). Pass
+`ignore_blank=False` to include blank values in the uniqueness check:
 
 ``` python
 project_names = projects.assert_unique(
     'Project',
-    ignore_blank=True,
+    ignore_blank=False,
 )
 ```
 
-### 10.3 `assert_unique_pairs(left_col, right_col)`
+### 10.3 Composite uniqueness: `assert_unique(['Left', 'Right'])`
 
 Checks that each pair of values occurs at most once. Pairs with either
-side blank are ignored. Returns a set of normalized pair keys.
+side blank are ignored by default. The return value is a list of tuples
+of the canonical, stripped values.
 
 ``` python
 route_data = {
@@ -951,10 +952,28 @@ route_data = {
 
 routes = QTable(route_data)
 
-route_pairs = routes.assert_unique_pairs('From', 'To')
+route_pairs = routes.assert_unique(['From', 'To'])
 ```
 
-### 10.4 `assert_in(column_name, allowed, label=None)`
+### 10.4 `assert_primary_key(columns=None)`
+
+Validates that the configured primary key, or an explicitly supplied set
+of columns, contains no blanks and has no duplicate values. A composite
+key is a list of column names.
+
+``` python
+assignments = QTable(
+    assignment_data,
+    primary_key=['EmployeeID', 'Project'],
+)
+
+assignments.assert_primary_key()
+```
+
+Calling `assert_primary_key()` does not add or replace a primary-key
+configuration; it validates the existing or supplied columns.
+
+### 10.5 `assert_allowed_values(column_name, allowed, label=None)`
 
 Checks that every nonblank value in a column belongs to an allowed set.
 
@@ -979,7 +998,7 @@ shipment_data = {
 
 shipments = QTable(shipment_data)
 
-shipments.assert_in(
+shipments.assert_allowed_values(
     'Origin',
     facilities.column('Location'),
     label='valid plant locations',
@@ -989,7 +1008,7 @@ shipments.assert_in(
 When case-insensitive matching is used, matching cells are rewritten to
 the spelling in `allowed`.
 
-### 10.5 `assert_foreign_key(parent, child_col, parent_col)`
+### 10.6 `assert_foreign_key(parent, child_col, parent_col)`
 
 Checks that each nonblank child value exists in a parent table's column.
 In tolerant (case-insensitive) mode, child values are rewritten to the
@@ -1023,7 +1042,7 @@ employees.assert_foreign_key(
 )
 ```
 
-### 10.6 `assert_complete_cross_join(...)`
+### 10.7 `assert_complete_cross_join(...)`
 
 Checks that a pair table contains every combination in the Cartesian
 product of two supplied value lists, exactly once.
@@ -1053,7 +1072,7 @@ The method first checks pair uniqueness, then verifies that every
 required pair exists. In case-insensitive mode, matched cells are
 rewritten to the spelling in the supplied value lists.
 
-### 10.7 `assert_columns_match_domain(...)`
+### 10.8 `assert_columns_match_domain(...)`
 
 Useful for matrix tables where dynamic column names must match values in
 a master table. Reserved columns are excluded from the domain
@@ -1105,7 +1124,7 @@ suffix. The separator is qCalc's configured `qconst.TBL_UOM_SEP`.
 ### 11.1 `split_column_title_uom(column_name)`
 
 ``` python
-base, uom = QTable.split_column_title_uom('Flow :: m3/hr')
+base, uom = QTable.split_column_title_uom('Flow | m3/hr')
 # base: 'Flow'
 # uom: 'm3/hr'
 ```
@@ -1122,7 +1141,7 @@ base, uom = QTable.split_column_title_uom('Employee')
 
 ``` python
 title = QTable.join_column_title_uom('Flow', 'm3/hr')
-# 'Flow :: m3/hr' (using the configured qCalc separator)
+# 'Flow | m3/hr' (using the configured qCalc separator)
 ```
 
 An empty unit returns the base name without a suffix:
@@ -1136,17 +1155,72 @@ title = QTable.join_column_title_uom('Employee', '')
 Returns the base title without its unit suffix:
 
 ``` python
-name = QTable.base_name('Flow :: m3/hr')
+name = QTable.base_name('Flow | m3/hr')
 # 'Flow'
+```
+
+### 11.4 Unit-aware cells and column metadata
+
+When a column title contains a unit suffix, unit-bearing values are
+interpreted as `Qty` objects. Column lookup and formula variables can use
+either the base name or the full unitized title.
+
+``` python
+inventory = QTable({
+    'columns': ['Material', 'Weight | kg', 'Price | USD/kg'],
+    'data': [
+        ['A', 10, 2.5],
+        ['B', 20, 3.0],
+    ],
+})
+
+inventory['Weight']       # QList of Qty(10, 'kg'), Qty(20, 'kg')
+inventory[0, 'Weight']    # Qty(10, 'kg')
+inventory.col_info('Weight')
+# ColumnInfo(name='Weight | kg', base='Weight', uom='kg', index=1)
+```
+
+Set `to_uom` to present values from one or more columns in target units.
+It accepts a column-name dictionary or a unit list/tuple aligned with
+column positions. Dict keys may be base names or full headers.
+
+``` python
+inventory.to_uom = {'Weight': 'lb', 'Price': 'USD/lb'}
+
+inventory[0, 'Weight'].to('lb')  # or inventory[0, 'Weight'] after conversion
+```
+
+Setting `to_uom` updates unit-aware reads, formula references, and column
+normalization. It converts affected `Qty` values for subsequent
+interpreted access and may convert the stored values in those columns.
+
+Use `raw()` to obtain the original, unconverted values:
+
+``` python
+inventory.raw(0, 'Weight')
+inventory.raw()
+```
+
+When constructing `assert_columns()`, `required_col_uoms` validates unit
+compatibility:
+
+``` python
+inventory.assert_columns(
+    ['Material', 'Weight', 'Price'],
+    required_col_uoms={
+        'Weight': 'kg',
+        'Price': 'USD/kg',
+    },
+)
 ```
 
 ------------------------------------------------------------------------
 
-## 12. Normalizing quantity columns
+## 12. Formatting and normalizing quantity columns
 
-### `normalized(formatter=None)`
+### `formatted(formatter=None, proper_case=True)`
 
-Returns a new QTable in which eligible quantity columns are converted to
+Updates the table in place. Eligible quantity columns are converted to
 scalar values and their units are moved into the column titles.
 
 A column is converted only when every nonblank cell is a `Qty` or a
@@ -1167,11 +1241,11 @@ quantity_data = {
 
 materials = QTable(quantity_data)
 
-normalized = materials.normalized()
+materials.formatted()
 ```
 
-The normalized headers include the units (for example, `Length :: m` and
-`Weight :: kg`), and the quantity cells become scalar values.
+The resulting headers include the units (for example, `Length | m` and
+`Weight | kg`), and the quantity cells become scalar values.
 
 Quantity strings are also recognized:
 
@@ -1185,13 +1259,13 @@ quantity_data = {
 }
 
 materials = QTable(quantity_data)
-normalized = materials.normalized()
+materials.formatted()
 ```
 
 Supply a formatter to produce display-oriented values:
 
 ``` python
-normalized = materials.normalized(
+materials.formatted(
     formatter=lambda value, **kwargs: f'{value:g}'
 )
 ```
@@ -1200,14 +1274,187 @@ For converted quantity values, the formatter receives `unit_hint=<unit>`
 and `val_only=True`. For other nonblank cells, it receives the value as
 its only positional argument.
 
-The normalized table does not carry over the original schema or key
-definitions because column names and value types may change.
+`formatted()` mutates the table and does not preserve the original
+schema or key definitions because column names and value types may change.
 
 ------------------------------------------------------------------------
 
-## 13. Practical qCalc author patterns
+## 13. Calculated columns, formulas, and aggregation
 
-### 13.1 Accept a table input and validate it
+### 13.1 `cref()` and unit-aware formulas
+
+Use `cref('Column')` to pass an interpreted table column into a formula.
+The resolved value is unit-aware and uses `to_uom` when a target unit has
+been configured.
+
+``` python
+from qcore import cref
+
+cost = inventory.formula(
+    'weight * price',
+    weight=cref('Weight'),
+    price=cref('Price'),
+)
+
+inventory.add_column('Inventory Cost | USD', cost)
+```
+
+Formula expressions support column references via `cref()`, lists or
+tuples for row-wise constants, constant values, and callable functions.
+By default, a formula returns `None` for a row when a referenced column
+is blank. Set `skip_blank=False` to evaluate blank cells instead.
+
+``` python
+adjusted = inventory.formula(
+    'weight * 1.10',
+    weight=cref('Weight'),
+)
+```
+
+Use a callable for row access or more complex Python logic:
+
+``` python
+costs = inventory.formula(
+    lambda row: row['Weight'] * row['Price']
+)
+```
+
+Callable formulas receive a column-aware row accessor. Positional and
+keyword arguments are also supported.
+
+### 13.2 `add_column()` and `modify_column()`
+
+`add_column()` accepts a formula, callable, or iterable of exactly
+`nrows` values. `position` controls insertion location.
+
+``` python
+inventory.add_column(
+    'Cost | USD',
+    'weight * price',
+    weight=cref('Weight'),
+    price=cref('Price'),
+)
+
+inventory.add_column(
+    'Stock',
+    lambda row: row['Weight'].to('kg').val,
+)
+```
+
+`modify_column()` replaces an existing column in place and preserves its
+position:
+
+``` python
+inventory.modify_column(
+    'Cost',
+    lambda row: row['Weight'] * row['Price'],
+)
+```
+
+Both methods use `skip_blank=True` by default. Callable arguments can be
+constants or lists/tuples with one value per row.
+
+### 13.3 `modify_row()`
+
+`modify_row(index, expression, ...)` replaces one row. Formula expressions
+receive `value` for the current cell; callables receive the current cell
+as their first argument.
+
+``` python
+inventory.modify_row(0, lambda value: value * 2)
+inventory.modify_row(0, 'value + 1')
+```
+
+### 13.4 `total()` and `aggr()`
+
+`total()` sums one or more interpreted columns. Unit-aware columns return
+a `Qty` sum.
+
+``` python
+inventory.total('Weight')
+inventory.total(['Weight', 'Cost'])
+inventory.total()
+```
+
+`aggr()` selects an aggregation method explicitly:
+
+``` python
+inventory.aggr('Weight', 'sum')
+inventory.aggr(['Weight', 'Cost'], 'sum')
+```
+
+Pass `group_by` to calculate an aggregate for each group. One grouping
+column produces scalar keys; multiple grouping columns produce tuple keys.
+For multiple value columns, grouped results contain a dictionary of
+aggregated values.
+
+``` python
+totals = inventory.aggr(
+    'Weight',
+    func='sum',
+    group_by='Material',
+)
+
+period_totals = inventory.aggr(
+    ['Weight', 'Cost'],
+    func='sum',
+    group_by=['Period', 'Material'],
+)
+```
+
+Blank grouping keys raise `ValueError`. Blank value cells are handled by
+the selected `QList` aggregation method. `sum_by()` remains available as
+the sum-specific convenience wrapper:
+
+``` python
+inventory.sum_by('Material', 'Weight')
+```
+
+### 13.5 `transpose()`, `copy()`, and assignment
+
+`transpose(max_rows=10)` converts rows into columns using the first column
+as the transposed header.
+
+``` python
+transposed = inventory.transpose(max_rows=inventory.nrows)
+```
+
+`copy(deep=False)` returns an independent table structure. Mutable cell
+objects are shared unless `deep=True`.
+
+`[]` also supports assignment:
+
+``` python
+inventory['Weight'] = [11, 22]
+inventory[0] = ['C', Qty(12, 'kg'), Qty(3, 'USD/kg')]
+inventory[0, 'Weight'] = Qty(12, 'kg')
+```
+
+Column assignment requires exactly `nrows` values, and row assignment
+requires exactly `ncols` values.
+
+### 13.6 `chart()`
+
+Create a chart directly from table columns:
+
+``` python
+chart = inventory.chart(
+    chart_type='bars',
+    x='Material',
+    y=['Weight'],
+    chart_title='Inventory Weight',
+)
+```
+
+Supported chart types include `lines`, `bars`, `hbars`, `stack`, `pie`,
+`scatter`, `pareto`, and `histo`. `y` may be a column name or a list of
+columns. `Qty` and datetime values are converted to chart scalar values.
+
+------------------------------------------------------------------------
+
+## 14. Practical qCalc author patterns
+
+### 14.1 Accept a table input and validate it
 
 ``` python
 def calculate_payroll(employee_input):
@@ -1241,7 +1488,7 @@ employee_input = {
 result = calculate_payroll(employee_input)
 ```
 
-### 13.2 Handle an optional detail table
+### 14.2 Handle an optional detail table
 
 ``` python
 def calculate_project_cost(project_input, detail_input=None):
@@ -1264,7 +1511,7 @@ def calculate_project_cost(project_input, detail_input=None):
     return details
 ```
 
-### 13.3 Use master and transaction tables together
+### 14.3 Use master and transaction tables together
 
 ``` python
 project_data = {
@@ -1296,7 +1543,7 @@ expenses.assert_foreign_key(
 totals = expenses.sum_by('ProjectID', 'Amount')
 ```
 
-### 13.4 Return qtbl data from a calculator
+### 14.4 Return qtbl data from a calculator
 
 ``` python
 def department_summary(employee_input):
@@ -1331,7 +1578,7 @@ return summary_table.to_dict()
 
 ------------------------------------------------------------------------
 
-## 14. Important behavior and author notes
+## 15. Important behavior and author notes
 
 1.  **Prefer qtbl for calculator inputs and outputs.** Its explicit
     `columns` and `data` make the row structure unambiguous.
@@ -1362,16 +1609,16 @@ return summary_table.to_dict()
 13. **Validation can change the table.** `validate()` coerces schema
     values and removes fully blank rows.
 14. **Assertions can change headers or cell spelling.** In particular,
-    `assert_columns()` may canonicalize headers and `assert_in()` /
-    related methods may canonicalize values when case is ignored.
+    `assert_columns()` may canonicalize headers and allowed-value /
+    foreign-key methods may canonicalize values when case is ignored.
 15. **`to_df()` is for trusted built-in calculators.** User calculators
     should use the restricted `to_qdf()` facade.
-16. **`normalized()` creates a new table.** It does not preserve schema
+16. **`formatted()` mutates the table.** It does not preserve schema
     or key constraints.
 
 ------------------------------------------------------------------------
 
-## 15. Public API quick reference
+## 16. Public API quick reference
 
   ------------------------------------------------------------------------
   API                                  Purpose
@@ -1421,11 +1668,12 @@ return summary_table.to_dict()
   `assert_columns(...)`                Validate and resolve headers
 
   `assert_unique(...)`                 Validate unique values in one
-                                       column
+                                       column or a composite group
 
-  `assert_unique_pairs(...)`           Validate unique pairs
+  `assert_primary_key(...)`            Validate configured or supplied
+                                       primary-key columns
 
-  `assert_in(...)`                     Validate values against an allowed
+  `assert_allowed_values(...)`         Validate values against an allowed
                                        set
 
   `assert_foreign_key(...)`            Validate child values against a
@@ -1443,7 +1691,38 @@ return summary_table.to_dict()
 
   `base_name(...)`                     Get the base column title
 
-  `normalized(...)`                    Convert eligible Qty columns to
+  `proper_name(...)`                   Format a base title and unit
+
+  `col_info(...)`                      Read resolved name, base, unit,
+                                       schema, and index metadata
+
+  `to_uom`                             Dict/list/tuple target units
+
+  `cref(...)`                          Create a formula column reference
+
+  `formula(...)`                       Evaluate an expression or callable
+                                       for each row
+
+  `add_column(...)`                    Add a formula, callable, or iterable
+                                       column
+
+  `modify_column(...)`                 Replace a column using a formula,
+                                       callable, or iterable
+
+  `modify_row(...)`                    Replace one row using a formula or
+                                       callable
+
+  `total(...)`, `aggr(...)`            Sum or aggregate interpreted columns,
+                                       optionally with `group_by`
+
+  `copy(deep=False)`                   Copy table structure and optionally
+                                       deep-copy cell objects
+
+  `transpose(...)`                     Transpose rows into columns
+
+  `chart(...)`                         Build a chart from table columns
+
+  `formatted(...)`                     Normalize eligible Qty columns to
                                        scalar values and unitized headers
 
   `to_qdf()`                           Convert to restricted qdf facade

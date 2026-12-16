@@ -3,6 +3,9 @@
 # recommended
 coverage==7.5.0
 pytest==7.4.0
+# Browser tests also require: python -m playwright install chromium
+playwright>=1.50,<2
+# python -m playwright install chromium
 
 # optional
 django-cprofile-middleware==1.0.5

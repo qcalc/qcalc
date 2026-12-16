@@ -249,6 +249,13 @@ The optional hooks are described in the separate [Calculator hooks guide](calcul
 
 qCalc calculators commonly accept quantity strings (for example `"5 ft"`, `"20 MPa"`, `"5 ft, 6 in"`).
 
+For constructors, unit conversions, arithmetic, parsing, and named
+reference quantities, see the [dedicated Qty author guide](qcalc-qty-guide.md).
+For element-wise calculations and blank-aware sequence aggregates, see the
+[QList author guide](qcalc-qlist-guide.md).
+For date/time parsing, timezone handling, and day-based arithmetic, see the
+[QDateTime author guide](qcalc-qdatetime-guide.md).
+
 Recommended pattern:
 
 1. Normalize each input with `Qty(...)`

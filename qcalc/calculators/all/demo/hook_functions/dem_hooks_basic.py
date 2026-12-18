@@ -146,10 +146,9 @@ def demo_hook_modify__info():
     }
 
 
-def demo_hook_modify__modify(ctx, arg_name, arg_value, action):
-    # arg_name is the field, arg_value its posted value. The returned value becomes the new value of the field.
-    # Everything else in the form stays as the user typed it.
-    return arg_value.upper()
+def demo_hook_modify__modify(_ctx, _button_action, field_values):
+    # Return the values to show for the fields targeted by the button.
+    return {'text': field_values['text'].upper()}
 
 
 def demo_hook_modify(text: str = 'hello world', repeat: int = 2):
@@ -175,7 +174,7 @@ def demo_hook_command__info():
     }
 
 
-def demo_hook_command__command(ctx, func_kwargs):
+def demo_hook_command__command(ctx, _button_action, func_kwargs):
     # func_kwargs holds all the fields, already converted and validated, as the function would receive them.
     # The return value is shown as the result.
     area = func_kwargs['width'] * func_kwargs['height']
@@ -210,9 +209,9 @@ def demo_formula_field__info():
 
 
 def demo_formula_field__input(ctx):
-    # ctx.value(name, float, default) is the number in the field in this request: the posted one, or the starting
+    # ctx.current_value(name, float, default) is the number in the field in this request: the posted one, or the starting
     # value on the first open when nothing is posted. The default is used when neither is a number.
-    return {'area': ctx.value('width', float, 0.0) * ctx.value('height', float, 0.0)}
+    return {'area': ctx.current_value('width', float, 0.0) * ctx.current_value('height', float, 0.0)}
 
 
 def demo_formula_field(width=3.0, height=2.0, area=6.0):
@@ -231,7 +230,7 @@ def demo_formula_field__help():
         'so it can be changed with the browser tools.\n\n'
         '**Things to watch**\n\n'
         '* Every field the formula reads needs a `reload` list that includes the formula field.\n'
-        '* `ctx.posted()` returns text. `ctx.value(name, float, default)` gives the number in the field in this '
+        '* `ctx.posted_raw()` returns text. `ctx.current_value(name, float, default)` gives the number in the field in this '
         'request: the posted one, or the starting value on the first open, when nothing is posted. '
         'The default is used when neither is a number.\n'
         '* The form is rebuilt on `change`, that is after the field loses focus, not on each key press. '
@@ -263,10 +262,10 @@ def demo_formula_qty__info():
 
 
 def demo_formula_qty__input(ctx):
-    # ctx.value(name, qt) is the quantity in the field in this request: the posted value and unit joined into
+    # ctx.current_value(name, qt) is the quantity in the field in this request: the posted value and unit joined into
     # one quantity, or the starting quantity on the first open when nothing is posted.
     # The sum has the unit of the first quantity.
-    return {'total': str(ctx.value('mass1', qt) + ctx.value('mass2', qt))}
+    return {'total': str(ctx.current_value('mass1', qt) + ctx.current_value('mass2', qt))}
 
 
 def demo_formula_qty(mass1: qt = '2 kg', mass2: qt = '500 g', total: qt = '2.5 kg'):

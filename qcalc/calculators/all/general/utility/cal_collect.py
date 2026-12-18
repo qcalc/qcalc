@@ -113,11 +113,11 @@ def cost__input(ctx):
     return {}
 
 
-def cost__modify(_ctx, arg_name, arg_value, _action):  # _action not used but required
-    if arg_name == 'items':
-        items = arg_value
-        action = _action if isinstance(_action, dict) else {}
-        rate_domain = str(_ctx.value('rate_domain', str, DEFAULT_RATE_DOMAIN) or DEFAULT_RATE_DOMAIN)
+def cost__modify(ctx, button_action, field_values):
+    if 'items' in field_values:
+        items = field_values['items']
+        action = button_action.for_field('items', {})
+        rate_domain = str(ctx.current_value('rate_domain', str, DEFAULT_RATE_DOMAIN) or DEFAULT_RATE_DOMAIN)
         dataset_type = action.get('dataset_type', SHARED_RATES_TYPE)
         dataset_key = action.get('dataset_key', _rate_domain_key(rate_domain))
         shared_record = get_shared_dataset(dataset_type=dataset_type, dataset_key=dataset_key)
@@ -135,9 +135,9 @@ def cost__modify(_ctx, arg_name, arg_value, _action):  # _action not used but re
             raise Exception(
                 'No rates saved. Open [Schedule of Rates], click [Load], then apply again.'
             )
-        return qcost.fill_rates(items)
+        return {'items': qcost.fill_rates(items)}
 
-    return arg_value
+    return field_values
 
 
 def cost__info():
@@ -213,7 +213,7 @@ def rates__info():
 
 
 def rates__input(ctx):
-    rate_domain = str(ctx.posted('rate_domain', None) or ctx.resolved('rate_domain', DEFAULT_RATE_DOMAIN)).lower()
+    rate_domain = str(ctx.posted_raw('rate_domain', None) or ctx.resolved_value('rate_domain', DEFAULT_RATE_DOMAIN)).lower()
     saved = load_rates(rate_domain=rate_domain)
     if saved is None:
         saved = default_rate_schedule(rate_domain=rate_domain)

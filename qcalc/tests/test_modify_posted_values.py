@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 # Tests generated with AI assistance. Reviewed and validated by the author.
 
+import logging
 from types import SimpleNamespace
 
 import qsett
@@ -16,11 +17,11 @@ from django.http import QueryDict
 import calc.views_form_data as vfd
 from calc.mod_hookctx import HookContext
 from calc.views_form_data import (
-    process_posted_argument,
     preserve_posted_form_values,
 )
+from calc.views_form_posted import process_posted_modifications
 from calc.views_form_actions import get_action_validation_error
-from qcore import QFile, Qty, qt
+from qcore import QFile, Qty, qlist, qt, qerror, qwarn
 from qutil import FormFlowState, InputFormState
 
 
@@ -50,29 +51,31 @@ def _initial(request, name):
     return fld['initial']
 
 
-# the value that the __modify() hook receives ---------------------------------------------------------------------
+# the typed target values passed to the __modify() hook ------------------------------------------------------------
 
 def _modify(monkeypatch, post, arg_name, sig_type):
-    # | runs q11422 for a modify_input button that lists arg_name, returns what the hook was given
+    # | runs a modify_input callback targeting arg_name and returns its typed field value
     seen = []
 
-    def hook(ctx, name, value, action):
-        seen.append(value)
-        return value
+    def hook(ctx, button_action, field_values):
+        seen.append((button_action, field_values))
+        return field_values
 
     monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
     monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
     data = QueryDict(mutable=True)
     for key, value in post.items():
         data.setlist(key, [value])
-    ctx = HookContext(func_id='f', posted={key: [value] for key, value in post.items()})
+    extra = {'cmd': 'modify_input', 'args': [arg_name], 'kwargs': {}}
+    ctx = HookContext(func_id='f', cmd='modify_input', extra=extra,
+                      posted={key: [value] for key, value in post.items()})
     request = SimpleNamespace(method='POST', POST=data, hook_ctx=ctx,
-                              fs=FormFlowState(cmd='modify_input', extra={'cmd': 'modify_input', 'args': [arg_name], 'kwargs': {}}))
+                              fs=FormFlowState(cmd='modify_input', extra=extra))
 
-    process_posted_argument(request, 'f', sig_type, arg_name, None)
+    values = process_posted_modifications(request, 'f', {arg_name: None}, {arg_name: sig_type})
 
     assert len(seen) == 1
-    return seen[0]
+    return values[arg_name]
 
 
 def test_modify_gets_a_quantity_joined_from_its_value_and_unit(monkeypatch):
@@ -100,6 +103,140 @@ def test_modify_gets_numbers_converted_and_invalid_numbers_as_text(monkeypatch):
 
 def test_modify_gets_false_for_a_checkbox_that_was_not_posted(monkeypatch):
     assert _modify(monkeypatch, {'other': 'x'}, 'flag', bool) is False
+
+
+def test_modify_runs_once_with_all_target_values_and_actions(monkeypatch):
+    seen = []
+
+    def hook(ctx, button_action, field_values):
+        seen.append((button_action.targets, button_action.for_field('x'), button_action.for_field('y'),
+                     field_values.copy()))
+        return {'x': field_values['y'], 'y': field_values['x']}
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    data = QueryDict('x=2&y=5')
+    extra = {'cmd': 'modify_input', 'args': [], 'kwargs': {'x': 'swap-left', 'y': 'swap-right'}}
+    ctx = HookContext(func_id='f', cmd='modify_input', extra=extra, posted={'x': ['2'], 'y': ['5']})
+    request = SimpleNamespace(method='POST', POST=data, hook_ctx=ctx, fs=FormFlowState(cmd='modify_input', extra=extra))
+
+    result = process_posted_modifications(request, 'f', {'x': None, 'y': None}, {'x': int, 'y': int})
+
+    assert result == {'x': 5, 'y': 2}
+    assert seen == [(('x', 'y'), 'swap-left', 'swap-right', {'x': 2, 'y': 5})]
+
+
+def test_modify_receives_typed_list_targets_in_numeric_index_order(monkeypatch):
+    seen = []
+
+    def hook(_ctx, _button_action, field_values):
+        seen.append(field_values)
+        return {'values': [value * 2 for value in field_values['values']]}
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    extra = {'cmd': 'modify_input', 'args': ['values'], 'kwargs': {}}
+    ctx = HookContext(
+        func_id='f', cmd='modify_input', extra=extra,
+        posted={'values': ['1.5'], 'values__10': ['10.0'], 'values__2': ['2.5']},
+    )
+    request = SimpleNamespace(
+        method='POST',
+        POST=QueryDict('values=1.5&values__10=10.0&values__2=2.5'),
+        hook_ctx=ctx,
+        fs=FormFlowState(cmd='modify_input', extra=extra),
+    )
+
+    result = process_posted_modifications(
+        request, 'f', {'values': []}, {'values': qlist[float]},
+    )
+
+    assert seen == [{'values': [1.5, 2.5, 10.0]}]
+    assert result == {'values': [3.0, 5.0, 20.0]}
+
+
+def test_modify_converts_integer_list_items_and_accepts_tuple_replacement(monkeypatch):
+    seen = []
+
+    def hook(_ctx, _button_action, field_values):
+        seen.append(field_values)
+        return {'values': tuple(value + 1 for value in field_values['values'])}
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    extra = {'cmd': 'modify_input', 'args': ['values'], 'kwargs': {}}
+    ctx = HookContext(
+        func_id='f', cmd='modify_input', extra=extra,
+        posted={'values': ['2'], 'values__1': ['10']},
+    )
+    request = SimpleNamespace(
+        method='POST', POST=QueryDict('values=2&values__1=10'), hook_ctx=ctx,
+        fs=FormFlowState(cmd='modify_input', extra=extra),
+    )
+
+    result = process_posted_modifications(request, 'f', {'values': []}, {'values': qlist[int]})
+
+    assert seen == [{'values': [2, 10]}]
+    assert result == {'values': [3, 11]}
+
+
+def test_modify_rejects_non_list_replacement_for_list_target(monkeypatch):
+    def hook(_ctx, _button_action, _field_values):
+        return {'values': 'not a list'}
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    extra = {'cmd': 'modify_input', 'args': ['values'], 'kwargs': {}}
+    ctx = HookContext(func_id='f', cmd='modify_input', extra=extra, posted={'values': ['1']})
+    request = SimpleNamespace(
+        method='POST', POST=QueryDict('values=1'), hook_ctx=ctx,
+        fs=FormFlowState(cmd='modify_input', extra=extra),
+    )
+
+    result = process_posted_modifications(request, 'f', {'values': []}, {'values': qlist[float]})
+
+    assert result == {'values': [1.0]}
+    assert isinstance(request._modify_message, qerror)
+    assert 'must return a list for list fields' in str(request._modify_message)
+
+
+def test_modify_message_keeps_all_posted_target_values(monkeypatch):
+    def hook(_ctx, _button_action, _field_values):
+        return qwarn('No changes made')
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    data = QueryDict('x=2&y=5')
+    extra = {'cmd': 'modify_input', 'args': ['x', 'y'], 'kwargs': {}}
+    ctx = HookContext(func_id='f', cmd='modify_input', extra=extra, posted={'x': ['2'], 'y': ['5']})
+    request = SimpleNamespace(method='POST', POST=data, hook_ctx=ctx, fs=FormFlowState(cmd='modify_input', extra=extra))
+
+    result = process_posted_modifications(request, 'f', {'x': None, 'y': None}, {'x': int, 'y': int})
+
+    assert result == {'x': 2, 'y': 5}
+    assert isinstance(request._modify_message, qwarn)
+    assert str(request._modify_message) == str(qwarn('No changes made'))
+
+
+def test_invalid_modify_return_is_logged_and_shown(monkeypatch, caplog):
+    def hook(_ctx, _button_action, _field_values):
+        return ['not', 'a', 'mapping']
+
+    monkeypatch.setattr(vfd.QCals, 'func_exists', lambda name: name == 'f__modify')
+    monkeypatch.setattr(vfd.QCals, 'addr', lambda name: hook)
+    extra = {'cmd': 'modify_input', 'args': ['x'], 'kwargs': {}}
+    ctx = HookContext(func_id='f', cmd='modify_input', extra=extra, posted={'x': ['2']})
+    request = SimpleNamespace(
+        method='POST', POST=QueryDict('x=2'), hook_ctx=ctx,
+        fs=FormFlowState(cmd='modify_input', extra=extra),
+    )
+
+    with caplog.at_level(logging.ERROR):
+        result = process_posted_modifications(request, 'f', {'x': None}, {'x': int})
+
+    assert result == {'x': 2}
+    assert isinstance(request._modify_message, qerror)
+    assert 'Meta function contract violation: f__modify must return a field-value dictionary or a message' in caplog.text
 
 
 def test_posted_text_and_number_values_replace_the_defaults():

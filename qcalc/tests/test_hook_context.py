@@ -13,7 +13,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 
-from calc.mod_hookctx import HookContext
+from calc.mod_hookctx import ButtonAction, HookContext
 from calculators.all.general import cal_conv
 from qcore import Qty, qt
 from qutil import FormFlowState
@@ -46,124 +46,124 @@ def test_posted_values_are_text_and_transport_keys_are_excluded():
     ctx = _ctx(req)
 
     assert ctx.is_post
-    assert ctx.posted('quantity') == 'M'
-    assert ctx.posted('from_unit') == 'ana'
-    assert ctx.posted_list('from_unit') == ['amu', 'ana']
-    assert ctx.posted('missing') is None
-    assert ctx.posted('missing', 'dflt') == 'dflt'
-    assert ctx.posted_list('missing') == []
+    assert ctx.posted_raw('quantity') == 'M'
+    assert ctx.posted_raw('from_unit') == 'ana'
+    assert ctx.posted_raw_list('from_unit') == ['amu', 'ana']
+    assert ctx.posted_raw('missing') is None
+    assert ctx.posted_raw('missing', 'dflt') == 'dflt'
+    assert ctx.posted_raw_list('missing') == []
     for key in ('csrfmiddlewaretoken', 'cid', 'input_id', 'qcalc_structural_cmd', 'extra', 'qcalc_action'):
-        assert ctx.posted(key) is None
+        assert ctx.posted_raw(key) is None
 
 
-def test_posted_list_returns_a_copy():
+def test_posted_raw_list_returns_a_copy():
     ctx = _ctx(_request('post', {'from_unit': ['amu', 'ana']}))
 
-    ctx.posted_list('from_unit').append('x')
+    ctx.posted_raw_list('from_unit').append('x')
 
-    assert ctx.posted_list('from_unit') == ['amu', 'ana']
+    assert ctx.posted_raw_list('from_unit') == ['amu', 'ana']
 
 
-def test_posted_as_converts_the_posted_text_to_the_type():
+def test_posted_value_converts_the_posted_text_to_the_type():
     ctx = _ctx(_request('post', {'n': '5', 'x': '2.5', 'name': 'abc', 'flag': 'on', 'bad': 'abc', 'empty': ''}))
 
-    assert ctx.posted_as('n', int) == 5 and isinstance(ctx.posted_as('n', int), int)
-    assert ctx.posted_as('x', float) == 2.5
-    assert ctx.posted_as('name', str) == 'abc'
-    assert ctx.posted_as('flag', bool) is True
-    assert ctx.posted_as('empty', str) == ''
+    assert ctx.posted_value('n', int) == 5 and isinstance(ctx.posted_value('n', int), int)
+    assert ctx.posted_value('x', float) == 2.5
+    assert ctx.posted_value('name', str) == 'abc'
+    assert ctx.posted_value('flag', bool) is True
+    assert ctx.posted_value('empty', str) == ''
 
 
-def test_posted_as_gives_the_default_when_not_posted_or_not_convertible():
+def test_posted_value_gives_the_default_when_not_posted_or_not_convertible():
     ctx = _ctx(_request('post', {'bad': 'abc', 'empty': '', 'decimal': '2.5'}))
 
-    assert ctx.posted_as('missing', float) is None
-    assert ctx.posted_as('missing', float, 7.0) == 7.0
-    assert ctx.posted_as('bad', float, 1.0) == 1.0
-    assert ctx.posted_as('empty', float, 1.0) == 1.0
-    assert ctx.posted_as('decimal', int, 3) == 3  # | the text is not an integer, it is not silently rounded
-    assert _ctx(_request('get')).posted_as('x', float, 4.0) == 4.0  # | nothing is posted on the first open
+    assert ctx.posted_value('missing', float) is None
+    assert ctx.posted_value('missing', float, 7.0) == 7.0
+    assert ctx.posted_value('bad', float, 1.0) == 1.0
+    assert ctx.posted_value('empty', float, 1.0) == 1.0
+    assert ctx.posted_value('decimal', int, 3) == 3  # | the text is not an integer, it is not silently rounded
+    assert _ctx(_request('get')).posted_value('x', float, 4.0) == 4.0  # | nothing is posted on the first open
 
 
-def test_posted_as_does_not_change_what_posted_returns():
+def test_posted_value_does_not_change_the_raw_posted_value():
     ctx = _ctx(_request('post', {'x': '2.5'}))
 
-    ctx.posted_as('x', float)
+    ctx.posted_value('x', float)
 
-    assert ctx.posted('x') == '2.5' and ctx.posted_kwargs == {'x': '2.5'}
+    assert ctx.posted_raw('x') == '2.5' and ctx.posted_kwargs == {'x': '2.5'}
 
 
-def test_posted_as_joins_a_quantity_from_its_value_and_unit():
+def test_posted_value_joins_a_quantity_from_its_value_and_unit():
     ctx = _ctx(_request('post', {'mass': '2', 'mass_uom': 'kg', 'empty': '', 'empty_uom': 'kg', 'nounit': '2'}))
 
-    assert ctx.posted_as('mass', qt) == Qty('2 kg')
-    assert ctx.posted_as('empty', qt, 'dflt') == 'dflt'  # | no value
-    assert ctx.posted_as('nounit', qt, 'dflt') == 'dflt'  # | a value without its unit input is not a quantity
-    assert ctx.posted_as('missing', qt, 'dflt') == 'dflt'
+    assert ctx.posted_value('mass', qt) == Qty('2 kg')
+    assert ctx.posted_value('empty', qt, 'dflt') == 'dflt'  # | no value
+    assert ctx.posted_value('nounit', qt, 'dflt') == 'dflt'  # | a value without its unit input is not a quantity
+    assert ctx.posted_value('missing', qt, 'dflt') == 'dflt'
 
 
-def test_posted_as_joins_a_multi_part_quantity():
+def test_posted_value_joins_a_multi_part_quantity():
     ctx = _ctx(_request('post', {'t': '1', 't_part_uom': 'hr', 't__2_part': '30', 't__2_part_uom': 'min'}))
 
-    assert ctx.posted_as('t', qt) == Qty('1 hr, 30 min')
+    assert ctx.posted_value('t', qt) == Qty('1 hr, 30 min')
 
 
-def test_posted_as_gives_the_default_for_a_multi_part_quantity_with_an_empty_part():
+def test_posted_value_gives_the_default_for_a_multi_part_quantity_with_an_empty_part():
     ctx = _ctx(_request('post', {'t': '1', 't_part_uom': 'hr', 't__2_part': '', 't__2_part_uom': 'min'}))
 
-    assert ctx.posted_as('t', qt, 'dflt') == 'dflt'
+    assert ctx.posted_value('t', qt, 'dflt') == 'dflt'
 
 
-def test_posted_as_takes_a_quantity_posted_as_one_text():
-    assert _ctx(_request('post', {'mass': '2 kg'})).posted_as('mass', qt) == Qty('2 kg')
+def test_posted_value_accepts_a_quantity_as_one_text_value():
+    assert _ctx(_request('post', {'mass': '2 kg'})).posted_value('mass', qt) == Qty('2 kg')
 
 
-def test_value_is_the_posted_value_converted():
+def test_current_value_is_the_posted_value_converted():
     ctx = _ctx(_request('post', {'x': '5'}), resolved={'x': '1.5'})
 
-    assert ctx.value('x', float) == 5.0 and isinstance(ctx.value('x', float), float)
+    assert ctx.current_value('x', float) == 5.0 and isinstance(ctx.current_value('x', float), float)
 
 
-def test_value_falls_back_to_the_resolved_value_when_nothing_is_posted():
+def test_current_value_falls_back_to_the_resolved_value_when_nothing_is_posted():
     ctx = _ctx(_request('get'), resolved={'x': '1.5', 'n': 3, 'mass': '2 kg'})
 
-    assert ctx.value('x', float) == 1.5  # | resolved text is converted
-    assert ctx.value('n', int) == 3
-    assert ctx.value('mass', qt) == Qty('2 kg')
+    assert ctx.current_value('x', float) == 1.5  # | resolved text is converted
+    assert ctx.current_value('n', int) == 3
+    assert ctx.current_value('mass', qt) == Qty('2 kg')
 
 
-def test_value_falls_back_to_the_resolved_value_when_the_posted_one_is_not_valid():
+def test_current_value_falls_back_to_the_resolved_value_when_the_posted_one_is_not_valid():
     ctx = _ctx(_request('post', {'x': 'abc', 'e': ''}), resolved={'x': '1.5', 'e': '2'})
 
-    assert ctx.value('x', float) == 1.5
-    assert ctx.value('e', float) == 2.0
+    assert ctx.current_value('x', float) == 1.5
+    assert ctx.current_value('e', float) == 2.0
 
 
-def test_value_returns_a_resolved_value_that_is_not_text_as_it_is():
+def test_current_value_returns_a_resolved_value_that_is_not_text_as_it_is():
     table = {'columns': ['a'], 'data': [[1]]}
     quantity = Qty('2 kg')
     ctx = _ctx(_request('get'), resolved={'t': table, 'mass': quantity})
 
-    assert ctx.value('t', dict) is table
-    assert ctx.value('mass', qt) is quantity
+    assert ctx.current_value('t', dict) is table
+    assert ctx.current_value('mass', qt) is quantity
 
 
-def test_value_gives_the_default_when_there_is_no_usable_value():
+def test_current_value_gives_the_default_when_there_is_no_usable_value():
     ctx = _ctx(_request('post', {'bad': 'abc'}), resolved={'bad': '', 'blank': '', 'text': 'abc'})
 
-    assert ctx.value('missing', float) is None
-    assert ctx.value('missing', float, 7.0) == 7.0
-    assert ctx.value('bad', float, 7.0) == 7.0  # | posted text and resolved '' are both not numbers
-    assert ctx.value('blank', float, 7.0) == 7.0
-    assert ctx.value('text', float, 7.0) == 7.0
+    assert ctx.current_value('missing', float) is None
+    assert ctx.current_value('missing', float, 7.0) == 7.0
+    assert ctx.current_value('bad', float, 7.0) == 7.0  # | posted text and resolved '' are both not numbers
+    assert ctx.current_value('blank', float, 7.0) == 7.0
+    assert ctx.current_value('text', float, 7.0) == 7.0
 
 
-def test_value_joins_a_posted_quantity_and_keeps_the_resolved_one_otherwise():
+def test_current_value_joins_a_posted_quantity_and_keeps_the_resolved_one_otherwise():
     posted = _ctx(_request('post', {'mass': '3', 'mass_uom': 'kg'}), resolved={'mass': '2 kg'})
     first_open = _ctx(_request('get'), resolved={'mass': '2 kg'})
 
-    assert posted.value('mass', qt) == Qty('3 kg')
-    assert first_open.value('mass', qt) == Qty('2 kg')
+    assert posted.current_value('mass', qt) == Qty('3 kg')
+    assert first_open.current_value('mass', qt) == Qty('2 kg')
 
 
 def test_posted_kwargs_holds_the_last_text_value_of_each_field():
@@ -172,14 +172,14 @@ def test_posted_kwargs_holds_the_last_text_value_of_each_field():
     }))
 
     assert ctx.posted_kwargs == {'quantity': 'M', 'from_unit': 'ana'}
-    assert ctx.posted_kwargs.get('quantity') == ctx.posted('quantity')
+    assert ctx.posted_kwargs.get('quantity') == ctx.posted_raw('quantity')
 
 
 def test_get_request_has_no_posted_values():
     ctx = _ctx(_request('get', {'quantity': 'M'}), var_url_kwargs={'quantity': 'M'})
 
     assert not ctx.is_post
-    assert ctx.posted('quantity') is None
+    assert ctx.posted_raw('quantity') is None
     assert ctx.posted_kwargs == {}
     assert ctx.var_url('quantity') == 'M'
 
@@ -191,6 +191,18 @@ def test_command_and_extra_come_from_the_posted_extra():
     assert ctx.cmd == 'modify_input'
     assert ctx.extra['args'] == ['a']
     assert ctx.extra['kwargs'] == {'code': 'format'}
+    action = ButtonAction(ctx.cmd, ctx.extra)
+    assert action.targets == ('a', 'code')
+    assert action.for_field('code') == 'format'
+    assert action.for_field('a') is None
+    assert action.command is None
+
+
+def test_command_button_action_exposes_the_command_name():
+    action = ButtonAction('command_hook', {'cmd': 'command_hook', 'args': ['validate']})
+
+    assert action.command == 'validate'
+    assert action.targets == ()
 
 
 def test_extra_is_a_copy():
@@ -270,9 +282,9 @@ def test_value_methods_and_kwargs_properties_agree_for_each_source():
     assert ctx.var_url('missing') is None
     assert ctx.var_url('missing', 'dflt') == 'dflt'
     assert ctx.var_url_kwargs == {'quantity': 'M'}
-    assert ctx.resolved('quantity') == 'L'
-    assert ctx.resolved('from_unit') == ['ft']
-    assert ctx.resolved('missing', 'dflt') == 'dflt'
+    assert ctx.resolved_value('quantity') == 'L'
+    assert ctx.resolved_value('from_unit') == ['ft']
+    assert ctx.resolved_value('missing', 'dflt') == 'dflt'
     assert ctx.resolved_kwargs == {'quantity': 'L', 'from_unit': ['ft']}
 
 
@@ -284,8 +296,8 @@ def test_kwargs_properties_return_copies():
     ctx.posted_kwargs['quantity'] = 'T'
 
     assert ctx.var_url('quantity') == 'M'
-    assert ctx.resolved('quantity') == 'L'
-    assert ctx.posted('quantity') == 'M'
+    assert ctx.resolved_value('quantity') == 'L'
+    assert ctx.posted_raw('quantity') == 'M'
 
 
 def test_values_that_are_not_text_are_kept():
@@ -294,15 +306,15 @@ def test_values_that_are_not_text_are_kept():
 
     assert ctx.var_url('items') is marker
     assert ctx.var_url_kwargs['items'] is marker
-    assert ctx.resolved('items') is marker
+    assert ctx.resolved_value('items') is marker
     assert ctx.resolved_kwargs['items'] is marker
 
 
 def test_a_resolved_field_without_a_value_is_not_replaced_by_the_default():
     ctx = _ctx(_request(), resolved={'upload_csv': None})
 
-    assert ctx.resolved('upload_csv', 'dflt') is None
-    assert ctx.resolved('missing', 'dflt') == 'dflt'
+    assert ctx.resolved_value('upload_csv', 'dflt') is None
+    assert ctx.resolved_value('missing', 'dflt') == 'dflt'
 
 
 def test_with_resolved_returns_a_copy_and_keeps_everything_else():
@@ -313,7 +325,7 @@ def test_with_resolved_returns_a_copy_and_keeps_everything_else():
     other = ctx.with_resolved({'quantity': 'F'})
 
     assert other is not ctx
-    assert ctx.resolved('quantity') == 'T' and other.resolved('quantity') == 'F'
+    assert ctx.resolved_value('quantity') == 'T' and other.resolved_value('quantity') == 'F'
     assert (other.func_id, other.cid, other.user, other.is_post, other.recall, other.cmd) == (
         ctx.func_id, ctx.cid, ctx.user, ctx.is_post, ctx.recall, ctx.cmd)
     assert other.posted_kwargs == ctx.posted_kwargs == {'quantity': 'M'}
@@ -348,8 +360,8 @@ def test_default_context_is_empty():
     assert not ctx.is_post and not ctx.recall
     assert ctx.cmd == '' and ctx.extra == {}
     assert ctx.var_url_kwargs == {} and ctx.resolved_kwargs == {} and ctx.posted_kwargs == {}
-    assert ctx.var_url('x') is None and ctx.resolved('x') is None
-    assert ctx.posted('x') is None and ctx.posted_list('x') == []
+    assert ctx.var_url('x') is None and ctx.resolved_value('x') is None
+    assert ctx.posted_raw('x') is None and ctx.posted_raw_list('x') == []
 
 
 # conv2 hooks ------------------------------------------------------------------------------------------------------

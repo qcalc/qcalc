@@ -492,9 +492,9 @@ sesn_objs = {'qd': QData, 'qmr': QMem, 'qt': QTemp, 'qk': QKeep, 'qs': QSave, 'q
              }
 
 
-def temp__command(ctx, func_kwargs):
+def temp__command(ctx, button_action, func_kwargs):
     result = ''
-    action = ctx.extra['args'][0]
+    action = button_action.command
     if action == 'delete':
         data = func_kwargs['data']
         try:

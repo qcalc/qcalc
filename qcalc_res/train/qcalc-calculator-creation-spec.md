@@ -137,7 +137,7 @@ e.g. you do not ever require "from qcore import Qty" statement for frontend calc
 ## 5) `__info()` metadata requirements
 
 ### 5.1 Core
-- `__info()` must return qCalc-compatible metadata.
+- `__info()` must return a dictionary of qCalc-compatible metadata. A raised exception or a non-dictionary result is logged and surfaced; `qfunc_info.json` is merged only after a successful dictionary return.
 - `title` is strongly recommended.
 - `desc` is recommended as it is the minimum info that helps user.
 - Metadata must correspond to real calculator parameters/behavior.
@@ -557,31 +557,32 @@ It defines calculator metadata and, where applicable, the calculator UI schema a
 
 ### `__input`
 
-`<calculator>__input(ctx)` MAY be implemented when calculator inputs require dynamic initialization or modification before form rendering. It returns a dictionary of `{field: value}`.
+`<calculator>__input(ctx)` MAY be implemented when calculator inputs require dynamic initialization or modification before form rendering. It returns a dictionary of `{field: value}` for known calculator input names. Unknown names, non-dictionary returns, and hook exceptions are logged and surfaced; the form does not build.
 
 ### `__schema`
 
-`<calculator>__schema(ctx)` MAY be implemented when schema properties, typically `choices`, depend on the request. It is called every time the form is built and returns `{field: {property: value}}`, which is merged over the `schema` of `__info()`.
+`<calculator>__schema(ctx)` MAY be implemented when schema properties, typically `choices`, depend on the request. It is called every time the form is built and returns `{field: {property: value}}` for known calculator input names, which is merged over the `schema` of `__info()`. Unknown names, non-dictionary returns, non-dictionary field schemas, and hook exceptions are logged and surfaced; the form does not build.
 
 ### `__modify`
 
-`<calculator>__modify(ctx, arg_name, arg_value, action)` MAY be implemented for dynamic modification of calculator inputs in response to UI actions. It returns the new value, or a `qinfo`, `qwarn` or `qerror` message.
+`<calculator>__modify(ctx, button_action, field_values)` MAY be implemented for dynamic modification of calculator inputs in response to UI actions. It runs once per `modify_input` button press. `button_action.targets` lists the targeted fields, and `button_action.for_field(name)` returns that field's action. `field_values` maps targeted field names to converted posted values; dynamic list fields are ordered Python lists with items converted to their declared element type. Return a mapping of target fields to replacement values (a list or tuple for list fields), or a `qinfo`, `qwarn` or `qerror` message.
 
 ### `__command`
 
-`<calculator>__command(ctx, func_kwargs)` MAY be implemented for command-like operations associated with the calculator. `func_kwargs` holds the validated field values as the calculator function would receive them. The button data is in `ctx.extra`.
+`<calculator>__command(ctx, button_action, func_kwargs)` MAY be implemented for command-like operations associated with the calculator. `button_action.command` is the command name. `func_kwargs` holds the validated field values as the calculator function would receive them.
 
 ### Hook context (`ctx`)
 
 `__input`, `__schema`, `__modify` and `__command` receive a read-only context as their first argument. It does not give access to the request or session. It provides:
 
-- `ctx.posted(name, default=None)`, `ctx.posted_list(name)` and `ctx.posted_kwargs`: values posted by the form, as text.
-- `ctx.posted_as(name, type, default=None)`: the posted value converted to a type of the calculator function (`float`, `int`, `str`, `bool`, `qt`), or the default when the field was not posted or the value cannot be converted. A quantity (`qt`, `qt2`, `qtx`) is joined from its value and unit inputs.
-- `ctx.resolved(name, default=None)` and `ctx.resolved_kwargs`: the value each field starts with in this request (function defaults, `__info()` values, `__input()` values, remembered input, then variant or url values, merged in that order; posted values are not included). In `__input()` it does not yet contain the values `__input()` returns. Values keep their own type.
+- `ctx.posted_raw(name, default=None)`, `ctx.posted_raw_list(name)` and `ctx.posted_kwargs`: values posted by the form, as text.
+- `ctx.posted_value(name, type, default=None)`: the posted value converted to a type of the calculator function (`float`, `int`, `str`, `bool`, `qt`), or the default when the field was not posted or the value cannot be converted. A quantity (`qt`, `qt2`, `qtx`) is joined from its value and unit inputs.
+- `ctx.resolved_value(name, default=None)` and `ctx.resolved_kwargs`: the value each field starts with in this request (function defaults, `__info()` values, `__input()` values, remembered input, then variant or url values, merged in that order; posted values are not included). In `__input()` it does not yet contain the values `__input()` returns. Values keep their own type.
 - `ctx.var_url(name, default=None)` and `ctx.var_url_kwargs`: only the values of a saved variant, example or shared input, overlaid by the values given in the calculator url. Empty on a post, except when a saved input file is opened.
-- `ctx.value(name, type, default=None)`: the value a field has in this request converted to the type: the posted value when it converts, else the resolved value, else the default. A resolved value that is not text is returned as it is.
+- `ctx.current_value(name, type, default=None)`: the value a field has in this request converted to the type: the posted value when it converts, else the resolved value, else the default. A resolved value that is not text is returned as it is.
+- `button_action` is passed as the second argument to `__modify` and `__command`; `ctx.extra` retains the raw callback-button data.
 - `name(...)` returns one value and `name_kwargs` returns a new dictionary of all fields of that source.
-- To get the value a field has in this request use `ctx.value(...)`, or the posted value if there is one, else the resolved value.
+- To get the value a field has in this request use `ctx.current_value(...)`, or the posted value if there is one, else the resolved value.
 - `ctx.recall`, `ctx.is_post`, `ctx.cmd`, `ctx.extra` (`{cmd, args, kwargs}` from a callback button).
 - `ctx.user`, `ctx.is_loggedin`, `ctx.cid`, `ctx.func_id`.
 

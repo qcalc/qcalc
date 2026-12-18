@@ -36,7 +36,7 @@ def demo_hooks_quote__info():
             'width': {
                 'help_inline': 'Feet. Swap width and height calls __modify() for this field and for the height.'},
             'height': {
-                'help_inline': 'Feet. __modify() reads the posted width with ctx.posted() and returns it here.'},
+                'help_inline': 'Feet. __modify() reads the posted width with ctx.posted_raw() and returns it here.'},
             'coats': {
                 'help_inline': 'Whole number. Check coats shows a message from __modify() and keeps this value.'},
             'price_per_gal': {
@@ -45,7 +45,7 @@ def demo_hooks_quote__info():
                 'help_inline': 'Percent. The discount buttons set it with __modify(), the action tells which button.'},
         },
         'inserts': {
-            # | a button posts one action to the calculator: modify_input calls __modify() for each field it lists
+            # | a button posts one action to the calculator: modify_input calls __modify() once with its target fields
             # | in args (or in kwargs, where the text is passed to the hook as `action`), command_hook calls __command()
             'form_bottom': (
                 callback_button('demo_hooks_quote', 'Swap width and height', 'modify_input', args=['width', 'height']) +
@@ -88,31 +88,28 @@ Change a field and press a button: the fields you typed are kept, only the field
 ''')
 
 
-def demo_hooks_quote__modify(ctx, arg_name, arg_value, action):
-    # __modify(ctx, arg_name, arg_value, action) is called once for each field that the pressed button lists.
-    #   arg_value  the posted value of that field, converted to the field type (a number here)
-    #   action     the text the button gave for the field in its kwargs, '' if it was listed in args
-    # Return the new value of the field, or a message (qinfo, qwarn, qerror) to show a message and keep the value.
-    if arg_name in ('width', 'height'):  # the swap button lists both fields
-        other = 'height' if arg_name == 'width' else 'width'
-        try:
-            return float(ctx.posted(other))  # ctx.posted() gives any other field as it was posted (text)
-        except (TypeError, ValueError):
-            return arg_value
-    if arg_name == 'discount_pct':
-        return {'member': 10.0, 'clear': 0.0}.get(action, arg_value)
-    if arg_name == 'coats' and action == 'check':
-        if arg_value > 3:
+def demo_hooks_quote__modify(_ctx, button_action, field_values):
+    if {'width', 'height'}.issubset(button_action.targets):
+        return {
+            'width': field_values['height'],
+            'height': field_values['width'],
+        }
+
+    if 'discount_pct' in field_values:
+        action = button_action.for_field('discount_pct')
+        return {'discount_pct': {'member': 10.0, 'clear': 0.0}.get(action, field_values['discount_pct'])}
+
+    if 'coats' in field_values and button_action.for_field('coats') == 'check':
+        if field_values['coats'] > 3:
             return qwarn('More than 3 coats is rarely needed, the cost will be high.')
         return qinfo('The number of coats is fine.')
-    return arg_value
+    return field_values
 
 
-def demo_hooks_quote__command(ctx, func_kwargs):
-    # __command(ctx, func_kwargs) runs an action that is not the calculation. It is called only when the form
-    # is valid. func_kwargs holds the validated values the calculator would receive, ctx.extra the button data.
+def demo_hooks_quote__command(ctx, button_action, func_kwargs):
+    # func_kwargs holds the validated values the calculator would receive.
     # What it returns is shown as the result: a message or the usual labelled values.
-    action = ctx.extra['args'][0]
+    action = button_action.command
     if action == 'check':
         problems = []
         if func_kwargs['width'] <= 0 or func_kwargs['height'] <= 0:
@@ -174,7 +171,7 @@ def _material_choices(material_type):
 def _material_type(ctx):
     # the selection of the user when the form is submitted or rebuilt by 'reload', else the value the form
     # starts with (function default, remembered value or value in the calculator url)
-    for value in (ctx.posted('material_type'), ctx.resolved('material_type')):
+    for value in (ctx.posted_raw('material_type'), ctx.resolved_value('material_type')):
         if value in MATERIALS:
             return value
     return 'metal'

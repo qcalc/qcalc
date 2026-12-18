@@ -13,6 +13,7 @@ import pytest
 
 import calc.views_form_actions as vfa
 import calc.views_form_data as vfd
+from calc.mod_hookctx import HookContext
 from  calc.views_form_posted import get_quantity_unit_fields
 from calc.views_form_data import (
     saved_io_response,
@@ -415,20 +416,24 @@ def test_saving_a_shared_variant_as_another_user_creates_a_copy(monkeypatch):
 def test_command_hook_receives_the_context_and_the_function_kwargs(monkeypatch):
     seen = []
 
-    def hook(ctx, kwargs):
-        seen.append((ctx, kwargs))
+    def hook(ctx, button_action, kwargs):
+        seen.append((ctx, button_action.command, kwargs))
         return 'DONE'
 
     monkeypatch.setattr(vfa.QCals, 'func_exists', lambda name: name == 'f__command')
     monkeypatch.setattr(vfa.QCals, 'addr', lambda name: hook)
-    request = _post_request(cmd='command_hook', data={'a': 1}, hook_ctx='CTX')
+    hook_ctx = HookContext(
+        func_id='f', cmd='command_hook',
+        extra={'cmd': 'command_hook', 'args': ['validate'], 'kwargs': {}},
+    )
+    request = _post_request(cmd='command_hook', data={'a': 1}, hook_ctx=hook_ctx)
     request.input_form.data = {'a': 1}
     request.input_form.schema_to_function = [{'type': ''}]
 
     result = process_form_action(request, 'f')
 
     assert result == 'DONE'
-    assert seen == [('CTX', {'a': 1})]
+    assert seen == [(hook_ctx, 'validate', {'a': 1})]
 
 
 def test_a_missing_command_hook_is_an_error(monkeypatch):

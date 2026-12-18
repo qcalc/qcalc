@@ -2,12 +2,18 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 # Tests moved from qcalc/calc/mod_mfunc.py — improved assertions based on original examples
 
+import logging
+
 import qsett
+import pytest
 from qcore import qfunc
+from qcalc.calc import mod_mfunc
 from qcalc.calc.mod_mfunc import (
+    call_meta_mapping,
     func_meta,
     QFuncArgs,
     get_fdef,
+    get_fhelp,
 )
 
 from calculators.all.health import bodyfat
@@ -183,6 +189,96 @@ def test_dict_annotations_and_unannotated_dict_defaults_are_key_value_tables():
     assert [fanns[n] for n in 'abc'] == [qmap, qmap, qmap]
     assert fanns['d'] is qtbl
     assert fanns['e'] is None and fanns['g'] is None  # a qtbl default is not a map
+
+
+def test_missing_info_hook_uses_json_metadata_without_lookup(monkeypatch):
+    def f(x=1):
+        pass
+
+    monkeypatch.setattr(mod_mfunc.QCals, 'qfunc_dict', {}, raising=False)
+    monkeypatch.setattr(mod_mfunc.QCals, 'func_exists', lambda _name: False)
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', lambda _name: pytest.fail('unexpected metadata lookup'))
+    monkeypatch.setattr(mod_mfunc, 'qfunc_info', {'missing_info_hook': {'schema': {'x': {'label': 'X'}}}})
+
+    _, _, info = get_fdef(f, 'missing_info_hook')
+
+    assert info == {'schema': {'x': {'label': 'X'}}}
+
+
+def test_info_hook_exception_is_logged_and_propagated(monkeypatch, caplog):
+    def f(x=1):
+        pass
+
+    def broken_info():
+        raise RuntimeError('metadata failed')
+
+    monkeypatch.setattr(mod_mfunc.QCals, 'qfunc_dict', {}, raising=False)
+    monkeypatch.setattr(mod_mfunc.QCals, 'func_exists', lambda _name: True)
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', lambda _name: broken_info)
+
+    with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError, match='metadata failed'):
+        get_fdef(f, 'broken')
+
+    assert 'Meta function broken__info failed' in caplog.text
+
+
+def test_meta_hook_mapping_contract_checks_return_type_and_field_names():
+    assert call_meta_mapping(
+        'f__input', lambda: {'x': 3}, allowed_fields={'x'},
+    ) == {'x': 3}
+
+    with pytest.raises(TypeError, match=r'f__input must return a dictionary'):
+        call_meta_mapping('f__input', lambda: None, allowed_fields={'x'})
+
+    with pytest.raises(ValueError, match=r'f__input returned unknown calculator fields: .y.'):
+        call_meta_mapping('f__input', lambda: {'y': 3}, allowed_fields={'x'})
+
+
+def test_schema_hook_requires_a_schema_dictionary_for_each_known_field():
+    with pytest.raises(TypeError, match='must map each field to a schema dictionary'):
+        call_meta_mapping(
+            'f__schema',
+            lambda: {'x': ['not', 'a', 'dict']},
+            allowed_fields={'x'},
+            values_must_be_mappings=True,
+        )
+
+    with pytest.raises(ValueError, match='returned unknown calculator fields'):
+        call_meta_mapping(
+            'f__schema',
+            lambda: {'y': {'choices': []}},
+            allowed_fields={'x'},
+            values_must_be_mappings=True,
+        )
+
+
+def test_help_hook_is_called_lazily_and_returns_its_content(monkeypatch):
+    calls = []
+
+    def help_hook():
+        calls.append(True)
+        return '<p>Help</p>'
+
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', lambda _name: help_hook)
+
+    help_callback = get_fhelp('f')
+
+    assert calls == []
+    assert help_callback() == '<p>Help</p>'
+    assert calls == [True]
+
+
+def test_help_hook_exception_is_logged_and_propagated(monkeypatch, caplog):
+    def broken_help():
+        raise RuntimeError('help failed')
+
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', lambda _name: broken_help)
+    help_callback = get_fhelp('f')
+
+    with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError, match='help failed'):
+        help_callback()
+
+    assert 'Meta function f__help failed' in caplog.text
 
 
 def test_func():

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import qcode, qhtml, qinfo, qerror, br, qpage, qsymhelp, qsymbols
+from qcore import qcode, qhtml, qinfo, qerror, qwarn, br, qpage, qsymhelp, qsymbols
 from calc import UCals
 from qutil import callback_button, page_link, format_py_code, ensure_calculator_info, extract_calculator_name, \
     get_functions, addcal_button
@@ -18,43 +18,42 @@ def validate_calculator_code(user_code):
     return qinfo(message) if report['valid'] else qerror(message)
 
 
-def mycal__command(ctx, func_kwargs):
+def mycal__command(ctx, button_action, func_kwargs):
     result = ''
-    action = ctx.extra['args'][0]
-    if action == 'validate':
+    if button_action.command == 'validate':
         result = validate_calculator_code(func_kwargs['code'])
     return result
 
 
-def mycal__modify(ctx, arg_name, arg_value, action):
+def mycal__modify(ctx, button_action, field_values):
     uc = UCals()
-    if arg_name == 'code' and action == 'load':
-        cal_name = ctx.posted('cal_name', '').strip()
+    if button_action.for_field('code') == 'load':
+        cal_name = ctx.posted_raw('cal_name', '').strip()
         if cal_name:
-            user_code = uc.get_code(cal_name)
-            return user_code or qerror(f'{cal_name} not found')
+            user_code, cal_id = uc.get_code(cal_name)
+            return {'code': user_code} if user_code else qerror(f"User calculator '{cal_id}' not found")
         return qinfo('Enter a calculator name')
-    elif arg_name == 'cal_name' and action == 'delete':
-        cal_name = arg_value.strip()
+    elif button_action.for_field('cal_name') == 'delete':
+        cal_name = field_values['cal_name'].strip()
         if cal_name:
-            return uc.del_cal(cal_name)
+            result = uc.del_cal(cal_name)
+            return result if isinstance(result, (qerror, qinfo, qwarn)) else {'cal_name': result}
         return qinfo('Enter a calculator name')
-        # | raise Exception(result)
-    elif arg_name == 'code' and action == 'format':
-        cal_name = ctx.posted('cal_name', '').strip()
-        user_code = arg_value
+    elif button_action.for_field('code') == 'format':
+        cal_name = ctx.posted_raw('cal_name', '').strip()
+        user_code = field_values['code']
         user_code, functions = ensure_calculator_info(user_code, cal_name)
         user_code = format_py_code(user_code)
-        return user_code
-    return arg_value
+        return {'code': user_code}
+    return field_values
 
 
 def mycal__input(ctx):
     uc = UCals()
-    user_code = uc.get_code(ctx.var_url('cal_name', ''))
+    user_code, cal_id = uc.get_code(ctx.var_url('cal_name', ''))
     if user_code:
         return {
-            'code': user_code
+            'code': user_code,
         }
     else:
         return {'cal_name': ''}

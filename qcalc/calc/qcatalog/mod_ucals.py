@@ -94,9 +94,9 @@ class UCals:
         cal_id = names2fid(self.cal_owner, cal_name)
         code = QMyCal.getp1(cal_id, '')
         if code:
-            return code
+            return code, cal_id
         else:
-            return ''
+            return '', cal_id
 
     def del_tree(self, node_id="personal"):
         utree_node = self.calc_root.get_node_by_id(node_id)

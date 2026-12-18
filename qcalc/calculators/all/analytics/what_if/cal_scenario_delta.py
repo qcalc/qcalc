@@ -10,10 +10,11 @@ from qutil import action_button, addcal_button, show_when
 from calculators.all.analytics.what_if import SHARED_SCENARIO_TYPE, SHARED_SCENARIO_KEY
 
 
-def scenario__modify(_ctx, arg_name, arg_value, action):
-    if arg_name != 'scenarios':
-        return arg_value
+def scenario__modify(_ctx, button_action, field_values):
+    if 'scenarios' not in field_values:
+        return field_values
 
+    action = button_action.for_field('scenarios', {})
     dataset_type = action.get('dataset_type')
     dataset_key = action.get('dataset_key')
     shared_record = get_shared_dataset(dataset_type=dataset_type, dataset_key=dataset_key)
@@ -27,7 +28,7 @@ def scenario__modify(_ctx, arg_name, arg_value, action):
             'columns': list(payload.columns),
             'data': payload.where(pd.notna(payload), '').values.tolist(),
         }
-    return payload
+    return {'scenarios': payload}
 
 
 def scenario__info():

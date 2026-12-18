@@ -110,8 +110,8 @@ The optional hooks are explained in the [Calculator hooks guide](calculator-hook
 - Optional hooks (`ctx` is the read-only request context, see [the hooks guide](calculator-hooks.md#7-the-hook-context-ctx)):
   - `wall_paint__input(ctx)`
   - `wall_paint__schema(ctx)`
-  - `wall_paint__modify(ctx, arg_name, arg_value, action)`
-  - `wall_paint__command(ctx, func_kwargs)`
+  - `wall_paint__modify(ctx, button_action, field_values)`
+  - `wall_paint__command(ctx, button_action, func_kwargs)`
   - `wall_paint__help()`
 
 ## 3. Minimal calculator example
@@ -213,7 +213,7 @@ posted values, so they replace whatever the lower layers produced. After a butto
 modifies show the value returned by `__modify()`; the other fields keep their posted values.
 
 Hooks can read the two kinds of values through the hook context (see [the hooks guide](calculator-hooks.md#7-the-hook-context-ctx)): 
-`ctx.posted()` is layer 6 and `ctx.resolved()` is layers 1 to 5 merged, i.e. what the form starts with in this request.
+`ctx.posted_raw()` is layer 6 and `ctx.resolved_value()` is layers 1 to 5 merged, i.e. what the form starts with in this request.
 
 ### 6.1 First load and post
 
@@ -228,7 +228,7 @@ Not every request has every layer:
 | Open a saved input file | no | yes, the values of the file | no |
 
 * Memory is used when the calculator is opened by its name and not when it is opened with values in the url.
-* On a post the url layer is empty (a post carries its values in the form), so `ctx.resolved()` of a post holds 
+* On a post the url layer is empty (a post carries its values in the form), so `ctx.resolved_value()` of a post holds
 layers 1 to 4. The exception is opening a saved input file, which provides the values of the file as layer 5.
 * A field that is not posted, such as a disabled field, takes its value from layers 1 to 4 on a post, not from the url 
 value it showed on the first load.
@@ -238,8 +238,8 @@ value it showed on the first load.
 The optional hooks are described in the separate [Calculator hooks guide](calculator-hooks.md):
 
 - [`__input(ctx)`](calculator-hooks.md#1-__inputctx): starting values of the fields, computed at run time
-- [`__modify(ctx, arg_name, arg_value, action)`](calculator-hooks.md#2-__modifyctx-arg_name-arg_value-action): change a field value when a button asks for it
-- [`__command(ctx, func_kwargs)`](calculator-hooks.md#3-__commandctx-func_kwargs): command like actions without the normal calculation
+- [`__modify(ctx, button_action, field_values)`](calculator-hooks.md#2-__modifyctx-button_action-field_values): change targeted field values when a button asks for it
+- [`__command(ctx, button_action, func_kwargs)`](calculator-hooks.md#3-__commandctx-button_action-func_kwargs): command like actions without the normal calculation
 - [`__help()`](calculator-hooks.md#4-__help): help displayed in the calculator card
 - [`__schema(ctx)`](calculator-hooks.md#5-__schemactx): choices and other field properties that depend on the request
 - [Hooks at a glance](calculator-hooks.md#6-hooks-at-a-glance): when each hook runs, what it receives and what it returns
@@ -333,14 +333,14 @@ def mycalfunc__input(ctx):
     return {"x": "10 ft", "y": "2 ft"}
 
 
-def mycalfunc__modify(ctx, arg_name, arg_value, action):
-    if arg_name == "x" and action == "normalize":
-        return str(Qty(arg_value).to("m"))
-    return arg_value
+def mycalfunc__modify(ctx, button_action, field_values):
+    if button_action.for_field("x") == "normalize":
+        return {"x": str(Qty(field_values["x"]).to("m"))}
+    return field_values
 
 
-def mycalfunc__command(ctx, func_kwargs):
-    cmd = ctx.extra.get("args", [""])[0]
+def mycalfunc__command(ctx, button_action, func_kwargs):
+    cmd = button_action.command
     if cmd == "check":
         return "Input looks valid"
     return "No action"

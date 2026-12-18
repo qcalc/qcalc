@@ -8,11 +8,10 @@ from qvars import qc_gpref as gs
 from qutil import to_python_expr, callback_button, format_py_code, validate_expression_security
 from copy import deepcopy
 
-def eva__modify(_ctx, arg_name, arg_value, action):
-    if arg_name == 'code' and action == 'format':
-        user_code = format_py_code(arg_value)
-        return user_code
-    return arg_value
+def eva__modify(_ctx, button_action, field_values):
+    if button_action.for_field('code') == 'format':
+        return {'code': format_py_code(field_values['code'])}
+    return field_values
 
 
 def eva__info():

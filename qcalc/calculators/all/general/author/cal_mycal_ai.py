@@ -47,10 +47,10 @@ def _render_agent_history():
     return qchat(md2html('\n\n'.join(sections), in_container=True))
 
 
-def mycal2__command(ctx, func_kwargs):
+def mycal2__command(ctx, button_action, func_kwargs):
     result = ''
     final_prompt = ''
-    action = ctx.extra['args'][0]
+    action = button_action.command
     user_code = func_kwargs.get('code', '')
 
     if action == 'validate':
@@ -82,13 +82,13 @@ def mycal2__command(ctx, func_kwargs):
     return result
 
 
-def mycal2__modify(ctx, arg_name, arg_value, action):
-    return mycal__modify(ctx, arg_name, arg_value, action)
+def mycal2__modify(ctx, button_action, field_values):
+    return mycal__modify(ctx, button_action, field_values)
 
 
 def mycal2__input(ctx):
     uc = UCals()
-    user_code = uc.get_code(ctx.var_url('cal_name', ''))
+    user_code, cal_id = uc.get_code(ctx.var_url('cal_name', ''))
     if user_code:
         return {
             'code': user_code

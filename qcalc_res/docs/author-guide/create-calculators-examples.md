@@ -159,7 +159,7 @@ def unit_converter__info():
 
 
 def unit_converter__schema(ctx):
-    quantity = ctx.value('quantity', str, 'length')
+    quantity = ctx.current_value('quantity', str, 'length')
     units = (
         ['m', 'cm', 'ft', 'in']
         if quantity == 'length'
@@ -172,7 +172,7 @@ def unit_converter__schema(ctx):
 
 
 def unit_converter__input(ctx):
-    quantity = ctx.value('quantity', str, 'length')
+    quantity = ctx.current_value('quantity', str, 'length')
     units = ['m', 'ft'] if quantity == 'length' else ['kg', 'lb']
     return {'from_unit': units[0], 'to_unit': units[1]}
 
@@ -184,7 +184,7 @@ def unit_converter(value=10.0, quantity='length', from_unit='m', to_unit='ft'):
 * `__info()` provides the static form structure and a `reload` trigger.
 * `__schema(ctx)` runs when the form is built and supplies request-dependent choices.
 * `__input(ctx)` supplies defaults that are valid for the newly selected category.
-* On a reload, use `ctx.posted()` or `ctx.value()` to read the selected trigger value.
+* On a reload, use `ctx.posted_raw()` or `ctx.current_value()` to read the selected trigger value.
 
 ## Example 6: Autofill fields from a `choice` selection
 

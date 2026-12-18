@@ -116,11 +116,11 @@ def test_the_list_of_created_calculators_defaults_to_empty(env):
 def test_the_code_of_a_calculator_is_read_from_the_owners_store(env):
     env.mycal.setp1('mycal-bob', CODE)
 
-    assert UCals().get_code('mycal') == CODE
+    assert UCals().get_code('mycal') == (CODE, 'mycal-bob')
 
 
 def test_the_code_of_an_unknown_calculator_is_empty(env):
-    assert UCals().get_code('nothing') == ''
+    assert UCals().get_code('nothing') == ('', 'nothing-bob')
 
 
 # edit ------------------------------------------------------------------------------------------------------------

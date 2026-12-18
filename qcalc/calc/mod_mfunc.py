@@ -26,6 +26,40 @@ except Exception:
 logger = logging.getLogger(__name__)
 
 
+def call_meta_function(meta_name, callback, *args):
+    try:
+        return callback(*args)
+    except Exception:
+        logger.exception("Meta function %s failed", meta_name)
+        raise
+
+
+def call_meta_mapping(meta_name, callback, *args, allowed_fields=None, values_must_be_mappings=False):
+    result = call_meta_function(meta_name, callback, *args)
+
+    def contract_error(error_type, detail):
+        message = f'{meta_name} {detail}'
+        logger.error("Meta function contract violation: %s", message)
+        raise error_type(message)
+
+    if not isinstance(result, dict):
+        contract_error(TypeError, f'must return a dictionary, got {type(result).__name__}')
+
+    if allowed_fields is not None:
+        unexpected = [name for name in result if name not in allowed_fields]
+        if unexpected:
+            names = ', '.join(sorted((repr(name) for name in unexpected)))
+            contract_error(ValueError, f'returned unknown calculator fields: {names}')
+
+    if values_must_be_mappings:
+        invalid = [name for name, value in result.items() if not isinstance(value, dict)]
+        if invalid:
+            names = ', '.join(sorted((repr(name) for name in invalid)))
+            contract_error(TypeError, f'must map each field to a schema dictionary; invalid fields: {names}')
+
+    return result
+
+
 def func_meta(func_addr, func_id):
     fargs, fanns, finfs = get_fdef(func_addr, func_id)
     flat_fargs = QFuncArgs(fargs).flat
@@ -221,16 +255,14 @@ def get_fdef(func_addr, func_id):
     def get_finf(func_id):  # info
         # sfunc = func_addr.__name__
         func_info_from_func_def = {}
-        try:
+        info_meta_func = func_id + '__info'
+        if getattr(QCals, 'qfunc_dict', None) is not None and QCals.func_exists(info_meta_func):
             # | start callback point __info (q11429, mod_mfunc.py, line 166)
             # | func__info()
             # | information for form design and initial default input values
-            info_meta_func = func_id + '__info'
-            info_meta_callback = QCals.addr(info_meta_func)  # ()
-            func_info_from_func_def = info_meta_callback()
+            info_meta_callback = QCals.addr(info_meta_func)
+            func_info_from_func_def = dict(call_meta_mapping(info_meta_func, info_meta_callback))
             # | end exit point
-        except:
-            pass
 
         func_info_from_jsonfile = qfunc_info.get(func_id, {})
         func_info_from_func_def.update(func_info_from_jsonfile)
@@ -273,7 +305,13 @@ def get_fhelp(func_id):
     # | get additional help text if any, will be printed after static help text inside help window
     help_meta_func = func_id + '__help'
     help_meta_callback = QCals.addr(help_meta_func)  # ()
-    return help_meta_callback if help_meta_callback else ''
+    if not help_meta_callback:
+        return ''
+
+    def call_help_meta_func():
+        return call_meta_function(help_meta_func, help_meta_callback)
+
+    return call_help_meta_func
 
 # Test helpers moved to qcalc/tests/test_mod_mfunc_helpers.py
 # See qcalc/tests/test_mod_mfunc_helpers.py for pytest-based tests.

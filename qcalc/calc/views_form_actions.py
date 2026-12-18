@@ -17,7 +17,8 @@ from qutil import HtmxHttpRequest, is_loggedin, user_ip, user_name
 from qvars import qc_gpref as gs
 
 from .mod_cutil import fxpr_from_json, furl_from_json, xpr2loop
-from .mod_mfunc import QFuncArgs, execute_calculator_function
+from .mod_hookctx import ButtonAction
+from .mod_mfunc import QFuncArgs, call_meta_function, execute_calculator_function
 from .mod_prefs import apply_persistent_request_prefs
 from .qcatalog.mod_qcals import QCals
 
@@ -199,7 +200,8 @@ def _run_command_hook(request, func_id):
     command_meta_callback = QCals.addr(command_meta_func)
     build_calculator_arguments(request)
     func_kwargs = QFuncArgs(flat=request.json_d4f.copy()).nested
-    return command_meta_callback(request.hook_ctx, func_kwargs)
+    button_action = ButtonAction(request.hook_ctx.cmd, request.hook_ctx.extra)
+    return call_meta_function(command_meta_func, command_meta_callback, request.hook_ctx, button_action, func_kwargs)
 
 
 def _modify_input_action(request):

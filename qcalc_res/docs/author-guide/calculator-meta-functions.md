@@ -41,6 +41,8 @@ Every qCalc calculator is a Python function with a companion metadata function n
 The metadata function suffix has a double underscore followed by `info` i.e. `__info()`. The function name may or may not have underscores in it e.g. `wall_paint()` or `bmi()`, but it is recommended not to use double underscore other than metadata function.
 
 Metadata function `__info()` returns a dictionary that controls the calculator's title, instructions, inputs, layout, and optional follow-up actions.
+If it raises an exception or returns something other than a dictionary, qCalc logs and surfaces the error rather than
+silently ignoring it. When it returns a dictionary, `qfunc_info.json` values are merged over the returned metadata.
 
 ```python
 # metadata function of the calculator named 'wall_paint'
@@ -470,11 +472,11 @@ dependent fields must become something other than their normal defaults:
 `__modify()` and `__command()` are never needed for `reload`.
 
 In the hooks, read the value of the trigger field from `ctx`:
-* The value the user has just selected is in `ctx.posted('quantity')`, because the form is rebuilt by a post.
-* On a first load it is the value the form starts with, `ctx.resolved('quantity')`: the function default, the 
+* The value the user has just selected is in `ctx.posted_raw('quantity')`, because the form is rebuilt by a post.
+* On a first load it is the value the form starts with, `ctx.resolved_value('quantity')`: the function default, the
 remembered value or the value in the calculator url.
 * Use the posted value when there is one, else the resolved value, validate it and fall back to a default. 
-`ctx.value(name, type, default)` does this for a typed value. The `_conv2_lmt(ctx)` helper of the `conv2` calculator 
+`ctx.current_value(name, type, default)` does this for a typed value. The `_conv2_lmt(ctx)` helper of the `conv2` calculator
 does it for a text field in one line.
 
 ## 5. Layout Keys

@@ -126,7 +126,7 @@ def _conv2_catalog(ctx):
         value = str(value or '').lower()
         return value if value in ('short', 'full') else ''
 
-    return checked(ctx.posted('catalog')) or checked(ctx.resolved('catalog')) or 'full'
+    return checked(ctx.posted_raw('catalog')) or checked(ctx.resolved_value('catalog')) or 'full'
 
 
 def _conv2_lmt(ctx):
@@ -137,7 +137,7 @@ def _conv2_lmt(ctx):
         value = str(value or '').upper()
         return value if value in valid else ''
 
-    return checked(ctx.posted('quantity')) or checked(ctx.resolved('quantity')) or 'L'
+    return checked(ctx.posted_raw('quantity')) or checked(ctx.resolved_value('quantity')) or 'L'
 
 
 def conv2__schema(ctx):

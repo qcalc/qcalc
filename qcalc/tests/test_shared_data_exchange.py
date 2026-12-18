@@ -14,7 +14,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 
 from calc import QData, QCost, default_rate_schedule
-from calc.mod_hookctx import HookContext
+from calc.mod_hookctx import ButtonAction, HookContext
 from calc.mod_shared_data import publish_shared_dataset, get_shared_dataset
 from calculators.all.engineering.estimation import building_cost_detailed, brickwork, ccwork, plaster
 from calculators.all.agriculture import bee_feeding
@@ -67,6 +67,10 @@ def _shared_action():
     }
 
 
+def _modify_action(field, value):
+    return ButtonAction('modify_input', {'cmd': 'modify_input', 'kwargs': {field: value}})
+
+
 def test_publish_and_read_shared_dataset_dataframe():
     req = _make_request()
     QThread.set_req(req)
@@ -116,7 +120,7 @@ def test_cost_modify_applies_shared_rates():
     rates(schedule)
 
     items = pd.DataFrame({'Item': ['Brick'], 'Quantity': ['100 nos'], 'Unit Cost': ['0.10 UNC/nos']})
-    updated = cost__modify(HookContext(), 'items', items, _shared_action())
+    updated = cost__modify(HookContext(), _modify_action('items', _shared_action()), {'items': items})['items']
 
     assert isinstance(updated.loc[0, 'Unit Cost'], Qty)
 
@@ -144,7 +148,7 @@ def test_cost_modify_uses_latest_rates_after_reload():
     rates(schedule2)
 
     items = pd.DataFrame({'Item': ['Brick'], 'Quantity': ['100 nos'], 'Unit Cost': ['0.10 UNC/nos']})
-    updated = cost__modify(HookContext(), 'items', items, _shared_action())
+    updated = cost__modify(HookContext(), _modify_action('items', _shared_action()), {'items': items})['items']
 
     assert isinstance(updated.loc[0, 'Unit Cost'], Qty)
     assert abs(updated.loc[0, 'Unit Cost'].val - 15.0) < 1e-9
@@ -158,7 +162,7 @@ def test_cost_modify_raises_when_shared_and_saved_rates_are_missing():
 
     items = pd.DataFrame({'Item': ['Brick'], 'Quantity': ['100 nos'], 'Unit Cost': ['0.10 UNC/nos']})
     with pytest.raises(Exception, match='No rates saved'):
-        cost__modify(HookContext(), 'items', items, _shared_action())
+        cost__modify(HookContext(), _modify_action('items', _shared_action()), {'items': items})
 
 
 def test_saved_rates_survive_a_new_data_session_and_prefill_rates_input():
@@ -171,7 +175,7 @@ def test_saved_rates_survive_a_new_data_session_and_prefill_rates_input():
     QData.clear()  # shared dataset gone, the saved schedule remains
     assert rates__input(HookContext())['rate_schedule'].loc[0, 'Price'] == '12'
     items = pd.DataFrame({'Item': ['Brick'], 'Quantity': ['100 nos'], 'Unit Cost': ['0.10 UNC/nos']})
-    updated = cost__modify(HookContext(), 'items', items, _shared_action())
+    updated = cost__modify(HookContext(), _modify_action('items', _shared_action()), {'items': items})['items']
     assert abs(updated.loc[0, 'Unit Cost'].val - 12.0) < 1e-9
 
 
@@ -290,13 +294,12 @@ def test_scenario_input_and_modify_can_consume_compare_shared_dataset():
 
     updated = scenario__modify(
         HookContext(),
-        'scenarios',
-        {'columns': ['Variation'], 'data': [['old']]},
-        {
+        _modify_action('scenarios', {
             'dataset_type': SHARED_SCENARIO_TYPE,
             'dataset_key': SHARED_SCENARIO_KEY,
-        },
-    )
+        }),
+        {'scenarios': {'columns': ['Variation'], 'data': [['old']]}},
+    )['scenarios']
 
     assert isinstance(updated, dict)
     assert updated['columns'][0] == 'Variation'

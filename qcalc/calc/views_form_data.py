@@ -14,13 +14,14 @@ from qutil import HtmxHttpRequest
 from qvars import qc_gpref as gs
 
 from .mod_hookctx import HookContext
-from .mod_mfunc import COMBINE_FINF, func_meta, qfunc
+from .mod_mfunc import COMBINE_FINF, call_meta_mapping, func_meta, qfunc
 from .qcatalog.mod_qcals import QCals
 from .views_form_posted import (
     add_input_reload_triggers,
     consume_posted_action_payload,
     create_dynamic_form_class,
     preserve_posted_form_values,
+    process_posted_modifications,
     process_posted_argument,
     resolve_input_value_layers,
 )
@@ -56,14 +57,17 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
     # | start callback point __input (q11429, views_form_data.py, line 37)
     # | func__input(ctx)
     # | modify initial input values
-    # | ctx.resolved() does not contain the values __input() returns, they are the layer 3 below
+    # | ctx.resolved_value() does not contain the values __input() returns, they are the layer 3 below
     input_meta_func = func_id + '__input'
     if QCals.func_exists(input_meta_func):
         input_meta_callback = QCals.addr(input_meta_func)  # (ctx)
-        defa_input = input_meta_callback(
-            ctx.with_resolved(resolve_input_value_layers(fargs, remembered, var_url_kwargs)))
-        if defa_input:  # | precedence: 1. __info < 2 .json (read_calculator_metadata) < 3. __input
-            fargs.update(defa_input)
+        defa_input = call_meta_mapping(
+            input_meta_func,
+            input_meta_callback,
+            ctx.with_resolved(resolve_input_value_layers(fargs, remembered, var_url_kwargs)),
+            allowed_fields=fargs,
+        )
+        fargs.update(defa_input)  # | precedence: 1. __info < 2 .json (read_calculator_metadata) < 3. __input
     # | end exit point
 
     if remembered:
@@ -93,7 +97,14 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
     if QCals.func_exists(schema_meta_func):
         schema_meta_callback = QCals.addr(schema_meta_func)  # (ctx)
         info_schema = request.json_doc['info']['schema']
-        for name, meta in (schema_meta_callback(request.hook_ctx) or {}).items():
+        schema_overrides = call_meta_mapping(
+            schema_meta_func,
+            schema_meta_callback,
+            request.hook_ctx,
+            allowed_fields=fargs,
+            values_must_be_mappings=True,
+        )
+        for name, meta in schema_overrides.items():
             # | new dict, so that the (cached) __info dicts are never mutated
             info_schema[name] = {**info_schema.get(name, {}), **meta}
     # | end exit point
@@ -105,6 +116,7 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
     input_form.composite_to_function = {}
 
     consume_posted_action_payload(request)
+    modify_values = process_posted_modifications(request, func_id, fargs, fanns)
 
     id_prefix = f'{TOK_ID_PREFIX}{cid}{TOK_FIELD_SEP}'
     i = 0  # | field, can be greater than argument
@@ -125,6 +137,8 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
         # | --------------------------------------------
         arg_value = process_posted_argument(
             request, func_id, sig_type, arg_name, arg_value)
+        if arg_name in modify_values:
+            arg_value = modify_values[arg_name]
         # | assign type to determine the behavior
         inf_type, inf_initial, inf_class = schema_type_initial_class(request, arg_name)
         # | __info/initial gets less precedence

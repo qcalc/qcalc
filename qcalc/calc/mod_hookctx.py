@@ -14,12 +14,54 @@ _TRANSPORT_KEYS = frozenset({'csrfmiddlewaretoken', 'extra', 'qcalc_action', 'qc
 _QTY_TYPES = (qt, qt2, qtx, qtc, qtc2)
 
 
+class ButtonAction:
+    """Normalized callback-button data passed to modify and command hooks."""
+
+    __slots__ = ('_cmd', '_args', '_kwargs')
+
+    def __init__(self, cmd, extra):
+        self._cmd = str(cmd or '').lower()
+        raw_args = (extra or {}).get('args') or []
+        raw_kwargs = (extra or {}).get('kwargs') or {}
+        self._args = tuple(json.loads(json.dumps(raw_args))) if isinstance(raw_args, (list, tuple)) else ()
+        self._kwargs = json.loads(json.dumps(raw_kwargs)) if isinstance(raw_kwargs, dict) else {}
+
+    @property
+    def args(self):
+        return tuple(json.loads(json.dumps(self._args)))
+
+    @property
+    def kwargs(self):
+        return json.loads(json.dumps(self._kwargs))
+
+    @property
+    def command(self):
+        """Command name for a command hook; callback args are modify targets otherwise."""
+        if self._cmd == 'command_hook' and self._args and isinstance(self._args[0], str):
+            return self._args[0]
+        return None
+
+    @property
+    def targets(self):
+        """Ordered field targets for a modify hook."""
+        if self._cmd != 'modify_input':
+            return ()
+        targets = [name for name in self._args if isinstance(name, str)]
+        targets.extend(name for name in self._kwargs if isinstance(name, str))
+        return tuple(dict.fromkeys(targets))
+
+    def for_field(self, name, default=None):
+        """Action assigned to a modify target through callback kwargs."""
+        value = self._kwargs.get(name, default)
+        return json.loads(json.dumps(value)) if isinstance(value, (dict, list)) else value
+
+
 class HookContext:
     """Read-only request level data passed as the first argument of the per-request hooks
     (__input, __schema, __modify, __command).
 
     It holds no reference to the request or session, so it is safe to give to frontend calculators.
-    Hook specific data (arg_name, arg_value, action, func_kwargs) is still passed as separate arguments.
+    Hook-specific action and value data is passed as separate arguments.
     """
     __slots__ = ('func_id', 'cid', 'user', 'is_loggedin', 'is_post', 'recall', 'cmd',
                  '_var_url_kwargs', '_posted', '_resolved', '_extra')
@@ -84,7 +126,7 @@ class HookContext:
         A post has no variant or url layer, except when a saved input file is opened."""
         return dict(self._resolved)
 
-    def resolved(self, name, default=None):
+    def resolved_value(self, name, default=None):
         """One value of resolved_kwargs. The default is used only when the calculator has no such field."""
         return self._resolved.get(name, default)
 
@@ -93,20 +135,20 @@ class HookContext:
         """Posted values of all fields as received (text, never converted). The last one for a repeated field."""
         return {name: values[-1] for name, values in self._posted.items() if values}
 
-    def posted(self, name, default=None):
+    def posted_raw(self, name, default=None):
         """Posted value of a field as received (text, never converted). The last one for a repeated field."""
         values = self._posted.get(name)
         return values[-1] if values else default
 
-    def posted_list(self, name):
+    def posted_raw_list(self, name):
         """All posted values of a field as received (text), e.g. a multiple select."""
         return list(self._posted.get(name, ()))
 
-    def posted_as(self, name, target_type, default=None):
+    def posted_value(self, name, target_type, default=None):
         """Posted value of a field converted to target_type, a type of the calculator function (float, int, str,
         bool, qt ...). The default is returned when the field was not posted or its value cannot be converted,
         e.g. an empty or invalid number. A quantity (qt, qt2, qtx) is joined from its value and unit inputs."""
-        text = self._posted_qty(name) if target_type in _QTY_TYPES else self.posted(name)
+        text = self._posted_qty(name) if target_type in _QTY_TYPES else self.posted_raw(name)
         if text is None:
             return default
         try:
@@ -114,12 +156,12 @@ class HookContext:
         except Exception:  # | converters raise different errors, e.g. a quantity with no unit is a SyntaxError
             return default
 
-    def value(self, name, target_type, default=None):
-        """The value a field has in this request, converted to target_type (see posted_as): the posted value when
+    def current_value(self, name, target_type, default=None):
+        """The value a field has in this request, converted to target_type (see posted_value): the posted value when
         it converts, else the resolved value, else the default. A resolved value that is not text (a number, a
         quantity, a table) already has a type and is returned as it is."""
         missing = object()
-        posted = self.posted_as(name, target_type, missing)
+        posted = self.posted_value(name, target_type, missing)
         if posted is not missing:
             return posted
         resolved = self._resolved.get(name)
@@ -135,10 +177,10 @@ class HookContext:
     def _posted_qty(self, name):
         # | the inputs of a quantity: name + name_uom, or name + name_part_uom for several parts, then
         # | name__2_part + name__2_part_uom and so on. An empty part makes the whole quantity unknown.
-        value = self.posted(name)
-        unit = self.posted(name + TOK_UOM)
+        value = self.posted_raw(name)
+        unit = self.posted_raw(name + TOK_UOM)
         if unit is None:
-            unit = self.posted(name + TOK_PART_UOM)
+            unit = self.posted_raw(name + TOK_PART_UOM)
         parts, index = [], 1
         while unit is not None:
             if not value or not unit:
@@ -146,7 +188,7 @@ class HookContext:
             parts.append(f'{value} {unit}')
             index += 1
             prefix = f'{name}{TOK_INDEX_SEP}{index}'
-            value, unit = self.posted(prefix + TOK_PART), self.posted(prefix + TOK_PART_UOM)
+            value, unit = self.posted_raw(prefix + TOK_PART), self.posted_raw(prefix + TOK_PART_UOM)
         return ', '.join(parts) if parts else value  # | no unit input: the quantity was posted as one text
 
     @property

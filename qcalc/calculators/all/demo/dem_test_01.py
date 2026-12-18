@@ -15,11 +15,8 @@ from calculators.all.general import conv2
 from qcore.qf_anno import *
 
 
-def demo_modify_number__modify(_ctx, arg_name, arg_value, _action):
-    if arg_name == 'y':
-        return arg_value ** 2
-    else:
-        return arg_value
+def demo_modify_number__modify(_ctx, _button_action, field_values):
+    return {'y': field_values['y'] ** 2}
 
 
 def demo_modify_number__info():
@@ -37,11 +34,8 @@ def demo_modify_number(x=3, y=2):
     return x + y
 
 
-def demo_modify_text__modify(_ctx, arg_name, arg_value, _action):
-    if arg_name == 'x':
-        return 'Hello'
-    else:
-        return 'World'
+def demo_modify_text__modify(_ctx, _button_action, field_values):
+    return {'x': 'Hello', 'y': 'World'}
 
 
 def demo_modify_text__info():

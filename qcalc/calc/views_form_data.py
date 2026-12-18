@@ -225,6 +225,7 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
         iarg += 1  # argument
     preserve_posted_form_values(request, cid)
     add_input_reload_triggers(request, func_id)
+    # print('|', info_schema, request.json_doc['info']['schema'], input_form.schema)
     return
 
 

@@ -95,7 +95,7 @@ def demo_hook_schema__schema(ctx):
     }
 
 
-def demo_hook_schema(day: str = ''):
+def demo_hook_schema(day = ''):
     return {'Chosen day': day}
 
 

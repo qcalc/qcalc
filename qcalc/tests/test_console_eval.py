@@ -50,6 +50,13 @@ def test_dict_subscript_assignment_persists(request_):
     assert result == {"name": 5}
 
 
+def test_output_type_is_available(request_):
+    result, _ = qeval(request_, "qwarn('careful')")
+
+    assert isinstance(result, str)
+    assert str(result) == "careful"
+
+
 def test_augmented_assignment_persists(request_):
     qeval(request_, "y=2")
     qeval(request_, "y+=8")

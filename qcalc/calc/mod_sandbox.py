@@ -26,7 +26,11 @@ class CalcSandbox:
         qsyms = {key: val for key, val in qfunc_dict.items() if key not in excluded}
         qsyms.update({k: Qty(1, v) for k, v in UnitRegistry.table.items()})
         qsyms.update({k: v['qty'] for k, v in QtyRegistry.info.items()})
-        qsyms.update({name: getattr(qapi, name) for name in qapi.__evacon__})
+        # Field/output types such as qwarn(), qinfo(), and qerror() are runtime
+        # constructors too. Inject the complete public API consistently with
+        # eva() and mycal(), not only __evacon__'s helper subset.
+        qsyms.update({name: getattr(qapi, name) for name in qapi.__all__})
+        qsyms['print'] = print
 
         psyms = make_symbol_table(use_numpy=False)
         assert (len(set(qsyms).intersection(psyms)) <= 1)  # 'min'

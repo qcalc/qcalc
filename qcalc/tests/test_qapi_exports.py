@@ -40,6 +40,11 @@ def test_exported_helpers_run_in_sandbox():
     assert result == (0, '', 'abc... Truncated', 3, '2*x**2', [3.0, -2.0], 'run', True)
 
 
+def test_output_types_run_in_sandbox():
+    result = safe_execute("r = qwarn('careful')")['r']
+    assert str(result) == "careful"
+
+
 @pytest.mark.parametrize("name", ['QThread', 'fetch_url', 'as_qtable'])
 def test_unsafe_helpers_are_unavailable_in_sandbox(name):
     with pytest.raises((UnsafeCodeError, NameError)):

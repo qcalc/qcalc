@@ -2351,6 +2351,10 @@ label {
   scroll-behavior: smooth;
 }
 
+pre {
+  padding-bottom: 1rem;
+}
+
 .qchat pre {
   max-height: 28rem;
   overflow: auto;

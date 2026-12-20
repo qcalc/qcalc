@@ -47,13 +47,13 @@
     "desc": "Different types of return values and their presentations",
     "order": "2.20"
   },
-  "author-guide/calculator-meta-functions.md": {
-    "title": "Calculator meta functions",
-    "desc": "Meta function specification for qCalc calculators.",
+  "author-guide/calculator-metadata-function.md": {
+    "title": "Calculator metadata function",
+    "desc": "Metadata function (__info) specification for qCalc calculators.",
     "order": "2.25"
   },
   "author-guide/calculator-hooks.md": {
-    "title": "Calculator hooks",
+    "title": "Calculator hook functions",
     "desc": "Optional hook functions of qCalc calculators (__input, __schema, __modify, __command, __help) and the hook context.",
     "order": "2.26"
   },

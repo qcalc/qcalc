@@ -12,6 +12,7 @@
     * [3.3 Info Key: `schema`: Input Widgets and Field Options](#33-info-key-schema-input-widgets-and-field-options)
       * [3.3.1 Info Key: `choice`, `radio`, and `multiplechoice`](#331-info-key-choice-radio-and-multiplechoice)
       * [3.3.2 Searchable selects, tables, and lists](#332-searchable-selects-tables-and-lists)
+    * [3.4 Info Key: `formula`](#34-info-key-formula)
   * [4. Input Interaction Patterns](#4-input-interaction-patterns)
     * [4.1 `autofill`: Fill fields from a selection](#41-autofill-fill-fields-from-a-selection)
     * [4.2 `related`: Dependent selections](#42-related-dependent-selections)
@@ -118,6 +119,7 @@ various schema keys. Some examples are given below:
 | `type`    | string | Type of a parameter e.g. `choice`, `radio`, `checkbox`, etc. |
 | `choices` | string | list of choices if the parameter type is `choice`            |
 | `initial` | string | default or initial value                                     |
+| `formula` | string or dict | Calculate a field from other input fields while the form is built. |
 
 > For further details about the field types and schema keys please see 
 [qCalc field types](related-topics/qcalc-field-types.md)
@@ -293,6 +295,59 @@ def material_cost(items: qtbl):
 * `qtbl` is the safer table annotation and accepts a plain `{'columns': ..., 'data': ...}` dictionary.
 * Backend calculators can also use a full pandas DataFrame-compatible table with the `qtable` annotation.
 * For frontend calculators, use `qtbl`, which is a lightweight version that mimics a pandas DataFrame.
+
+### 3.4 Info Key: `formula`
+
+Use the `formula` schema key for a calculated input field. qCalc evaluates the formula while building the form, so
+the calculated value is available to the form and is passed to the calculator function. The schema field name must
+also be a parameter of the calculator function.
+
+For an expression formula, provide a Python expression as a string.
+
+```python
+def demo_formula_schema__info():
+    return {
+        'schema': {
+            'subtotal': {
+                'formula': 'mass1 + mass2',
+                'type': 'qt',
+                'attrs': {'readonly': True},
+            },
+        },
+    }
+```
+
+For a callback formula, provide a dictionary with a `callback` and an explicit list of `depends`. The callback may
+be named in the calculator catalog and receives a `HookContext`:
+
+```python
+def demo_formula_schema__info():
+    return {
+        'schema': {
+            'total': {
+                'formula': {
+                    'callback': 'demo_formula_schema_total',
+                    'depends': ['subtotal', 'packaging'],
+                },
+                'type': 'qt',
+                'attrs': {'readonly': True},
+            },
+        },
+    }
+
+
+def demo_formula_schema_total(ctx):
+    return ctx.current_value('subtotal') + ctx.current_value('packaging')
+```
+
+Use `ctx.current_value(name, type)` when the callback needs a particular converted type, for example
+`ctx.current_value('subtotal', qt)`. A callback dependency list is required because qCalc cannot discover the fields
+used inside a Python callback automatically.
+
+Formula fields can depend on other formula fields. qCalc evaluates them in dependency order and rejects circular
+dependencies. A formula field is normally read-only, so set `'attrs': {'readonly': True}` unless the user should be
+able to replace the calculated value manually. If the formula depends on fields that trigger `reload`, qCalc adds the
+formula field to the reload dependency chain automatically.
 
 ## 4. Input Interaction Patterns
 

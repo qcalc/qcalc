@@ -75,7 +75,7 @@ and other form-related settings. In other words, this function tells qCalc how t
 It is essential for distinguishing calculator functions from ordinary Python functions and for building the interactive form that users see.
 
 >For further details about the `__info()` metadata function, please see 
-[Calculator meta functions](calculator-meta-functions.md)
+[Calculator meta functions](calculator-metadata-function.md)
 
 - **__input()**: The `__input()` function is used to provide runtime default values for calculator inputs when 
 the values are not simple static constants. While basic defaults can be supplied directly as function arguments 

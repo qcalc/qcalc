@@ -26,7 +26,7 @@ Normative terms:
 ## 2) Authoritative references
 
 - Author Guide: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/qcalc-author-guide.md>
-- Calculator Meta Functions: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/calculator-meta-functions.md>
+- Calculator Meta Functions: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/calculator-metadata-function.md>
 - Calculator Hooks: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/calculator-hooks.md>
 - Author Quick Start: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/author-quick-start.md>
 - Create Calculator Examples: <https://github.com/qcalc/qcalc/blob/main/qcalc_res/docs/author-guide/create-calculators-examples.md>

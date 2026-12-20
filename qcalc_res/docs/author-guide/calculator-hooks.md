@@ -29,7 +29,7 @@ as their first argument, see [7. The hook context `ctx`](#7-the-hook-context-ctx
 For a side-by-side comparison of all the metadata functions, see [6. Hooks at a glance](#6-hooks-at-a-glance).
 How the starting values of a field are layered is explained in 
 [Input value precedence](qcalc-author-guide.md#6-input-value-precedence-important). 
-For the `__info()` function, see [Calculator meta functions](calculator-meta-functions.md).
+For the `__info()` function, see [Calculator meta functions](calculator-metadata-function.md).
 
 ## 1. `__input(ctx)`
 
@@ -144,12 +144,12 @@ function defaults or `__info()` initial values may not be among them.
 
 > **Rebuilding the form when a field changes.** `__schema()` runs whenever the form is built, but changing a field 
 does not build it again by itself. Add `reload` to the field that decides the choices 
-(see [`reload`](calculator-meta-functions.md#45-reload-rebuild-the-form-when-a-field-changes)). The form is then 
+(see [`reload`](calculator-metadata-function.md#45-reload-rebuild-the-form-when-a-field-changes)). The form is then 
 rebuilt on the server, `__input()` and `__schema()` run again, and the listed dependent fields take the new 
-defaults. See [which hooks are needed with `reload`](calculator-meta-functions.md#which-hooks-do-i-need-with-reload).
+defaults. See [which hooks are needed with `reload`](calculator-metadata-function.md#which-hooks-do-i-need-with-reload).
 
 > **`related` or `__schema()`?** `related` runs in the browser and updates instantly, so use it for small fixed 
-cascades (see [Calculator meta functions](calculator-meta-functions.md#42-related-dependent-selections)). 
+cascades (see [Calculator meta functions](calculator-metadata-function.md#42-related-dependent-selections)). 
 `__schema()` runs on the server, supports large or computed choices and any widget type, and keeps the field's 
 validation, but it needs the form to be rebuilt.
 

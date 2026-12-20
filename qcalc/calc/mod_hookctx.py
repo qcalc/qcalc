@@ -64,10 +64,11 @@ class HookContext:
     Hook-specific action and value data is passed as separate arguments.
     """
     __slots__ = ('func_id', 'cid', 'user', 'is_loggedin', 'is_post', 'recall', 'cmd',
-                 '_var_url_kwargs', '_posted', '_resolved', '_extra')
+                 '_var_url_kwargs', '_posted', '_resolved', '_extra', '_field_types')
 
     def __init__(self, func_id='', cid='', var_url_kwargs=None, posted=None, resolved=None,
-                 cmd='', extra=None, is_post=False, recall=False, user='', is_loggedin=False):
+                 cmd='', extra=None, is_post=False, recall=False, user='', is_loggedin=False,
+                 field_types=None):
         self.func_id = func_id
         self.cid = cid
         self.user = user
@@ -79,9 +80,25 @@ class HookContext:
         self._posted = {name: tuple(values) for name, values in (posted or {}).items()}
         self._resolved = dict(resolved or {})
         self._extra = json.loads(json.dumps(extra or {}))
+        self._field_types = dict(field_types or {})
+
+    def to_dict(self):
+        return {
+            'func_id': self.func_id,
+            'cid': self.cid,
+            'user': self.user,
+            'is_loggedin': self.is_loggedin,
+            'is_post': self.is_post,
+            'recall': self.recall,
+            'cmd': self.cmd,
+            'var_url_kwargs': dict(self._var_url_kwargs),
+            'posted': dict(self._posted),
+            'resolved': dict(self._resolved),
+            'extra': dict(self._extra),
+        }
 
     @classmethod
-    def from_request(cls, request, func_id, cid, var_url_kwargs):
+    def from_request(cls, request, func_id, cid, var_url_kwargs, field_types=None):
         is_post = request.method == 'POST'
         data = request.POST if is_post else request.GET
         fs = request.fs
@@ -95,13 +112,15 @@ class HookContext:
         return cls(func_id=func_id, cid=cid, var_url_kwargs=var_url_kwargs, posted=posted,
                    cmd=fs.cmd, extra=fs.extra, is_post=is_post,
                    recall=request.fs.recall,
-                   user=user_name(request), is_loggedin=is_loggedin(request))
+                   user=user_name(request), is_loggedin=is_loggedin(request),
+                   field_types=field_types)
 
     def with_resolved(self, resolved):
         """A copy of this context holding the given resolved values. The context itself is never changed."""
         return HookContext(func_id=self.func_id, cid=self.cid, var_url_kwargs=self._var_url_kwargs,
                            posted=self._posted, resolved=resolved, cmd=self.cmd, extra=self._extra,
-                           is_post=self.is_post, recall=self.recall, user=self.user, is_loggedin=self.is_loggedin)
+                           is_post=self.is_post, recall=self.recall, user=self.user,
+                           is_loggedin=self.is_loggedin, field_types=self._field_types)
 
     # | field values come from three sources. For each source, name(field, default) returns one value
     # | and name_kwargs returns a new dict of all fields (a copy, so the context cannot be changed)
@@ -144,10 +163,18 @@ class HookContext:
         """All posted values of a field as received (text), e.g. a multiple select."""
         return list(self._posted.get(name, ()))
 
-    def posted_value(self, name, target_type, default=None):
+    def field_type(self, name, default=None):
+        """The static converter type of a calculator field, if known."""
+        return self._field_types.get(name, default)
+
+    def posted_value(self, name, target_type=None, default=None):
         """Posted value of a field converted to target_type, a type of the calculator function (float, int, str,
-        bool, qt ...). The default is returned when the field was not posted or its value cannot be converted,
-        e.g. an empty or invalid number. A quantity (qt, qt2, qtx) is joined from its value and unit inputs."""
+        bool, qt ...). If target_type is omitted, the field type supplied during context construction is used.
+        The default is returned when the field was not posted or its value cannot be converted, e.g. an empty or
+        invalid number. A quantity (qt, qt2, qtx) is joined from its value and unit inputs."""
+        target_type = self.field_type(name, target_type)
+        if target_type is None:
+            return default
         text = self._posted_qty(name) if target_type in _QTY_TYPES else self.posted_raw(name)
         if text is None:
             return default
@@ -156,10 +183,12 @@ class HookContext:
         except Exception:  # | converters raise different errors, e.g. a quantity with no unit is a SyntaxError
             return default
 
-    def current_value(self, name, target_type, default=None):
+    def current_value(self, name, target_type=None, default=None):
         """The value a field has in this request, converted to target_type (see posted_value): the posted value when
-        it converts, else the resolved value, else the default. A resolved value that is not text (a number, a
-        quantity, a table) already has a type and is returned as it is."""
+        it converts, else the resolved value, else the default. If target_type is omitted, the field type supplied
+        during context construction is used. A resolved value that is not text (a number, a quantity, a table)
+        already has a type and is returned as it is."""
+        target_type = self.field_type(name, target_type)
         missing = object()
         posted = self.posted_value(name, target_type, missing)
         if posted is not missing:

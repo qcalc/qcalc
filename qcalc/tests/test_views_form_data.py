@@ -15,10 +15,7 @@ import calc.views_form_actions as vfa
 import calc.views_form_data as vfd
 from calc.mod_hookctx import HookContext
 from  calc.views_form_posted import get_quantity_unit_fields
-from calc.views_form_data import (
-    saved_io_response,
-    schema_type_initial_class,
-)
+from calc.views_form_data import saved_io_response
 from calc.views_form_actions import (
     _has_large_dataframe,
     build_calculator_arguments,
@@ -54,26 +51,6 @@ def test_tables_nested_in_dicts_and_lists_are_found():
 
 def test_data_without_tables_is_never_large():
     assert not _has_large_dataframe({'a': 1, 'b': 'text', 'c': [1, 2, 3], 'd': {}}, 0)
-
-
-# schema_type_initial_class ---------------------------------------------------------------------------------------
-
-def _info_request(schema):
-    return SimpleNamespace(json_doc={'info': {'schema': schema}})
-
-
-def test_schema_type_initial_and_class_are_read_from_the_info_schema():
-    request = _info_request({'x': {'type': 'integer', 'initial': 5, 'attrs': {'class': 'wide'}}})
-
-    assert schema_type_initial_class(request, 'x') == ('integer', 5, 'wide')
-
-
-def test_schema_entry_without_keys_gives_defaults():
-    assert schema_type_initial_class(_info_request({'x': {}}), 'x') == (None, None, '')
-
-
-def test_a_field_not_in_the_info_schema_gives_defaults():
-    assert schema_type_initial_class(_info_request({'x': {'type': 'text'}}), 'y') == (None, None, '')
 
 
 # quantity unit fields --------------------------------------------------------------------------------------------

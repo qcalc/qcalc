@@ -34,6 +34,7 @@ from .mod_optima_core import *
 from .mod_optima_tables import *
 from .mod_equation_solver import *
 from .mod_input_fields import *
+from .mod_calculator import *
 
 import os
 import signal
@@ -44,6 +45,7 @@ calc_dict = {
     # 'QCals': QCals, 'UCals': UCals, 'QFav': QFav,
     'call': QCals.addr,
     'QResults': QResults,
+    'QDefinition': QDefinition,
 }
 
 logger = logging.getLogger(__name__)

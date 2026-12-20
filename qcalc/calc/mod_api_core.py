@@ -16,7 +16,8 @@ from qcore import (
 )
 from qcore import to_bool
 from qvars import qc_gpref as gs
-from .mod_mfunc import func_meta, execute_calculator_function
+from .mod_calculator import QDefinition
+from .mod_mfunc import execute_calculator_function
 from .qcatalog.mod_qcals import QCals
 from .quota.mod_qcalc_quota import QCalcApiQuota, ApiQuotaExceeded
 
@@ -92,10 +93,11 @@ def list_calculators(query: str = '', limit: int = 50, offset: int = 0) -> dict:
     return {'version': API_VERSION, 'total': len(found), 'offset': offset, 'calculators': found[offset:offset + limit]}
 
 
-def _field_schema(name, default, annotation, parameter, info_schema):
+def _field_schema(name, default, field_definition, parameter):
+    annotation = field_definition.annotation
     ann_name = None if annotation is None else getattr(annotation, '__name__', str(annotation))
     try:
-        qjf = QJField(name, annotation, default)
+        qjf = QJField(name, field_definition.effective_type(), default)
         field_type, kind = qjf.jf.get('type', ''), qjf.s2f.get('type', '')
     except Exception:
         field_type, kind = '', ''
@@ -108,7 +110,7 @@ def _field_schema(name, default, annotation, parameter, info_schema):
         'required': parameter is not None and parameter.default is inspect.Parameter.empty,
         'default': api_pack_value(default),
     }
-    spec = info_schema.get(name)
+    spec = field_definition.metadata
     if isinstance(spec, dict):
         for key in ('label', 'help_text'):
             if spec.get(key):
@@ -123,14 +125,13 @@ def _field_schema(name, default, annotation, parameter, info_schema):
 
 def get_schema(func_id: str) -> dict:
     addr = _resolve(func_id)
-    fargs, fanns, finfs = func_meta(addr, func_id)
-    info_schema = finfs.get('schema', {}) or {}
+    definition = QDefinition(func_id, addr)
     parameters = inspect.signature(addr).parameters
     info = _summary(func_id)
     info['doc'] = inspect.getdoc(addr) or ''
     info['arguments'] = [
-        _field_schema(name, default, fanns.get(name), parameters.get(name), info_schema)
-        for name, default in fargs.items()
+        _field_schema(name, default, definition.field(name), parameters.get(name))
+        for name, default in definition.default_values.items()
     ]
     return {'version': API_VERSION, **info}
 

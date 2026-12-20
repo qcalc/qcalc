@@ -46,7 +46,6 @@ elif QCALC_PROFILING == 'silk':
         # {'module': 'calc.views_form_actions', 'function': 'process_form_action'},
         # {'module': 'calc.views_form_posted', 'function': 'create_dynamic_form_class'},
         # {'module': 'calc.views_form_data', 'function': 'build_dynamic_form_context'},
-        # {'module': 'calc.views_form_data', 'function': 'schema_type_initial_class'},
         # {'module': 'calc.views', 'function': 'add_calculator_view'},
         # {'module': 'calc.views', 'function': 'calculator_help_view'},
         # {'module': 'calc.views', 'function': 'calculator_core_view'},

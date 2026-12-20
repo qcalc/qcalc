@@ -222,6 +222,7 @@ _notes_/
 .idea/
 .setup/
 .venv/
+.vscode/
 _qtest_/
 media/
 .pytest_cache/

@@ -6,15 +6,17 @@ Posted-value and action helpers are re-exported here for compatibility; their im
 ``views_form_posted`` and ``views_form_actions``.
 """
 
-from calc import QCache, QMem, QPref, QSave
+import copy
+
+from calc import QMem, QPref, QSave
 from django.http import JsonResponse
 from qconst import TOK_UOM, TOK_PART_UOM, TOK_ID_PREFIX, TOK_FIELD_SEP, TOK_INDEX_SEP
 from qcore import QFile, QEncoderBase, QJField, qhidex, qmap, qtable, qtbl
 from qutil import HtmxHttpRequest
-from qvars import qc_gpref as gs
 
 from .mod_hookctx import HookContext
-from .mod_mfunc import COMBINE_FINF, call_meta_mapping, func_meta, qfunc
+from .mod_calculator import QDefinition, QRequest
+from .mod_mfunc import COMBINE_FINF, call_meta_mapping, qfunc
 from .qcatalog.mod_qcals import QCals
 from .views_form_posted import (
     add_input_reload_triggers,
@@ -28,26 +30,18 @@ from .views_form_posted import (
 
 
 def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, var_url_kwargs):
-    cache_def = QCache.get_data(func_id) if gs['schema_cache'] else None
-
-    if cache_def is None:
-        fargs, fanns, finfs = func_meta(func_addr, func_id)
-        cache_def = {'fargs': fargs, 'fanns': fanns, 'finfs': finfs}
-        if gs['schema_cache']:
-            QCache.set_data(func_id, cache_def)  # | save only if form elements data are static
-            if 'upload_image' in fargs:
-                assert fargs['upload_image'] is None
-    else:
-        fargs = cache_def['fargs']
-        fanns = cache_def['fanns']
-        finfs = cache_def['finfs']
-        if 'upload_image' in fargs:
-            assert fargs['upload_image'] is None
+    definition = QDefinition(func_id, func_addr)
+    fargs, finfs = copy.deepcopy(definition.default_values), definition.finfs
+    if 'upload_image' in fargs:
+        assert fargs['upload_image'] is None
 
     # | __info() 'recall': False turns the recall off, before the context is built so that ctx.recall agrees
     request.fs.recall = bool(request.fs.recall and request.json_doc['info'].get('recall', True))
     # | one read-only context for all per-request hooks, built before q11421 blanks POST['extra']
-    ctx = HookContext.from_request(request, func_id, cid, var_url_kwargs)
+    ctx = HookContext.from_request(
+        request, func_id, cid, var_url_kwargs,
+        field_types=definition.converter_types(definition.default_values),
+    )
     remembered = {}
     if request.fs.recall and QPref.getp1('memory') > 0:  # | recall and request is not None
         # | the fields a 'reload' trigger resets take their default values, not the remembered ones
@@ -94,9 +88,9 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
     # | func__schema(ctx)
     # | per-request override of schema properties e.g. choices, evaluated on every form build (not cached)
     schema_meta_func = func_id + '__schema'
+    info_schema = request.json_doc['info']['schema']
     if QCals.func_exists(schema_meta_func):
         schema_meta_callback = QCals.addr(schema_meta_func)  # (ctx)
-        info_schema = request.json_doc['info']['schema']
         schema_overrides = call_meta_mapping(
             schema_meta_func,
             schema_meta_callback,
@@ -104,11 +98,19 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
             allowed_fields=fargs,
             values_must_be_mappings=True,
         )
-        for name, meta in schema_overrides.items():
-            # | new dict, so that the (cached) __info dicts are never mutated
-            info_schema[name] = {**info_schema.get(name, {}), **meta}
+        definition.apply_schema_overrides(schema_overrides)
+        info_schema = definition.schema
+        request.json_doc['info']['schema'] = info_schema
     # | end exit point
 
+    # | Declarative formula fields are evaluated after __input/__schema so they
+    # | see the posted source values and are available during form construction.
+    definition.set_schema(info_schema)
+    calculator_request = QRequest(definition, request.hook_ctx, resolved)
+    formula_values = calculator_request.evaluate_formulas()
+    resolved = calculator_request.resolved
+    request.hook_ctx = calculator_request.context
+    request.json_doc['info']['reload'] = definition.reload(request.json_doc['info'].get('reload'))
     input_form = request.input_form
     input_form.schema = []
     input_form.data = {}
@@ -116,7 +118,8 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
     input_form.composite_to_function = {}
 
     consume_posted_action_payload(request)
-    modify_values = process_posted_modifications(request, func_id, fargs, fanns)
+    modify_values = process_posted_modifications(
+        request, func_id, fargs, definition.modification_types(resolved))
 
     id_prefix = f'{TOK_ID_PREFIX}{cid}{TOK_FIELD_SEP}'
     i = 0  # | field, can be greater than argument
@@ -133,14 +136,17 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
         elif arg_name.endswith('--#'):
             sig_type = qhidex  # | qhide but s2f='x' ignore
         else:
-            sig_type = fanns.get(arg_name, '')
+            sig_type = definition.field(arg_name).effective_type() or ''
         # | --------------------------------------------
         arg_value = process_posted_argument(
             request, func_id, sig_type, arg_name, arg_value)
         if arg_name in modify_values:
             arg_value = modify_values[arg_name]
         # | assign type to determine the behavior
-        inf_type, inf_initial, inf_class = schema_type_initial_class(request, arg_name)
+        field_metadata = definition.field_metadata(arg_name, arg_value)
+        inf_type = field_metadata['type']
+        inf_initial = field_metadata['initial']
+        inf_class = field_metadata['class']
         # | __info/initial gets less precedence
         # | precedence: 1. __info < 2 .json < 3. __input < 4. memory < (5. var_kwargs < 6. url_kwargs) i.e. var_url_kwargs < 7. posted value
         arg_type = sig_type if sig_type else inf_type
@@ -225,12 +231,11 @@ def build_input_form_schema(request: HtmxHttpRequest, func_addr, func_id, cid, v
         iarg += 1  # argument
     preserve_posted_form_values(request, cid)
     add_input_reload_triggers(request, func_id)
-    # print('|', info_schema, request.json_doc['info']['schema'], input_form.schema)
     return
 
 
 def saved_io_response(_request):
-    result = QSave.getp()  # Saving: STEP 2 of 2 (return json_d4f to javascript)
+    result = QSave.getp()  # Saving: STEP 2 of 2 (return json_d4f to JavaScript)
     return JsonResponse(result, encoder=QEncoderBase)
 
 
@@ -270,17 +275,6 @@ def build_dynamic_form_context(request, json_schema, json_data, json_s2f, json_d
         'extra': {},  # json.dumps(extra)
     }
     return context
-
-
-def schema_type_initial_class(request, arg_name):
-    type_ = None
-    initial = None
-    class_ = ''
-    if arg_name in request.json_doc['info']['schema']:
-        type_ = request.json_doc['info']['schema'][arg_name].get('type', None)
-        initial = request.json_doc['info']['schema'][arg_name].get('initial', None)
-        class_ = request.json_doc['info']['schema'][arg_name].get('attrs', {}).get('class', '')
-    return type_, initial, class_
 
 
 def load_user_preferences(request: HtmxHttpRequest):

@@ -1860,13 +1860,8 @@ class QTable():
 
                 for var, (idx, info, target) in columns.items():
                     cell = row[idx]
-                    local_vars[var] = (
-                        info.convert(cell, target)
-                    )
-
-                results.append(
-                    safe_eval(expression, safe_locals=local_vars)
-                )
+                    local_vars[var] = (info.convert(cell, target))
+                results.append(safe_eval(expression, safe_locals=local_vars))
 
             return QList.from_converted(results)
 

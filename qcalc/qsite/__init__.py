@@ -1,4 +1,4 @@
-__version__ = "v1.7.01.738-rc"  # @2026.12.18
+__version__ = "v1.7.02.740-rc"  # @2026.12.18
 __author__ = "Debasish C Saha"
 __version_info__ = tuple(
     [
@@ -7,7 +7,7 @@ __version_info__ = tuple(
     ]
 )
 
-STATIC_VERSION = '1.7.01.02'
+STATIC_VERSION = '1.7.02.01'
 sitemap_lastmod = {
     "page": "2026-12-16",
     "doc": "2026-12-16",

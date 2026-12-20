@@ -213,7 +213,9 @@ class QJField:  # 11422
         elif isinstance(arg_value, float):
             self.jf['type'] = 'float'
             self.jf['attrs']['class'] = 'val'
-        elif type(arg_value) is bool: # check before int
+        elif isinstance(arg_value, Qty):  # | deb@19.12.26
+            self._str2qt(str(arg_value))
+        elif type(arg_value) is bool:  # check before int
             # | isinstance(True, bool) = True, isinstance(True, int) = True!
             self.jf['type'] = 'checkbox'
         elif type(arg_value) is int:

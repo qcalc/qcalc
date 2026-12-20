@@ -71,12 +71,12 @@ from qcore import (
     is_blank, normalize_name, to_float, as_float, to_int, to_bool, val2fraction, nzv,
     str2type, str2val,
 )
-from qutil import css2strs, iif, joinx, nzs
+from qutil import css2strs, iif, joinx, nzs, safe_eval
 
 _api('parsing', """
     css2floats css2ints css2values css2strs css2set css2dict css2list vals2css
     is_blank normalize_name to_float as_float to_int to_bool val2fraction nzv nzs iif joinx minimum
-    str2type str2val
+    str2type str2val safe_eval
 """)
 
 # | Expressions and variables

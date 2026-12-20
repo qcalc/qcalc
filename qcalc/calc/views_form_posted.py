@@ -50,6 +50,7 @@ def process_posted_modifications(request, func_id, fargs, fanns):
         if raw is None:
             values[arg_name] = convert_to_type(raw, sig_type)
         else:
+            # | Keep the explicit type as a fallback for contexts constructed outside the request builder.
             values[arg_name] = request.hook_ctx.posted_value(arg_name, sig_type, raw)
 
     if not values:

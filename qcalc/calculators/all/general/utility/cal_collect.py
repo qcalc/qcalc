@@ -117,7 +117,7 @@ def cost__modify(ctx, button_action, field_values):
     if 'items' in field_values:
         items = field_values['items']
         action = button_action.for_field('items', {})
-        rate_domain = str(ctx.current_value('rate_domain', str, DEFAULT_RATE_DOMAIN) or DEFAULT_RATE_DOMAIN)
+        rate_domain = str(ctx.current_value('rate_domain', default=DEFAULT_RATE_DOMAIN) or DEFAULT_RATE_DOMAIN)
         dataset_type = action.get('dataset_type', SHARED_RATES_TYPE)
         dataset_key = action.get('dataset_key', _rate_domain_key(rate_domain))
         shared_record = get_shared_dataset(dataset_type=dataset_type, dataset_key=dataset_key)

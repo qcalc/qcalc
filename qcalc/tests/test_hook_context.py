@@ -74,6 +74,18 @@ def test_posted_value_converts_the_posted_text_to_the_type():
     assert ctx.posted_value('empty', str) == ''
 
 
+def test_posted_value_uses_the_context_field_type_when_omitted():
+    ctx = HookContext(posted={'n': ['5']}, field_types={'n': int})
+
+    assert ctx.posted_value('n') == 5
+
+
+def test_current_value_uses_the_context_field_type_when_omitted():
+    ctx = HookContext(resolved={'x': '1.5'}, field_types={'x': float})
+
+    assert ctx.current_value('x') == 1.5
+
+
 def test_posted_value_gives_the_default_when_not_posted_or_not_convertible():
     ctx = _ctx(_request('post', {'bad': 'abc', 'empty': '', 'decimal': '2.5'}))
 

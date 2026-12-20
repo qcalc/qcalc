@@ -209,9 +209,9 @@ def demo_formula_field__info():
 
 
 def demo_formula_field__input(ctx):
-    # ctx.current_value(name, float, default) is the number in the field in this request: the posted one, or the starting
+    # ctx.current_value(name, default=default) is the number in the field in this request: the posted one, or the starting
     # value on the first open when nothing is posted. The default is used when neither is a number.
-    return {'area': ctx.current_value('width', float, 0.0) * ctx.current_value('height', float, 0.0)}
+    return {'area': ctx.current_value('width', default=0.0) * ctx.current_value('height', default=0.0)}
 
 
 def demo_formula_field(width=3.0, height=2.0, area=6.0):
@@ -230,7 +230,7 @@ def demo_formula_field__help():
         'so it can be changed with the browser tools.\n\n'
         '**Things to watch**\n\n'
         '* Every field the formula reads needs a `reload` list that includes the formula field.\n'
-        '* `ctx.posted_raw()` returns text. `ctx.current_value(name, float, default)` gives the number in the field in this '
+        '* `ctx.posted_raw()` returns text. `ctx.current_value(name, default=default)` gives the number in the field in this '
         'request: the posted one, or the starting value on the first open, when nothing is posted. '
         'The default is used when neither is a number.\n'
         '* The form is rebuilt on `change`, that is after the field loses focus, not on each key press. '
@@ -262,11 +262,58 @@ def demo_formula_qty__info():
 
 
 def demo_formula_qty__input(ctx):
-    # ctx.current_value(name, qt) is the quantity in the field in this request: the posted value and unit joined into
+    # ctx.current_value(name) is the quantity in the field in this request: the posted value and unit joined into
     # one quantity, or the starting quantity on the first open when nothing is posted.
     # The sum has the unit of the first quantity.
-    return {'total': str(ctx.current_value('mass1', qt) + ctx.current_value('mass2', qt))}
+    return {'total': str(ctx.current_value('mass1') + ctx.current_value('mass2'))}
 
 
 def demo_formula_qty(mass1: qt = '2 kg', mass2: qt = '500 g', total: qt = '2.5 kg'):
     return {'Mass 1': Qty(mass1), 'Mass 2': Qty(mass2), 'Total': Qty(total)}
+
+
+# ----------------------------------------------------------------------------------------------------------
+# 9. Declarative formula fields: expression + ctx callback, with chained formulas
+# ----------------------------------------------------------------------------------------------------------
+
+def demo_formula_schema__info():
+    return {
+        'title': 'Formula field demo: schema formula',
+        'desc': 'Formula fields can be declared in schema and can depend on one another.',
+        'schema': {
+            'mass1': {'help_inline': 'First mass.'},
+            'mass2': {'help_inline': 'Second mass.'},
+            'packaging': {'help_inline': 'Packaging mass.'},
+            'subtotal': {
+                'formula': 'mass1 + mass2',
+                # 'formula': 'mass1 + mass2',
+                # 'type': 'qt',
+                'attrs': {'readonly': True},
+            },
+            'total': {
+                'formula': {
+                    'callback': 'demo_formula_schema_total',
+                    'depends': ['subtotal', 'packaging'],
+                },
+                # 'type': 'qt',
+                'attrs': {'readonly': True},
+            },
+        },
+    }
+
+
+def demo_formula_schema_total(ctx):
+    return ctx.current_value('subtotal') + ctx.current_value('packaging')
+
+
+def demo_formula_schema(
+    mass1 = '2 kg', mass2 = '500 g', packaging = '100 g',
+    subtotal = '2.5 kg', total = '2.6 kg',
+):
+    return {
+        'Mass 1': Qty(mass1),
+        'Mass 2': Qty(mass2),
+        'Packaging': Qty(packaging),
+        'Subtotal': Qty(subtotal),
+        'Total': Qty(total),
+    }

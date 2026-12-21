@@ -136,7 +136,7 @@ def test_step2_unpack_for_run_unpacks_compact_markers():
 
 
 def test_views_step2_compact_payload_uses_direct_shared_helpers(monkeypatch):
-    out = views_step2.step2_compact_io_payload(
+    out = views_step2.Step2Cache.compact_payload(
         'demo', {'a': 1}, {'b': 2}, pack_value=lambda value, _seen=None: {'packed': value}
     )
     assert out == {

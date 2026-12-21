@@ -9,9 +9,9 @@ import qsett
 
 qsett.init()
 
-from calc.views import apply_effective_prefs
+from calc.views_input_phase import InputPhase
 from qutil import FormFlowState
-from calc.views_info_meta import resolve_static_side, side_columns, static_template_name, template_name
+from calc.views_info_meta import CalculatorMetadata, resolve_static_side
 
 FIELDS = ['a', 'b', 'c', 'd']
 
@@ -27,22 +27,22 @@ FIELDS = ['a', 'b', 'c', 'd']
     ('tb', 2, 2, 't2b2'),
 ])
 def test_template_name_from_columns(layout, icols, ocols, expected):
-    assert template_name(layout, icols, ocols) == expected
+    assert CalculatorMetadata._template_name(layout, icols, ocols) == expected
 
 
 def test_side_columns_without_field_list_uses_spec():
-    assert side_columns(None, '*') == 1
-    assert side_columns(None, ['a']) == 2
+    assert CalculatorMetadata.side_columns(None, '*') == 1
+    assert CalculatorMetadata.side_columns(None, ['a']) == 2
 
 
 def test_side_columns_explicit_value_wins():
-    assert side_columns(1, ['a'], FIELDS) == 1
-    assert side_columns(2, '*', FIELDS) == 2
+    assert CalculatorMetadata.side_columns(1, ['a'], FIELDS) == 1
+    assert CalculatorMetadata.side_columns(2, '*', FIELDS) == 2
 
 
 def test_side_columns_depends_on_coverage_not_spelling():
-    assert side_columns(None, list(FIELDS), FIELDS) == 1
-    assert side_columns(None, ['a', 'b'], FIELDS) == 2
+    assert CalculatorMetadata.side_columns(None, list(FIELDS), FIELDS) == 1
+    assert CalculatorMetadata.side_columns(None, ['a', 'b'], FIELDS) == 2
 
 
 def _info(**kwargs):
@@ -87,9 +87,9 @@ def test_output_side_resolved_after_inputs():
 
 
 def test_static_template_name_provisional_from_spec():
-    assert static_template_name(_info(inp1='*', out1='*')) == 'lr'
-    assert static_template_name(_info(inp1=['a'], out1='*')) == 'l2r'
-    assert static_template_name(_info(layout='tb', inp1='*', out1=['x'])) == 'tb2'
+    assert CalculatorMetadata.static_template_name(_info(inp1='*', out1='*')) == 'lr'
+    assert CalculatorMetadata.static_template_name(_info(inp1=['a'], out1='*')) == 'l2r'
+    assert CalculatorMetadata.static_template_name(_info(layout='tb', inp1='*', out1=['x'])) == 'tb2'
 
 
 def test_request_layout_keeps_resolved_columns_after_inp1_expansion():
@@ -100,6 +100,8 @@ def test_request_layout_keeps_resolved_columns_after_inp1_expansion():
     )
     resolve_static_side(request.json_doc['info'], 'input', FIELDS)
 
-    apply_effective_prefs(request)
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.apply_effective_prefs()
 
     assert request.json_doc['info']['template'] == 'tb'

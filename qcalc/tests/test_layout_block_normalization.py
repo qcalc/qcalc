@@ -7,7 +7,7 @@ import qsett
 qsett.init()
 
 from calc.mod_layout_dynamic import QLayoutPlanner
-from calc.views_info_meta import _normalize_layout_blocks
+from calc.views_info_meta import normalize_layout_blocks
 
 
 class _FakeForm:
@@ -29,7 +29,7 @@ def test_dynamic_layout_keeps_empty_tab_specs_empty_not_all_fields():
     info = {
         'layout': 'tb',
         'output_columns': 1,
-        'output_blocks': _normalize_layout_blocks(blocks, spec_source),
+        'output_blocks': normalize_layout_blocks(blocks, spec_source),
     }
     output_form = _FakeForm(spec_source)
 
@@ -49,7 +49,7 @@ def test_dynamic_layout_keeps_empty_field_specs_empty_not_all_fields():
     info = {
         'layout': 'tb',
         'output_columns': 1,
-        'output_blocks': _normalize_layout_blocks(blocks, spec_source),
+        'output_blocks': normalize_layout_blocks(blocks, spec_source),
     }
     output_form = _FakeForm(spec_source)
 

@@ -14,9 +14,9 @@ from calc.mod_prefs import (
     apply_persistent_request_prefs,
     declared_prefs,
     resolve_effective_prefs,
-    serialize_persistent_request_prefs,
 )
-from calc.views import apply_effective_prefs
+from calc.views_input_phase import InputPhase
+from calc.views_output_phase import OutputPhase
 from qutil import FormFlowState
 
 
@@ -43,7 +43,9 @@ def _request(session=None, extra=None, declared=(), info=None):
 
 
 def _resolve(request):
-    apply_effective_prefs(request)
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.apply_effective_prefs()
     return request
 
 
@@ -137,12 +139,12 @@ def test_ignore_decimal_format_session_value_kept_unless_overridden():
 def test_saved_defaults_are_not_serialized_as_overrides():
     request = _resolve(_request({'layout': 'tb', 'slider': False, 'ignore_decimal_format': True}))
 
-    assert json.loads(serialize_persistent_request_prefs(request)) == {}
+    assert json.loads(OutputPhase(request, '', '', None).serialize_persistent_request_prefs()) == {}
 
 
 def test_request_overrides_round_trip_through_extra():
     first = _resolve(_request({'layout': 'lr'}, {'layout': 'tb', 'slider_enabled': '0'}))
-    serialized = json.loads(serialize_persistent_request_prefs(first))
+    serialized = json.loads(OutputPhase(first, '', '', None).serialize_persistent_request_prefs())
 
     assert serialized == {'layout': 'tb', 'slider_enabled': '0'}
 

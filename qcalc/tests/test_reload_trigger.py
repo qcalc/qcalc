@@ -13,13 +13,30 @@ import pytest
 from django.http import QueryDict
 
 from calc.mod_hookctx import HookContext
-from calc.views_form_data import (
-    consume_posted_action_payload,
-    preserve_posted_form_values,
-    add_input_reload_triggers,
-)
+from calc.views_input_phase import InputPhase
+from calc.views_posted_input import PostedInputProcessor
 from calculators.all.general.author.mod_mycal_validation import INFO_VALIDATOR
 from qutil import FormFlowState, InputFormState
+
+
+def _input_phase(request, func_id='', var_url_kwargs=None):
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.func_id = func_id
+    phase.var_url_kwargs = var_url_kwargs or {}
+    return phase
+
+
+def add_input_reload_triggers(request, func_id):
+    return _input_phase(request, func_id).add_reload_triggers()
+
+
+def consume_posted_action_payload(request):
+    return PostedInputProcessor(request, '', '', {}).consume_action_payload()
+
+
+def preserve_posted_form_values(request):
+    return PostedInputProcessor(request, '', '', {}).preserve_values()
 
 
 def _fld(name, ftype, initial=None, **extra):

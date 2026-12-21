@@ -10,14 +10,14 @@ import qsett
 
 qsett.init()
 
-from calc.views import apply_effective_prefs
+from calc.views_input_phase import InputPhase
+from calc.views_output_phase import OutputPhase
 from calc.mod_prefs import (
     resolve_effective_prefs,
     apply_persistent_request_prefs,
-    serialize_persistent_request_prefs,
 )
+from calc.views_posted_input import PostedInputProcessor
 from calc.views_form_data import (
-    consume_posted_action_payload,
     load_user_preferences,
 )
 from calc import QPref
@@ -38,7 +38,7 @@ def test_persistent_request_preferences_round_trip_without_commands():
     )
 
     apply_persistent_request_prefs(request)
-    serialized = json.loads(serialize_persistent_request_prefs(request))
+    serialized = json.loads(OutputPhase(request, '', '', None).serialize_persistent_request_prefs())
 
     assert request.pref == {
         'interactive': True,
@@ -113,7 +113,7 @@ def test_refresh_get_imports_persistent_request_preferences():
     )
     request.fs = FormFlowState.from_request(request)
 
-    consume_posted_action_payload(request)
+    PostedInputProcessor(request, '', '', {}).consume_action_payload()
     apply_persistent_request_prefs(request)
 
     assert request.fs.extra == {
@@ -154,7 +154,9 @@ def test_request_layout_selects_static_template():
         },
     )
 
-    apply_effective_prefs(request)
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.apply_effective_prefs()
 
     assert request.json_doc['info']['layout'] == 'tb'
     assert request.json_doc['info']['template'] == 'tb2'
@@ -176,7 +178,9 @@ def test_request_layout_preserves_dynamic_template():
         },
     )
 
-    apply_effective_prefs(request)
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.apply_effective_prefs()
 
     assert request.json_doc['info']['layout'] == 'tb'
     assert request.json_doc['info']['template'] == 'dynamic'

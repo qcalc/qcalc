@@ -21,6 +21,7 @@ from django.test import RequestFactory
 
 from calc import QIO
 from calc import views, views_step2
+import calc.views_navigation as views_navigation
 from qutil.timed_thread import QThread
 
 
@@ -74,9 +75,9 @@ def test_add_uses_personal_alias_when_function_not_found(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"fname": "mybmi"})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
+    monkeypatch.setattr(views_navigation, "calculator_form_view", _fake_open_form)
     monkeypatch.setattr(views.QCals, "quick_find_func", _quick_find)
-    monkeypatch.setattr(views.QCalAlias, "getp1", lambda alias, default='': "bmi" if alias == "mybmi" else default)
+    monkeypatch.setattr(views_navigation.QCalAlias, "getp1", lambda alias, default='': "bmi" if alias == "mybmi" else default)
 
     response = views.add_calculator_view(request)
 
@@ -94,13 +95,13 @@ def test_add_prefers_real_function_over_alias(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"fname": "bond"})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
+    monkeypatch.setattr(views_navigation, "calculator_form_view", _fake_open_form)
     monkeypatch.setattr(views.QCals, "quick_find_func", lambda name: "bond" if name == "bond" else None)
 
     def _alias_lookup(_alias, default=''):
         raise AssertionError("Alias lookup must not run when direct function match exists")
 
-    monkeypatch.setattr(views.QCalAlias, "getp1", _alias_lookup)
+    monkeypatch.setattr(views_navigation.QCalAlias, "getp1", _alias_lookup)
 
     response = views.add_calculator_view(request)
 
@@ -139,7 +140,7 @@ def test_add_accepts_long_expression_path_in_post_body(monkeypatch):
         },
     )
     QThread.set_req(request)
-    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
+    monkeypatch.setattr(views_navigation, "calculator_form_view", _fake_open_form)
 
     response = views.add_calculator_view(request)
 
@@ -162,7 +163,7 @@ def test_add_get_keeps_literal_percent_sequence(monkeypatch):
 
     request = _make_get_request("/calc/add/", {"path": path})
     QThread.set_req(request)
-    monkeypatch.setattr(views, "calculator_form_view", _fake_open_form)
+    monkeypatch.setattr(views_navigation, "calculator_form_view", _fake_open_form)
 
     response = views.add_calculator_view(request)
 
@@ -250,7 +251,7 @@ def test_step2_run_does_not_use_personal_alias_lookup(monkeypatch):
     def _alias_lookup(_alias, default=''):
         raise AssertionError("Alias lookup must not be used outside add flow")
 
-    monkeypatch.setattr(views.QCalAlias, "getp1", _alias_lookup)
+    monkeypatch.setattr(views_navigation.QCalAlias, "getp1", _alias_lookup)
 
     response = views_step2.handle_step2_request(request, _fake_open_form)
 

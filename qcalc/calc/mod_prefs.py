@@ -14,8 +14,6 @@ Modes (PREF_OPTIONS[key]['mode']):
 - 'gate':     calculator and session must both allow it (the calculator defaults to the session value)
 """
 
-import json
-
 from qconst import QCALC_LAYOUTS
 
 
@@ -100,17 +98,6 @@ def apply_persistent_request_prefs(request):
             value = option['parse'](request.fs.extra[extra_key])
             request.pref[key] = value
             overrides[key] = value
-
-
-def serialize_persistent_request_prefs(request):
-    # | only request level values, so that the session or calculator defaults are not turned into overrides
-    overrides = _request_overrides(request)
-    result = {}
-    for key, option in PREF_OPTIONS.items():
-        extra_key = option.get('extra')
-        if extra_key and key in overrides:
-            result[extra_key] = option['serialize'](overrides[key])
-    return json.dumps(result, separators=(',', ':'))
 
 
 def resolve_effective_prefs(request):

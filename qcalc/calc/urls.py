@@ -36,7 +36,6 @@ urlpatterns += [
 ]
 
 urlpatterns += [
-    path('fill_input_data/<str:scope>/<str:fname>/<str:varid>/', views.fill_input_data, name='fill_input_data'),
     path('scroll_input/<str:scope>/<str:item_id>/<str:cid>/', views_tabulator.scroll_input, name='scroll_input'),
 
     path('tabulate_input/<str:scope>/<str:item_id>/<str:cid>/', views_tabulator.tabulate_input, name='tabulate_input'),

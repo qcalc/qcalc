@@ -10,7 +10,7 @@ import qsett
 
 qsett.init()
 
-from calc.views_result import build_output_form_schema
+from calc.views_output_phase import OutputPhase
 from qcore import Qty, qchat, qmap
 from qutil import FormFlowState, OutputFormState
 
@@ -25,13 +25,7 @@ def test_qchat_renders_as_scrollable_html_output():
         json_doc={'info': {'out1': '', 'output_blocks': []}},
     )
 
-    build_output_form_schema(
-        request,
-        func_id='ai_chat',
-        cid='chat1',
-        result={'Conversation': qchat('<p>Hello</p>')},
-        proper_dict={},
-    )
+    OutputPhase(request, 'ai_chat', 'chat1', {'Conversation': qchat('<p>Hello</p>')}).build_output_form_schema()
 
     assert request.output_form.schema[0]['type'] == 'html'
     rendered = str(request.output_form.schema[0]['initial'])
@@ -53,8 +47,7 @@ def _render_table(table=None, **info):
         ojson_d4f={}, json_doc={'info': {'out1': '', 'output_blocks': [], **info}},
     )
     table = table or {'columns': ['Material', 'Quantity'], 'data': [['Cement', 5], ['Sand', 7]]}
-    build_output_form_schema(
-        request, func_id='x', cid='c1', result={'Method Comparison': table}, proper_dict={})
+    OutputPhase(request, 'x', 'c1', {'Method Comparison': table}).build_output_form_schema()
     return str(request.output_form.schema[0]['initial'])
 
 
@@ -97,7 +90,7 @@ def _titles(result, out_schema):
         output_form=OutputFormState(),
         ojson_d4f={}, json_doc={'info': {'out1': '', 'output_blocks': [], 'out_schema': out_schema}},
     )
-    build_output_form_schema(request, func_id='x', cid='c1', result=result, proper_dict={})
+    OutputPhase(request, 'x', 'c1', result).build_output_form_schema()
     return [s['name'] for s in request.output_form.schema], request
 
 
@@ -130,5 +123,5 @@ def test_a_qmap_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key(
         output_form=OutputFormState(),
         ojson_d4f={}, json_doc={'info': {'out1': '', 'output_blocks': []}},
     )
-    build_output_form_schema(request, func_id='x', cid='c1', result={'Cement': 5, 'Sand': '7 kg'}, proper_dict={})
+    OutputPhase(request, 'x', 'c1', {'Cement': 5, 'Sand': '7 kg'}).build_output_form_schema()
     assert [s['name'] for s in request.output_form.schema] == ['cement__r', 'sand__r']

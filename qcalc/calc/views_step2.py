@@ -4,7 +4,7 @@
 
 This module owns:
 - compacting calculator IO for Step2 persistence,
-- Step2 request handling (`run` and `chart`),
+- Step2 request handling (run, open and chart),
 - selector parsing (`specified_args` syntax) and dict mapping support.
 """
 
@@ -18,55 +18,54 @@ from .qcatalog.mod_qcals import QCals
 from qcore import QEncoderBase
 
 
-def calc_io(_request: HtmxHttpRequest):
-    """Return all session-scoped Step2 IO payloads for the active request."""
-    io_dict = QIO.getp()
-    return JsonResponse(io_dict, encoder=QEncoderBase)
+class Step2Cache:
+    """Read and write packed Step2 data for one calculator card."""
+
+    def __init__(self, cid):
+        self.cid = cid
+
+    def load(self):
+        payload = QIO.getp1(self.cid, {}) if self.cid else {}
+        return payload if isinstance(payload, dict) else {}
+
+    def clear(self):
+        return QIO.delp1(self.cid) if self.cid else False
+
+    @staticmethod
+    def compact_payload(func_id, input_map, output_map, *, pack_value=step2_pack_value):
+        """Build compact Step2 payload from function input/output maps."""
+        return {
+            'function': func_id,
+            'input': pack_value(input_map or {}),
+            'output': pack_value(output_map or {}),
+        }
+
+    def save_io(self, func_id, input_map, output_map, *, pack_value=step2_pack_value):
+        """Pack and store Step2 IO payload for one calculator card (`cid`)."""
+        payload = self.compact_payload(
+            func_id, input_map, output_map, pack_value=pack_value
+        )
+        QIO.setp1(self.cid, payload)
+        return payload
+
+    def save_input(self, func_id, input_map, *, pack_value=step2_pack_value):
+        """Replace the cached input of a card (its output is kept) with the values of the live form."""
+        payload = self.load()
+        payload = {**payload, 'function': func_id,
+                   'input': pack_value(input_map or {})}
+        QIO.setp1(self.cid, payload)
+        return payload
+
+    @staticmethod
+    def is_required(info):
+        """True when any step2 entry (info list or button field binding) reads the calculated result."""
+        entries = list(info.get('step2') or [])
+        entries += [m['button'] for m in (info.get('schema') or {}).values()
+                    if isinstance(m, dict) and isinstance(m.get('button'), dict) and 'step' in m['button']]
+        return any(e.get('source') != 'input' for e in entries)
 
 
-def calc_io_clear(_request: HtmxHttpRequest, cid: str):
-    """Delete one Step2 IO payload by calculator id (cid)."""
-    cid = (cid or '').strip()
-    removed = QIO.delp1(cid) if cid else False
-    return JsonResponse({'ok': True, 'cid': cid, 'removed': removed}, encoder=QEncoderBase)
-
-
-def step2_compact_io_payload(func_id, input_map, output_map, *, pack_value=step2_pack_value):
-    """Build compact Step2 payload from function input/output maps."""
-    return {
-        'function': func_id,
-        'input': pack_value(input_map or {}),
-        'output': pack_value(output_map or {}),
-    }
-
-
-def cache_step2_io(cid, func_id, input_map, output_map, *, pack_value=step2_pack_value):
-    """Pack and store Step2 IO payload for one calculator card (`cid`)."""
-    payload = step2_compact_io_payload(
-        func_id, input_map, output_map, pack_value=pack_value
-    )
-    QIO.setp1(cid, payload)
-    return payload
-
-
-def cache_step2_input(cid, func_id, input_map, *, pack_value=step2_pack_value):
-    """Replace the cached input of a card (its output is kept) with the values of the live form."""
-    payload = QIO.getp1(cid, {})
-    payload = {**(payload if isinstance(payload, dict) else {}), 'function': func_id,
-               'input': pack_value(input_map or {})}
-    QIO.setp1(cid, payload)
-    return payload
-
-
-def needs_step2_cache(info):
-    """True when any step2 entry (info list or button field binding) reads the calculated result."""
-    entries = list(info.get('step2') or [])
-    entries += [m['button'] for m in (info.get('schema') or {}).values()
-                if isinstance(m, dict) and isinstance(m.get('button'), dict) and 'step' in m['button']]
-    return any(e.get('source') != 'input' for e in entries)
-
-
-class QBridge:
+class Step2ArgumentMapper:
     """Cross-calculator action helpers for mapping input/output data and dispatching actions."""
 
     @staticmethod
@@ -118,7 +117,7 @@ class QBridge:
                     fargs[arg_name] = mapping[src_name]
             return fargs
 
-        selected_keys = QBridge.select_keys(mapping, spec, empty_spec='')
+        selected_keys = Step2ArgumentMapper.select_keys(mapping, spec, empty_spec='')
         mapped_from = {}
         for src_key in selected_keys:
             arg_key = ut.title_to_variable(src_key)
@@ -132,66 +131,85 @@ class QBridge:
         return fargs
 
 
+class Step2Processor:
+    """Dispatch a Step2 action from an output button or a converted form."""
+
+    def __init__(self, request, open_func):
+        self.request = request
+        self.open_func = open_func
+
+    def from_request(self):
+        data = self.request.POST if self.request.method == 'POST' else self.request.GET
+        cid = (data.get('src_cid', '') or data.get('cid', '')).strip()
+        return self.run(data, cid)
+
+    def from_form(self):
+        if not self.request.fs.success:
+            return ut.show_modal(self.request, "Next Step", str(self.request.step2_status))
+        return self.run(self.request.fs.extra, self.request.fs.cid)
+
+    def run(self, data, cid):
+        step = data.get('step', '').strip().lower()
+        spec = Step2ArgumentMapper.parse_spec(data.get('spec', ''))
+        # The POST belongs to the source card. Open the destination without calculating it.
+        if self.request.method == 'POST':
+            self.request.GET = QueryDict(mutable=True)
+            self.request.method = 'GET'
+
+        payload = Step2Cache(cid).load()
+        if step in ('run', 'open'):
+            return self._open_calculator(data, payload, spec)
+
+        output = payload.get('output')
+        if not isinstance(output, dict) or not output:
+            return self._error('Output not found, please recalculate')
+        if step == 'chart':
+            return self._open_chart(output, spec)
+        return self._error(f'Unknown step2 step [{step}]')
+
+    def _open_calculator(self, data, payload, spec):
+        fname = QCals.quick_find_func(data.get('func', '').strip().lower())
+        source = Step2ArgumentMapper.source_map(payload, source=data.get('source', 'both'))
+        args = Step2ArgumentMapper.map_args(source, spec)
+        return self.open_func(self.request, fname=fname, fargs=args, part='1')
+
+    def _open_chart(self, output, fspec):
+        if isinstance(fspec, dict) and 'field' in fspec and isinstance(fspec.get('field'), str):
+            selected_keys = ut.specified_args(list(output.keys()), fspec.get('field', ''), empty_spec='')
+        else:
+            selected_keys = Step2ArgumentMapper.select_keys(output, fspec, empty_spec='*')
+        for key in selected_keys:
+            if key not in output:
+                continue
+            if isinstance(output[key], QChart):
+                return self.open_func(self.request, fname=output[key].chtype, fargs=output[key].data, part='1')
+            if isinstance(output[key], dict) and output[key].get('__qcalc_type') == 'chart':
+                chtype = output[key].get('chtype', '')
+                cdata = output[key].get('data', {})
+                if chtype and isinstance(cdata, dict):
+                    return self.open_func(self.request, fname=chtype, fargs=cdata, part='1')
+        return self._error('No data found for Chart')
+
+    def _error(self, message):
+        return ut.show_modal(self.request, "Next Step", f'Error (S2): {message}')
+
+
 def handle_step2_request(request: HtmxHttpRequest, open_func=None):
     """Execute Step2 action on the cached result of a calculator card (output buttons)."""
     if open_func is None:
         from .views import calculator_form_view
         open_func = calculator_form_view
-    data = request.POST if request.method == 'POST' else request.GET
-    return step2_run(request, data, (data.get('src_cid', "") or data.get('cid', "")).strip(), open_func)
+    return Step2Processor(request, open_func).from_request()
 
 
-def step2_from_form(request, open_func):
-    """Input source: the form was converted by the Calculate pipeline and cached (q1149), run the step on that."""
-    if not request.fs.success:
-        return ut.show_modal(request, "Next Step", str(request.step2_status))
-    return step2_run(request, request.fs.extra, request.fs.cid, open_func)
+def calc_io(_request: HtmxHttpRequest):
+    """Return all session-scoped Step2 IO payloads for the active request."""
+    io_dict = QIO.getp()
+    return JsonResponse(io_dict, encoder=QEncoderBase)
 
 
-def step2_run(request, data, fcid, open_func):
-    """Run one step2 step (data: step, func, spec, source) on the cached IO of the card fcid."""
-    fstep = data.get('step', "").strip().lower()  # run, open, chart
-    fname = data.get('func', "").strip().lower()
-    fsource = data.get('source', 'both')
-    fspec = QBridge.parse_spec(data.get('spec', ''))
-    if request.method == 'POST':
-        # | the posted request belongs to the source calculator, the new calculator must be opened, not calculated
-        request.GET = QueryDict(mutable=True)
-        request.method = 'GET'
-    # | spec supports:
-    # | 1) run mapping dict: {'dest_arg': 'source_field'}
-    # | 2) selector syntax accepted by specified_args(): 'weight,height' / '~skip_this'
-    step2_io = QIO.getp1(fcid, {}) if fcid else {}
-    step2_io = step2_io if isinstance(step2_io, dict) else {}
-    output = step2_io.get('output', {})
-    output = output.copy() if isinstance(output, dict) else {}
-
-    if fstep in ('run', 'open'):
-        ff = QCals.quick_find_func(fname)
-        source_map = QBridge.source_map(step2_io, source=fsource)
-        fargs = QBridge.map_args(source_map, fspec)
-        return open_func(request, fname=ff, fargs=fargs, part='1')
-
-    if output:
-        if isinstance(fspec, dict) and 'field' in fspec and isinstance(fspec.get('field'), str):
-            selected_keys = ut.specified_args(list(output.keys()), fspec.get('field', ''), empty_spec='')
-        else:
-            selected_keys = QBridge.select_keys(output, fspec, empty_spec='*')
-        if fstep == 'chart':
-            for key in selected_keys:
-                if key not in output:
-                    continue
-                if isinstance(output[key], QChart):
-                    return open_func(request, fname=output[key].chtype, fargs=output[key].data, part='1')
-                if isinstance(output[key], dict) and output[key].get('__qcalc_type') == 'chart':
-                    chtype = output[key].get('chtype', '')
-                    cdata = output[key].get('data', {})
-                    if chtype and isinstance(cdata, dict):
-                        return open_func(request, fname=chtype, fargs=cdata, part='1')
-            msg = f'No data found for Chart'
-        else:
-            msg = f'Unknown step2 step [{fstep}]'
-    else:
-        msg = f'Output not found, please recalculate'
-
-    return ut.show_modal(request, "Next Step", f'Error (S2): {msg}')
+def calc_io_clear(_request: HtmxHttpRequest, cid: str):
+    """Delete one Step2 IO payload by calculator id (cid)."""
+    cid = (cid or '').strip()
+    removed = Step2Cache(cid).clear()
+    return JsonResponse({'ok': True, 'cid': cid, 'removed': removed}, encoder=QEncoderBase)

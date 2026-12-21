@@ -6,7 +6,17 @@ import qsett
 
 qsett.init()
 
-from calc.views_form_data import resolve_input_value_layers as resolve
+from calc.views_input_phase import InputPhase
+
+
+def resolve(fargs, remembered, var_url_kwargs):
+    return _input_phase(var_url_kwargs).resolve_value_layers(fargs, remembered)
+
+
+def _input_phase(var_url_kwargs):
+    phase = InputPhase.__new__(InputPhase)
+    phase.var_url_kwargs = var_url_kwargs
+    return phase
 
 
 FARGS = {'quantity': 'L', 'mode': 'u2u', 'from_unit': ['ft'], 'note': None}

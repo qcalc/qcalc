@@ -52,7 +52,7 @@ def get_input_data(request, scope, item_id, jresp=True):  # used in input_tabula
             items = myinputs.filter(user=request.user, object_id='input', is_example=False).order_by('id')
         else:
             items = myinputs.filter(user=request.user, object_id='input', item_id=item_id,
-                                            is_example=False).order_by('id')
+                                    is_example=False).order_by('id')
     elif scope == 'update' and is_loggedin(request):
         if item_id == '-all-':
             items = myinputs.filter(user=request.user, object_id='input').order_by('id')
@@ -150,50 +150,43 @@ def get_fav_data(fav_dict: dict) -> dict:  # , jresp=True
     return item_data
 
 
-@require_POST
-def update_input(request, id):  # used in input_tabulator
-    myinputs = apps.get_model('calc', 'MyInput').objects
-    item = myinputs.get(pk=id)
+class TabulatorRecords:
+    """Shared record operations for the input and stuff tables."""
 
-    # Update item with new data
-    data = json.loads(request.body)
-    for field, value in data.items():
-        setattr(item, field, value)
-    item.save()
-    return JsonResponse({"success": True, "item": item.pk})
+    def __init__(self, model_name):
+        self.model = apps.get_model('calc', model_name)
 
+    def update(self, record_id, data):
+        item = self.model.objects.get(pk=record_id)
+        for field, value in data.items():
+            setattr(item, field, value)
+        item.save()
+        return JsonResponse({"success": True, "item": item.pk})
 
-@require_http_methods(["DELETE"])
-def delete_input(_request, id):  # used in input_tabulator
-    myinputs = apps.get_model('calc', 'MyInput').objects
-    item = myinputs.get(pk=id)
-    try:
-        item.delete()
-        success = True
-    except myinputs.model.DoesNotExist:
-        success = False
-    return JsonResponse({"success": success})
-
-
-@require_POST
-def update_stuff(request, id):  # used in stuff_tabulator
-    mystuffs = apps.get_model('calc', 'MyStuff').objects
-    item = mystuffs.get(pk=id)
-
-    # Update item with new data
-    data = json.loads(request.body)
-    for field, value in data.items():
-        setattr(item, field, value)
-    item.save()
-    return JsonResponse({"success": True, "item": item.pk})
-
-
-@require_http_methods(["DELETE"])
-def delete_stuff(_request, id):  # used in stuff_tabulator
-    mystuffs = apps.get_model('calc', 'MyStuff').objects
-    item = mystuffs.get(pk=id)
-    if item:
+    def delete(self, record_id):
+        try:
+            item = self.model.objects.get(pk=record_id)
+        except self.model.DoesNotExist:
+            return JsonResponse({"success": False, "error": "Record not found"}, status=404)
         item.delete()
         return JsonResponse({"success": True})
 
-    return JsonResponse({'success': False, 'error': 'Record not found'}, status=404)
+
+@require_POST
+def update_input(request, id):
+    return TabulatorRecords('MyInput').update(id, json.loads(request.body))
+
+
+@require_http_methods(["DELETE"])
+def delete_input(_request, id):
+    return TabulatorRecords('MyInput').delete(id)
+
+
+@require_POST
+def update_stuff(request, id):
+    return TabulatorRecords('MyStuff').update(id, json.loads(request.body))
+
+
+@require_http_methods(["DELETE"])
+def delete_stuff(_request, id):
+    return TabulatorRecords('MyStuff').delete(id)

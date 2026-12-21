@@ -18,7 +18,7 @@ from django.test import RequestFactory
 
 from calc import QIO
 from calc import views, views_step2
-from calc.views_info_meta import _step2_into_inserts
+from calc.views_info_meta import CalculatorMetadata
 from calculators.all.general.chart import pie_chart
 from qcore import QChart, Qty
 from qutil import action_spec, prefix_button_names, step2_attrs, step2_spec
@@ -51,7 +51,7 @@ def test_step2_compact_payload_keeps_qty_and_chart_data():
     chart = QChart(width=200)
     chart.save_data({"xvals": [1, 2], "yvals2d": [[3, 4]], "labels": ["s1"]}, "lines")
 
-    payload = views_step2.step2_compact_io_payload(
+    payload = views_step2.Step2Cache.compact_payload(
         "demo_func",
         {"mass": Qty("2 kg")},
         {"plot": chart, "price": Qty("12 USD")},
@@ -67,7 +67,7 @@ def test_step2_compact_payload_keeps_qty_and_chart_data():
 def test_step2_compact_payload_handles_self_referential_chart_data():
     chart = pie_chart(labels="A,B", values="2,3")["chart"]
 
-    payload = views_step2.step2_compact_io_payload(
+    payload = views_step2.Step2Cache.compact_payload(
         "cost",
         {},
         {"Chart": chart},
@@ -250,21 +250,21 @@ def test_cache_step2_input_keeps_the_cached_output():
     QIO.clear()
     QIO.setp1("cid_k", {"function": "f", "input": {"a": "old"}, "output": {"r": 1}})
 
-    views_step2.cache_step2_input("cid_k", "f", {"a": Qty("2 kg")})
+    views_step2.Step2Cache("cid_k").save_input("f", {"a": Qty("2 kg")})
     cached = QIO.getp1("cid_k")
 
     assert cached["output"] == {"r": 1}
-    assert views_step2.QBridge.source_map(cached, "input") == {"a": "2.0 kg"}
+    assert views_step2.Step2ArgumentMapper.source_map(cached, "input") == {"a": "2.0 kg"}
 
 
 def test_needs_step2_cache_only_when_an_entry_reads_the_result():
     inp = step2_spec("f", "F", spec="a", source="input")
     out = step2_spec("f", "F", spec="a")
-    assert not views_step2.needs_step2_cache({"step2": [inp]})
-    assert views_step2.needs_step2_cache({"step2": [inp, out]})
-    assert views_step2.needs_step2_cache({"step2": [], "schema": {"go": {"button": out}}})
-    assert not views_step2.needs_step2_cache({"step2": [], "schema": {"go": {"button": inp}}})
-    assert not views_step2.needs_step2_cache({"schema": {"go": {"button": action_spec("load_table")}}})
+    assert not views_step2.Step2Cache.is_required({"step2": [inp]})
+    assert views_step2.Step2Cache.is_required({"step2": [inp, out]})
+    assert views_step2.Step2Cache.is_required({"step2": [], "schema": {"go": {"button": out}}})
+    assert not views_step2.Step2Cache.is_required({"step2": [], "schema": {"go": {"button": inp}}})
+    assert not views_step2.Step2Cache.is_required({"schema": {"go": {"button": action_spec("load_table")}}})
 
 
 def test_step2_attrs_post_the_form_to_its_calculator_for_input_and_the_card_cache_for_output():
@@ -337,7 +337,7 @@ def test_step2_into_inserts_places_input_entries_and_keeps_author_inserts_intact
         step2_spec("f", "Out"),
     ]}
 
-    _step2_into_inserts(info, "host")
+    CalculatorMetadata("host")._step2_into_inserts(info)
 
     assert info["inserts"]["form_bottom"].startswith("<i>x</i><button")
     assert ">In<" in info["inserts"]["form_bottom"] and "/calc/host/?part=2" in info["inserts"]["form_bottom"]

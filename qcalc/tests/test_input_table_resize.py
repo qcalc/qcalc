@@ -17,7 +17,8 @@ from qcore.qd_df import resize_df
 from qcore.qf_qwidgets import TabulatorWidget
 from qutil import FormFlowState
 from calc import views as calc_views
-from calc import views_form_posted
+from calc import views_calculator
+from calc import views_posted_input
 
 
 # --- resize_df: pure-function regression coverage for the 0-row/0-col crash ---
@@ -153,8 +154,12 @@ def _make_view_request(monkeypatch, cmd, interactive_pref=True, interactive_info
         rendered["template"] = template_name
         return SimpleNamespace(status_code=200)
 
-    monkeypatch.setattr(calc_views, "prepare_calculator_request", fake_common)
-    monkeypatch.setattr(calc_views, "render_calculator_template", fake_render)
+    monkeypatch.setattr(
+        calc_views.CalculatorRequestProcessor,
+        "prepare",
+        lambda processor: fake_common(processor.request, **processor.route_args),
+    )
+    monkeypatch.setattr(views_calculator, "render_calculator_template", fake_render)
 
     headers = {}
     if table_cmd_header:
@@ -324,7 +329,7 @@ def test_csv_load_post_preserves_other_typed_values_and_rebuilds_the_form(monkey
         calls.append((source, delimiter, quoting))
         return loaded
 
-    monkeypatch.setattr(views_form_posted, 'csv2df', fake_csv2df)
+    monkeypatch.setattr(views_posted_input, 'csv2df', fake_csv2df)
     action = {
         'cmd': 'load_table',
         'from': 'upload_csv',
@@ -370,7 +375,7 @@ def test_csv_file_load_remembers_the_uploaded_file_after_rebuilding_the_form(mon
         parsed.append((source.read(), delimiter, quoting))
         return loaded
 
-    monkeypatch.setattr(views_form_posted, 'csv2df', fake_csv2df)
+    monkeypatch.setattr(views_posted_input, 'csv2df', fake_csv2df)
     action = {
         'cmd': 'load_table',
         'from': 'upload_csv',

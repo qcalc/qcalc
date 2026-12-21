@@ -10,20 +10,36 @@ qsett.init()
 import json
 import pandas as pd
 import pytest
+from qconst import TOK_INDEX_SEP, TOK_PART_UOM, TOK_UOM
 
-import calc.views_form_actions as vfa
+import calc.views_action_phase as vfa
 import calc.views_form_data as vfd
 from calc.mod_hookctx import HookContext
-from  calc.views_form_posted import get_quantity_unit_fields
+from calc.views_input_phase import InputPhase
 from calc.views_form_data import saved_io_response
-from calc.views_form_actions import (
-    _has_large_dataframe,
-    build_calculator_arguments,
-    execute_calculator,
-    process_form_action,
+from calc.views_action_phase import (
+    ActionPhase,
 )
 from qcore import qerror, qinfo, qwarn
 from qutil import FormFlowState, InputFormState
+
+
+def get_quantity_unit_fields(request, name):
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    return phase.get_quantity_unit_fields(name)
+
+
+def _has_large_dataframe(data_dict, max_cells):
+    return ActionPhase._has_large_dataframe(data_dict, max_cells)
+
+
+def build_calculator_arguments(request):
+    return ActionPhase(request, '', '')._build_calculator_arguments()
+
+
+def execute_calculator(request, func_id, arg_dict=None):
+    return ActionPhase(request, func_id, '')._execute_calculator(arg_dict)
 
 
 # large dataframe guard -------------------------------------------------------------------------------------------
@@ -58,17 +74,17 @@ def test_data_without_tables_is_never_large():
 def test_unit_fields_of_a_quantity_are_found_by_name():
     schema = [
         {'name': 'mass', 'type': 'float'},
-        {'name': 'mass' + vfd.TOK_UOM, 'type': 'uom'},
-        {'name': 'mass' + vfd.TOK_INDEX_SEP + '2' + vfd.TOK_PART_UOM, 'type': 'uomx'},
-        {'name': 'masses' + vfd.TOK_UOM, 'type': 'uom'},  # | other field that merely starts with the name
+        {'name': 'mass' + TOK_UOM, 'type': 'uom'},
+        {'name': 'mass' + TOK_INDEX_SEP + '2' + TOK_PART_UOM, 'type': 'uomx'},
+        {'name': 'masses' + TOK_UOM, 'type': 'uom'},  # | other field that merely starts with the name
         {'name': 'mass_other', 'type': 'text'},
     ]
     request = SimpleNamespace(input_form=InputFormState(schema=schema))
 
     names = [f['name'] for f in get_quantity_unit_fields(request, 'mass')]
 
-    assert 'mass' + vfd.TOK_UOM in names
-    assert 'mass' + vfd.TOK_INDEX_SEP + '2' + vfd.TOK_PART_UOM in names
+    assert 'mass' + TOK_UOM in names
+    assert 'mass' + TOK_INDEX_SEP + '2' + TOK_PART_UOM in names
     assert 'mass_other' not in names
     assert 'mass' not in names
 
@@ -124,7 +140,7 @@ def test_a_composite_quantity_is_joined_pair_by_pair():
 
 
 def test_list_items_are_gathered_under_the_list_name():
-    sep = vfd.TOK_INDEX_SEP
+    sep = TOK_INDEX_SEP
     data = {'items': 1, f'items{sep}2': 2, f'items{sep}3': 3, 'after': 'x'}
     s2f = [{'type': 'qlist'}, {'type': 'x'}, {'type': 'x'}, {'type': ''}]
     request = _d4f_request(data, s2f)
@@ -236,11 +252,15 @@ def _post_request(cmd='', method='POST', clean=True, data=None, info=None, **ext
     return request
 
 
+def _run_action(request, func_id='f'):
+    return ActionPhase(request, func_id, '').run()
+
+
 def test_an_invalid_post_reports_the_form_errors_and_fails():
     request = _post_request(clean=False)
     request.context['input']['form'] = _Form({'a': ['Required'], '__all__': ['Bad combination']})
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert result.startswith('Error (VLD): Input validation failed: ')
     assert 'a: Required' in result
@@ -251,7 +271,7 @@ def test_an_invalid_post_reports_the_form_errors_and_fails():
 def test_an_invalid_post_without_form_errors_gets_the_generic_message():
     request = _post_request(cmd='calculate', clean=False)
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert result == 'Error (VLD): Input validation failed. Please review the highlighted input fields.'
     assert request.fs.success is False
@@ -260,24 +280,24 @@ def test_an_invalid_post_without_form_errors_gets_the_generic_message():
 def test_a_get_without_command_does_nothing():
     request = _post_request(method='GET', clean=False)
 
-    assert process_form_action(request, 'f') == ''
+    assert _run_action(request) == ''
     assert request.fs.success is True
 
 
 def test_a_clean_post_without_command_runs_the_function(monkeypatch):
     calls = []
 
-    def fake_call(request, func_id, arg_dict):
-        calls.append((func_id, dict(arg_dict)))
+    def fake_execute(self, arg_dict):
+        calls.append((self.func_id, dict(arg_dict)))
         return arg_dict, 'RESULT'
 
-    monkeypatch.setattr(vfa, 'execute_calculator', fake_call)
+    monkeypatch.setattr(ActionPhase, '_execute_calculator', fake_execute)
     monkeypatch.setattr(vfa, 'user_name', lambda request: 'tester')
     monkeypatch.setattr(vfa, 'user_ip', lambda request: '127.0.0.1')
     request = _post_request(data={'a': 1})
     request.input_form.schema_to_function = [{'type': ''}]
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert result == 'RESULT'
     assert calls == [('f', {'a': 1})]
@@ -289,7 +309,7 @@ def test_the_related_fields_take_the_cleaned_values():
     request = _post_request(
         cmd='open_input', data={'a': 5}, info={'related': {'r': {'fields': {'a': None}}}})
 
-    process_form_action(request, 'f')
+    _run_action(request)
 
     assert request.json_doc['info']['related']['r']['fields']['a'] == 5
 
@@ -304,7 +324,7 @@ def test_the_related_fields_take_the_cleaned_values():
 def test_informational_commands_return_an_info_message(cmd, text):
     request = _post_request(cmd=cmd)
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert isinstance(result, qinfo)
     assert text in str(result)
@@ -314,20 +334,20 @@ def test_modify_returns_the_message_of_the_hook():
     message = qwarn('check the value')
     request = _post_request(cmd='modify_input', _modify_message=message)
 
-    assert process_form_action(request, 'f') is message
+    assert _run_action(request) is message
 
 
 def test_a_reload_trigger_reports_nothing():
     request = _post_request(cmd='modify_input')
     request.fs.extra = {'reload': True}
 
-    assert process_form_action(request, 'f') == ''
+    assert _run_action(request) == ''
 
 
 def test_a_post_that_is_not_clean_fails_the_request_even_for_modify():
     request = _post_request(cmd='modify_input', clean=False)
 
-    process_form_action(request, 'f')
+    _run_action(request)
 
     assert request.fs.success is False
 
@@ -340,7 +360,7 @@ def test_save_input_stores_the_input_for_download(monkeypatch):
     request.input_form.data = {'a': 1}
     request.input_form.schema_to_function = [{'type': ''}]
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert saved == {'function': 'f', 'input': {'a': 1}}
     assert isinstance(result, qinfo)
@@ -357,7 +377,7 @@ def test_saving_an_owned_variant_updates_that_variant(monkeypatch):
     request.fs.var_owner = 'tester'
     request.fs.var_title = 'My variant'
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert saved == [('f', 7, {'function': 'f', 'input': {'a': 1}, 'description': 'My variant'})]
     assert request.fs.variant == 7
@@ -382,7 +402,7 @@ def test_saving_a_shared_variant_as_another_user_creates_a_copy(monkeypatch):
     request.fs.var_title = 'Shared variant'
     request.token_state = False
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert saved == [('f', 0, {'function': 'f', 'input': {'a': 1}, 'description': 'Shared variant'})]
     assert shared == [(('f', 'shared-token'), {'check_only': False})]
@@ -407,7 +427,7 @@ def test_command_hook_receives_the_context_and_the_function_kwargs(monkeypatch):
     request.input_form.data = {'a': 1}
     request.input_form.schema_to_function = [{'type': ''}]
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert result == 'DONE'
     assert seen == [(hook_ctx, 'validate', {'a': 1})]
@@ -417,7 +437,7 @@ def test_a_missing_command_hook_is_an_error(monkeypatch):
     monkeypatch.setattr(vfa.QCals, 'func_exists', lambda name: False)
     request = _post_request(cmd='command_hook')
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert isinstance(result, qerror)
     assert 'f__command: not found' in str(result)
@@ -428,7 +448,7 @@ def test_an_exception_while_processing_becomes_an_error():
     request = _post_request(cmd='open_input')
     request.context = {}  # | no 'input' key
 
-    result = process_form_action(request, 'f')
+    result = _run_action(request)
 
     assert isinstance(result, qerror)
     assert 'Error (POSTP)' in str(result)
@@ -446,7 +466,7 @@ def _call_request(memory_allowed=True, remember=True):
 @pytest.fixture
 def func_env(monkeypatch):
     env = SimpleNamespace(executed=[], remembered=[])
-    monkeypatch.setattr(vfa, 'apply_posted_request_preferences', lambda request: None)
+    monkeypatch.setattr(vfa, 'apply_persistent_request_prefs', lambda request: None)
 
     def execute(func_id, args, timeout, pref, request):
         env.executed.append((func_id, args, timeout))

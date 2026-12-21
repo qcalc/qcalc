@@ -18,10 +18,6 @@ from qvars import qc_gpref as gs
 import platform
 import logging
 
-try:
-    from django.conf import settings
-except Exception:
-    settings = None
 
 logger = logging.getLogger(__name__)
 

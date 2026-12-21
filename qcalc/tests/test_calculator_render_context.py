@@ -7,7 +7,7 @@ import qsett
 
 qsett.init()
 
-from calc.views import prepare_calculator_render_context
+from calc.views_request import CalculatorRequestProcessor
 
 
 def _request(print_mode):
@@ -26,7 +26,7 @@ def _request(print_mode):
 def test_flat_print_mode_uses_single_column_static_contexts():
     request = _request('flat')
 
-    prepare_calculator_render_context(request)
+    CalculatorRequestProcessor(request).prepare_render_context()
 
     info = request.json_doc['info']
     assert request.context['print_mode'] == 'flat'
@@ -45,7 +45,7 @@ def test_other_print_modes_are_propagated_without_changing_layout():
     request = _request('layout')
     original_info = dict(request.json_doc['info'])
 
-    prepare_calculator_render_context(request)
+    CalculatorRequestProcessor(request).prepare_render_context()
 
     assert request.context['print_mode'] == 'layout'
     assert request.json_doc['info']['print_mode'] == 'layout'

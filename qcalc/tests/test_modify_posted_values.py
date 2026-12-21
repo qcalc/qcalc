@@ -14,15 +14,20 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 
-import calc.views_form_data as vfd
+import calc.views_posted_input as vfd
 from calc.mod_hookctx import HookContext
-from calc.views_form_data import (
-    preserve_posted_form_values,
-)
-from calc.views_form_posted import process_posted_modifications
-from calc.views_form_actions import get_action_validation_error
+from calc.views_posted_input import PostedInputProcessor
+from calc.views_action_phase import ActionPhase
 from qcore import QFile, Qty, qlist, qt, qerror, qwarn
 from qutil import FormFlowState, InputFormState
+
+
+def process_posted_modifications(request, func_id, fargs, fanns):
+    return PostedInputProcessor(request, func_id, '', {}).process_modifications(fargs, fanns)
+
+
+def preserve_posted_form_values(request, cid=''):
+    return PostedInputProcessor(request, '', cid, {}).preserve_values()
 
 
 def _fld(name, ftype, initial=None, **extra):
@@ -72,7 +77,8 @@ def _modify(monkeypatch, post, arg_name, sig_type):
     request = SimpleNamespace(method='POST', POST=data, hook_ctx=ctx,
                               fs=FormFlowState(cmd='modify_input', extra=extra))
 
-    values = process_posted_modifications(request, 'f', {arg_name: None}, {arg_name: sig_type})
+    values = PostedInputProcessor(request, 'f', '', {}).process_modifications(
+        {arg_name: None}, {arg_name: sig_type})
 
     assert len(seen) == 1
     return values[arg_name]
@@ -444,7 +450,7 @@ def test_invalid_structural_upload_is_reported_and_not_remembered():
     req.fs.success = True
 
     preserve_posted_form_values(req)
-    error = get_action_validation_error(req)
+    error = ActionPhase(req, '', '').validate()
 
     assert error == 'Error (VLD): Uploaded file validation failed: upload: This upload is rejected'
     assert req.fs.success is False

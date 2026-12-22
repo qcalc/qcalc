@@ -17,6 +17,7 @@ from qcore import (
 from qcore import to_bool
 from qvars import qc_gpref as gs
 from .mod_calculator import QDefinition
+from .qcatalog.mod_scope import CalScope
 from .mod_mfunc import execute_calculator_function
 from .qcatalog.mod_qcals import QCals
 from .quota.mod_qcalc_quota import QCalcApiQuota, ApiQuotaExceeded
@@ -54,7 +55,7 @@ def api_enabled(func_id: str) -> bool:
     flag = _api_flag_cache.get(func_id)
     if flag is None:
         try:
-            flag = bool(QCals.run_func_info(func_id, 'q').get('api'))
+            flag = bool(QCals.run_func_info(func_id, CalScope.STANDARD).get('api'))
         except Exception:
             flag = False
         _api_flag_cache[func_id] = flag
@@ -64,14 +65,14 @@ def api_enabled(func_id: str) -> bool:
 def _resolve(func_id):
     if not isinstance(func_id, str) or not api_enabled(func_id):
         raise ApiError('not_found', f"Calculator '{func_id}' not found", 404)
-    addr = QCals.addr(func_id, 'q')
+    addr = QCals.addr(func_id, CalScope.STANDARD)
     if addr is None:
         raise ApiError('not_found', f"Calculator '{func_id}' not found", 404)
     return addr
 
 
 def _summary(func_id):
-    title, desc, tags = QCals.func_title_desc_tags(func_id, 'q')
+    title, desc, tags = QCals.func_title_desc_tags(func_id, CalScope.STANDARD)
     return {'id': func_id, 'title': title, 'desc': desc, 'tags': tags}
 
 

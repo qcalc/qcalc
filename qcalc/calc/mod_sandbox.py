@@ -46,7 +46,7 @@ class CalcSandbox:
         )
 
     @classmethod
-    def exec(cls, code, scope, username='', item_id=''):
+    def exec(cls, code, operation: str, username='', item_id=''):
         gdict = {**cls.symbols, SANDBOX: True}
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", SyntaxWarning)
@@ -55,8 +55,8 @@ class CalcSandbox:
         for warning_item in caught:
             if issubclass(warning_item.category, SyntaxWarning):
                 logger.warning(
-                    "SyntaxWarning in calculator code | scope=%s user=%s item_id=%s line=%s msg=%s",
-                    scope,
+                    "SyntaxWarning in calculator code | operation=%s user=%s item_id=%s line=%s msg=%s",
+                    operation,
                     username or '',
                     item_id or '',
                     getattr(warning_item, 'lineno', '?'),

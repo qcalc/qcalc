@@ -8,6 +8,7 @@ against every applicable rule in one transaction and raises the error built by `
 """
 
 from datetime import datetime, timedelta, timezone as dt_timezone
+from enum import StrEnum
 from functools import lru_cache
 import logging
 import random
@@ -19,6 +20,14 @@ from django.utils import timezone
 from qcore import css2dict
 
 logger = logging.getLogger(__name__)
+
+
+class QuotaScope(StrEnum):
+    # Persisted in SystemKeyUsage.scope.
+    GLOBAL = 'global'
+    USER = 'user'
+    IP = 'ip'
+    KEY = 'key'
 
 
 class QuotaCounter:
@@ -50,7 +59,7 @@ class QuotaCounter:
         return limits
 
     @classmethod
-    def ensure_row(cls, provider: str, scope: str, subject: str, period: str):
+    def ensure_row(cls, provider: str, scope: QuotaScope, subject: str, period: str):
         try:
             with transaction.atomic():
                 cls.rows().get_or_create(provider=provider, scope=scope, subject=subject, period=period)
@@ -65,18 +74,18 @@ class QuotaCounter:
         return deleted
 
     @classmethod
-    def used(cls, provider: str, scope: str, subject: str, kind: str, now: datetime) -> int:
+    def used(cls, provider: str, scope: QuotaScope, subject: str, kind: str, now: datetime) -> int:
         row = cls.rows().filter(
             provider=provider, scope=scope, subject=subject, period=cls.period_key(kind, now)
         ).first()
         return row.count if row else 0
 
     @classmethod
-    def exceeded(cls, provider: str, scope: str, limit: int, kind: str, now: datetime) -> Exception:
+    def exceeded(cls, provider: str, scope: QuotaScope, limit: int, kind: str, now: datetime) -> Exception:
         raise NotImplementedError
 
     @classmethod
-    def _consume(cls, provider: str, limits: dict, subjects: dict) -> None:
+    def _consume(cls, provider: str, limits: dict, subjects: dict[QuotaScope, str]) -> None:
         """Count one use; raise ``exceeded(...)`` if any applicable limit is already reached.
 
         A rule applies when its limit is not 0 and its scope has a subject. All counters are incremented

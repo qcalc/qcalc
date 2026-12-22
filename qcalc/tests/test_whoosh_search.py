@@ -6,7 +6,7 @@ import qsett
 
 qsett.init()
 
-from calc import QSearch
+from calc import QSearch, SearchScope, search_result_nodes, QCals, PubCals, QtyCatalog
 
 
 def setup_module():
@@ -67,3 +67,19 @@ def test_search_rejects_non_positive_limit():
         assert str(error) == 'Search limit must be at least 1'
     else:
         raise AssertionError('Expected ValueError')
+
+
+def test_search_scope_filters_mixed_hits(monkeypatch):
+    from types import SimpleNamespace
+
+    for catalog, attr, ids in [(QCals, 'calc_root', ['std']), (PubCals, 'root', ['pub']),
+                               (QtyCatalog, 'root', ['unit', 'qty'])]:
+        nodes = {key: key for key in ids}
+        monkeypatch.setattr(catalog, attr, SimpleNamespace(get_node_by_id=nodes.get), raising=False)
+
+    hits = [{'id': key, 'node_type': kind} for key, kind in
+            [('std', 'c'), ('pub', 'c'), ('unit', 'u'), ('qty', 'q')]]
+    assert search_result_nodes(hits) == (['std'], ['pub'], ['unit', 'qty'])
+    assert search_result_nodes(hits, SearchScope.CALCULATORS) == (['std'], ['pub'], [])
+    assert search_result_nodes(hits, SearchScope.UNITS_AND_QUANTITIES) == ([], [], ['unit', 'qty'])
+    assert search_result_nodes(hits, SearchScope.NONE) == ([], [], [])

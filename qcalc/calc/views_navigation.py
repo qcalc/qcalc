@@ -11,6 +11,7 @@ from qutil import HtmxHttpRequest
 import qutil as ut
 
 from .qcatalog.mod_qcals import QCals
+from .qcatalog.mod_scope import SearchScope
 from .views_calculator import calculator_form_view
 
 
@@ -46,9 +47,9 @@ class CalculatorNavigation:
 
     def seek_cal_help(self, sfname, part='1'):
         pattern = sfname if '*' in sfname else f'*{sfname}*'
-        return self.seek_help(pattern, scope='c', idonly=True, part=part)
+        return self.seek_help(pattern, scope=SearchScope.CALCULATORS, idonly=True, part=part)
 
-    def seek_help(self, sname, scope='cx', idonly=False, part='1'):
+    def seek_help(self, sname, scope: SearchScope = SearchScope.ALL, idonly=False, part='1'):
         self.request.GET = self.request.GET.copy()
         self.request.GET['part'] = part
         self.request.GET['q'] = sname

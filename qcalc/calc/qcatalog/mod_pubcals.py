@@ -7,6 +7,7 @@ import threading
 import qconst
 from qutil import TreeNode, create_category_node, fid2owner
 from ..mod_cache import QMyCal
+from .mod_scope import CalScope
 from .mod_catalog_build import CatalogBuilder
 from ..mod_redis import redis_publish_action
 from ..mod_sandbox import CalcSandbox
@@ -63,7 +64,7 @@ class PubCals:
     def update_cal(cls, cal_id, cal_owner, code) -> bool:
         local_dict = CalcSandbox.exec(
             code,
-            scope='update-public-cal',
+            operation='update-public-cal',
             username=cal_owner,
             item_id=cal_id,
         )
@@ -131,7 +132,7 @@ class PubCals:
     @classmethod
     def build_catalog(cls):
         TreeNode.setup(qconst.admin_name, qconst.demo_name, qconst.personal_name)
-        CatalogBuilder.populate(cls.root, cls.ctg_dict, cls.cal_dict, _qcals().func_title_desc_tags, 'p')
+        CatalogBuilder.populate(cls.root, cls.ctg_dict, cls.cal_dict, _qcals().func_title_desc_tags, CalScope.PUBLIC)
         cls.root.update_all_descendant_leafs_count()
         cls.root.sort_by()
         _qcals().bump_catalog_version()
@@ -144,7 +145,7 @@ class PubCals:
             toret = bool(owner_node)
             if not owner_node: return toret
             try:
-                CatalogBuilder.upsert_leaf(owner_node, calc_id, _qcals().func_title_desc_tags, 'p')
+                CatalogBuilder.upsert_leaf(owner_node, calc_id, _qcals().func_title_desc_tags, CalScope.PUBLIC)
                 owner_node.count_descendant_leafs()
             except Exception as e:
                 logger.error(f'>>> AFP: {calc_id} could not be added, {str(e)}')

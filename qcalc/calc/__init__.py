@@ -8,6 +8,7 @@ from .mod_init import *
 # mfunc
 from .mod_openai import *
 from .qcatalog.mod_qcals import QCals
+from .qcatalog.mod_scope import SearchScope
 from .qcatalog.mod_pubcals import PubCals
 from .mod_sandbox import CalcSandbox
 from .qcatalog.mod_qty_catalog import QtyCatalog

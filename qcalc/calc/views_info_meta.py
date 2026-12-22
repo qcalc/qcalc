@@ -6,6 +6,7 @@ import qutil as ut
 from qvars import qfunc_dict_layout
 
 from .mod_cutil import get_help_path
+from .qcatalog.mod_scope import CalScope
 from .mod_layout_dynamic import has_dynamic_layout
 from .mod_prefs import declared_prefs
 from .qcatalog.mod_qcals import QCals
@@ -71,7 +72,7 @@ def normalize_layout_blocks(blocks, spec_source):
 class CalculatorMetadata:
     """Build a fresh metadata document for one calculator."""
 
-    def __init__(self, func_id, scope='qpots'):
+    def __init__(self, func_id, scope: CalScope = CalScope.ALL):
         self.func_id = func_id
         self.scope = scope
 
@@ -219,5 +220,5 @@ class CalculatorMetadata:
         info['proper'] = ut.css2proper_dict(info['proper'])
 
 
-def read_calculator_metadata(func_id, scope='qpots'):
+def read_calculator_metadata(func_id, scope: CalScope = CalScope.ALL):
     return CalculatorMetadata(func_id, scope).build()

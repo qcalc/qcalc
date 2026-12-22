@@ -16,7 +16,7 @@ import logging
 from django.conf import settings
 from django.utils import timezone
 from qutil import user_ip
-from .mod_quota import QuotaCounter
+from .mod_quota import QuotaCounter, QuotaScope
 
 logger = logging.getLogger(__name__)
 
@@ -30,21 +30,21 @@ PROVIDERS = {
 }
 
 QUOTA_RULES = (  # (limit key, scope, period kind); fixed order keeps row locking consistent
-    ('global_month', 'global', 'month'),
-    ('global_day', 'global', 'day'),
-    ('ip_day', 'ip', 'day'),
-    ('user_day', 'user', 'day'),
+    ('global_month', QuotaScope.GLOBAL, 'month'),
+    ('global_day', QuotaScope.GLOBAL, 'day'),
+    ('ip_day', QuotaScope.IP, 'day'),
+    ('user_day', QuotaScope.USER, 'day'),
 )
 
 
 class QuotaExceeded(Exception):
-    def __init__(self, provider: str, scope: str, limit: int, period_kind: str):
+    def __init__(self, provider: str, scope: QuotaScope, limit: int, period_kind: str):
         self.provider = provider
         self.scope = scope
         self.limit = limit
         self.period_kind = period_kind
         period = QuotaCounter.PERIOD_LABEL[period_kind]
-        if scope == 'global':
+        if scope == QuotaScope.GLOBAL:
             message = (f'The shared {provider} key has reached its {period} limit. '
                        'Please try again later or add your own API key in Preferences.')
         else:
@@ -84,16 +84,16 @@ class ProviderApiQuota(QuotaCounter):
         return str(addr)
 
     @classmethod
-    def subjects(cls, user, ip: str) -> dict:
-        subjects = {'global': ''}
+    def subjects(cls, user, ip: str) -> dict[QuotaScope, str]:
+        subjects = {QuotaScope.GLOBAL: ''}
         if ip:
-            subjects['ip'] = cls.normalize_ip(ip)
+            subjects[QuotaScope.IP] = cls.normalize_ip(ip)
         if user is not None and getattr(user, 'is_authenticated', False):
-            subjects['user'] = str(user.pk)
+            subjects[QuotaScope.USER] = str(user.pk)
         return subjects
 
     @classmethod
-    def exceeded(cls, provider: str, scope: str, limit: int, kind: str, now: datetime) -> QuotaExceeded:
+    def exceeded(cls, provider: str, scope: QuotaScope, limit: int, kind: str, now: datetime) -> QuotaExceeded:
         return QuotaExceeded(provider, scope, limit, kind)
 
     @classmethod
@@ -101,7 +101,7 @@ class ProviderApiQuota(QuotaCounter):
         """Count one use of the system key; raise QuotaExceeded if any applicable limit is already reached."""
         limits = cls.limits(provider)
         subjects = cls.subjects(user, user_ip() if ip is None else ip)
-        if 'ip' not in subjects and limits.get('ip_day'):
+        if QuotaScope.IP not in subjects and limits.get('ip_day'):
             logger.warning('No client IP available: ip_day limit of the %s key is not applied', provider)
         cls._consume(provider, limits, subjects)
 

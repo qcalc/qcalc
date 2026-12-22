@@ -8,6 +8,7 @@ from django.http import HttpResponse, JsonResponse
 from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 from .qcatalog.mod_qcals import QCals
+from .qcatalog.mod_scope import SearchScope
 from .qcatalog.mod_ucals import get_uc_list
 from .mod_cutil import get_help_path
 from .views_request import CalculatorRequestProcessor
@@ -203,7 +204,7 @@ def seek_cal_help(request, sfname, part="1"):
     return CalculatorNavigation(request).seek_cal_help(sfname, part)
 
 
-def seek_help(request, sname, scope='cx', idonly=False, part="1"):
+def seek_help(request, sname, scope: SearchScope = SearchScope.ALL, idonly=False, part="1"):
     return CalculatorNavigation(request).seek_help(sname, scope, idonly, part)
 
 

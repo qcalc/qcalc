@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from qcore import qchat, qhtml, qinfo, qtexta
 from qcore.mod_fields import ai_prompt_field
+from calc.qcatalog.mod_scope import CalScope
 from calc import QCals, ask_gpt, create_openai_chat_completion
 from calc.mod_cache import QOpenAIChat
 from qutil import (
@@ -141,7 +142,7 @@ def _parse_calculator_calls(content, calculator_names, max_count):
 
 def _calculator_call_link(call):
     name = call.func.id
-    parameters = inspect.signature(QCals.addr(name, scope='q')).parameters
+    parameters = inspect.signature(QCals.addr(name, scope=CalScope.STANDARD)).parameters
     arguments = list(zip(parameters, call.args))
     arguments += [(kw.arg, kw.value) for kw in call.keywords if kw.arg]
     values = []

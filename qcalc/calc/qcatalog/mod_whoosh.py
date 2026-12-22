@@ -10,6 +10,7 @@ import re
 import uuid
 from django.conf import settings
 from .mod_qcals import QCals
+from .mod_scope import SearchScope
 from .mod_pubcals import PubCals
 from .mod_qty_catalog import QtyCatalog
 from whoosh.qparser import QueryParser, FuzzyTermPlugin, DisMaxParser, QueryParserError
@@ -174,21 +175,24 @@ class QSearch:
         return results_list, results
 
 
-def search_result_nodes(results, scope='cx'):
+def search_result_nodes(results, scope: SearchScope = SearchScope.ALL):
     calc_nodes = []
     pcalc_nodes = []
     unit_nodes = []
+    allowed = scope.node_types
     for result in results:
         id_ = result['id']
         node_type = result['node_type']
-        if node_type == 'c' and 'c' in scope:
+        if node_type not in allowed:
+            continue
+        if node_type == 'c':
             node = QCals.calc_root.get_node_by_id(id_)
             if node:
                 calc_nodes.append(node)
             else:
                 node = PubCals.root.get_node_by_id(id_)
                 if node: pcalc_nodes.append(node)
-        elif 'x' in scope:  # 'u', 'q'
+        else:
             node = QtyCatalog.root.get_node_by_id(id_)
             unit_nodes.append(node)
     return calc_nodes, pcalc_nodes, unit_nodes

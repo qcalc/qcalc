@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from enum import StrEnum
+
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.apps import apps
@@ -9,6 +11,13 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.http import require_http_methods
 from qutil import is_loggedin, fid2owner, user_name
 from django.views.decorators.cache import never_cache
+
+
+class TabulatorScope(StrEnum):
+    EXAMPLES = 'examples'
+    VARIANTS = 'variants'
+    UPDATE = 'update'
+    MYCAL = 'mycal'
 
 
 @never_cache
@@ -41,19 +50,19 @@ def get_input_data(request, scope, item_id, jresp=True):  # used in input_tabula
     myinputs = apps.get_model('calc', 'MyInput').objects
     item_data = []
     items = []
-    if scope == 'examples':
+    if scope == TabulatorScope.EXAMPLES:
         # | Apply explicit ordering to avoid Paginator warning
         if item_id == '-all-':
             items = myinputs.filter(object_id='input', is_example=True).order_by('id')
         else:
             items = myinputs.filter(object_id='input', item_id=item_id, is_example=True).order_by('id')
-    elif scope == 'variants' and is_loggedin(request):
+    elif scope == TabulatorScope.VARIANTS and is_loggedin(request):
         if item_id == '-all-':
             items = myinputs.filter(user=request.user, object_id='input', is_example=False).order_by('id')
         else:
             items = myinputs.filter(user=request.user, object_id='input', item_id=item_id,
                                     is_example=False).order_by('id')
-    elif scope == 'update' and is_loggedin(request):
+    elif scope == TabulatorScope.UPDATE and is_loggedin(request):
         if item_id == '-all-':
             items = myinputs.filter(user=request.user, object_id='input').order_by('id')
         else:
@@ -89,7 +98,7 @@ def get_stuff_data(request, scope, item_id, jresp=True):  # used in stuff_tabula
 
     # Apply explicit ordering to avoid Paginator warning
     item_data = []
-    if scope == 'mycal' and is_loggedin(request):
+    if scope == TabulatorScope.MYCAL and is_loggedin(request):
         user = request.user
 
         if item_id == '-all-':

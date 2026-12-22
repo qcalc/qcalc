@@ -6,6 +6,7 @@ import re
 
 import pandas as pd
 
+from calc.qcatalog.mod_scope import CalScope
 from calc import QCals, mod_optima_tables
 from qcore import QTable, qchar, qcode, qerror, qhtml, qtable, qtexta, qtext, qwarn
 from qutil import md2html
@@ -22,10 +23,10 @@ def _table_helpers():
 
 def _source_of_standard_calculator(cal_name):
     """Module source and function name of a standard (non-user) calculator."""
-    func_id = QCals.quick_find_func(cal_name, scope='q')
+    func_id = QCals.quick_find_func(cal_name, scope=CalScope.STANDARD)
     if not isinstance(func_id, str):
         raise ValueError(f"Calculator '{cal_name}' was not found among standard calculators")
-    func = QCals.addr(func_id, 'q')
+    func = QCals.addr(func_id, CalScope.STANDARD)
     module = inspect.getmodule(func)
     if func is None or module is None or not module.__name__.startswith(STANDARD_CAL_MODULE):
         raise ValueError(f"Source of '{cal_name}' is not available, paste its code instead")

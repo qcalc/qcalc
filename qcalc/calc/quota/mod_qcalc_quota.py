@@ -12,13 +12,13 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.utils import timezone
-from .mod_quota import QuotaCounter
+from .mod_quota import QuotaCounter, QuotaScope
 
-_SCOPE_LABEL = {'global': 'The API', 'user': 'Your account', 'key': 'This API key'}
+_SCOPE_LABEL = {QuotaScope.GLOBAL: 'The API', QuotaScope.USER: 'Your account', QuotaScope.KEY: 'This API key'}
 
 
 class ApiQuotaExceeded(Exception):
-    def __init__(self, scope: str, limit: int, period_kind: str, retry_after: int):
+    def __init__(self, scope: QuotaScope, limit: int, period_kind: str, retry_after: int):
         self.scope = scope
         self.limit = limit
         self.period_kind = period_kind
@@ -33,11 +33,11 @@ class QCalcApiQuota(QuotaCounter):
     PROVIDER = 'qcalc'
     DEFAULT_LIMITS = {'key_day': 500, 'key_month': 10000, 'user_day': 1000, 'global_day': 0, 'global_month': 0}
     RULES = (
-        ('global_month', 'global', 'month'),
-        ('global_day', 'global', 'day'),
-        ('user_day', 'user', 'day'),
-        ('key_month', 'key', 'month'),
-        ('key_day', 'key', 'day'),
+        ('global_month', QuotaScope.GLOBAL, 'month'),
+        ('global_day', QuotaScope.GLOBAL, 'day'),
+        ('user_day', QuotaScope.USER, 'day'),
+        ('key_month', QuotaScope.KEY, 'month'),
+        ('key_day', QuotaScope.KEY, 'day'),
     )
 
     @classmethod
@@ -55,11 +55,11 @@ class QCalcApiQuota(QuotaCounter):
         return int((end - now).total_seconds())
 
     @staticmethod
-    def subjects(api_key) -> dict:
-        return {'global': '', 'user': str(api_key.user_id), 'key': str(api_key.pk)}
+    def subjects(api_key) -> dict[QuotaScope, str]:
+        return {QuotaScope.GLOBAL: '', QuotaScope.USER: str(api_key.user_id), QuotaScope.KEY: str(api_key.pk)}
 
     @classmethod
-    def exceeded(cls, provider: str, scope: str, limit: int, kind: str, now: datetime) -> ApiQuotaExceeded:
+    def exceeded(cls, provider: str, scope: QuotaScope, limit: int, kind: str, now: datetime) -> ApiQuotaExceeded:
         return ApiQuotaExceeded(scope, limit, kind, cls.seconds_until_reset(kind, now))
 
     @classmethod
@@ -74,7 +74,7 @@ class QCalcApiQuota(QuotaCounter):
         ids = [str(pk) for pk in api_key_ids]
         usage = {pk: {'day': 0, 'month': 0} for pk in ids}
         periods = {cls.period_key('day', now): 'day', cls.period_key('month', now): 'month'}
-        rows = cls.rows().filter(provider=cls.PROVIDER, scope='key', subject__in=ids, period__in=list(periods))
+        rows = cls.rows().filter(provider=cls.PROVIDER, scope=QuotaScope.KEY, subject__in=ids, period__in=list(periods))
         for row in rows:
             usage[row.subject][periods[row.period]] = row.count
         return usage

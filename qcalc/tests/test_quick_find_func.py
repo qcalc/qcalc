@@ -8,6 +8,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 import pytest
 
 from calc import QCals
+from calc.qcatalog.mod_scope import CalScope
 from calc.qcatalog import mod_qcals, mod_ucals
 from qutil import create_category_node, TreeNode
 
@@ -87,3 +88,25 @@ def test_personal_search_finds_own_calculators_ignoring_case(monkeypatch):
     assert [n.id for n in mod_ucals.search_personal_nodes('*ADDLEN*')] == ['addlen-user', 'Addlen2-user']
     assert [n.id for n in mod_ucals.search_personal_nodes('*user*')] == ['addlen-user', 'Addlen2-user', 'bmi-user']
     assert mod_ucals.search_personal_nodes('*nothing*') == []
+
+
+def test_quick_find_respects_scope(user_lists, monkeypatch):
+    user_lists(uc=['mine-user'], sc=['shared-bob'])
+    monkeypatch.setattr(mod_qcals.PubCals, 'cal_list', ['published'])
+    for query, source in [('mine-user', CalScope.OWN), ('shared-bob', CalScope.SHARED),
+                          ('published', CalScope.PUBLIC)]:
+        assert QCals.quick_find_func(query, source) == query
+        assert QCals.quick_find_func(query, CalScope.ALL & ~source) is None
+
+
+def test_public_lookup_with_request(monkeypatch):
+    from types import SimpleNamespace
+
+    request = SimpleNamespace(ufunc_dict={})
+    monkeypatch.setattr(mod_qcals.QThread, 'get_req', lambda: request)
+    monkeypatch.setattr(QCals, 'qfunc_dict', {}, raising=False)
+    monkeypatch.setattr(mod_qcals.PubCals, 'func_dict', {'published': abs})
+    assert QCals.func_exists('published')
+    assert not QCals.func_exists('published', CalScope.OWN)
+    assert QCals.addr('published', CalScope.STANDARD | CalScope.PUBLIC) is abs
+    assert QCals.addr('published', CalScope.NONE) is None

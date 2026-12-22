@@ -6,6 +6,7 @@ import openai
 from types import SimpleNamespace
 from typing import Any
 from .qcatalog.mod_qcals import QCals
+from .qcatalog.mod_scope import CalScope
 from qcore import _base_categ_s2d, _base_categories, UnitRegistry
 import inspect
 import qconst
@@ -136,11 +137,11 @@ def get_code(func_id: str = 'gold', show_meta=False, as_html=True):
         if show_meta:
             for meta in qconst.KNOWN_METAS:
                 meta_func_id = f'{func_id}{meta}'
-                if QCals.func_exists(meta_func_id, scope='q'):
-                    meta_callback_meta = QCals.addr(meta_func_id, scope='q')
+                if QCals.func_exists(meta_func_id, scope=CalScope.STANDARD):
+                    meta_callback_meta = QCals.addr(meta_func_id, scope=CalScope.STANDARD)
                     source_blocks.append(inspect.getsource(meta_callback_meta))
         try:
-            fn = QCals.addr(func_id, scope='q')
+            fn = QCals.addr(func_id, scope=CalScope.STANDARD)
             if fn:
                 source_blocks.append(inspect.getsource(fn))
             else:

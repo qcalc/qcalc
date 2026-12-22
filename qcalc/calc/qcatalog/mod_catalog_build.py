@@ -16,6 +16,7 @@ from qcore import registered
 from qutil import TreeNode, joinx, names2fid
 from qvars import qfunc_categ_info
 from ..mod_sandbox import CalcSandbox
+from .mod_scope import CalScope
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +72,7 @@ class CatalogBuilder:
         searchpath(package_name)
 
     @classmethod
-    def scan_cals(cls, sources, scope, label, func_dict, c_dict, ctg_dict):
+    def scan_cals(cls, sources, operation: str, label, func_dict, c_dict, ctg_dict):
         """Run user calculator code from MyStuff records and collect its functions.
 
         sources yields (package_name, catalog_name, record); record may be None when the code is missing.
@@ -83,7 +84,7 @@ class CatalogBuilder:
             try:
                 local_dict = CalcSandbox.exec(
                     record.item,
-                    scope=scope,
+                    operation=operation,
                     username=record.user.username,
                     item_id=record.item_id,
                 )
@@ -154,7 +155,7 @@ class CatalogBuilder:
         cls.prune_folders(parent)
 
     @classmethod
-    def upsert_leaf(cls, root, func_id, title_fn, scope, uname='', sub_type=''):
+    def upsert_leaf(cls, root, func_id, title_fn, scope: CalScope, uname='', sub_type=''):
         """Add the calculator leaf under root (or its folder), or refresh its title, desc and tags if it exists.
 
         title_fn(func_id, scope=) returns (title, desc, tags) plus, optionally, the normalized user folder path.
@@ -182,7 +183,7 @@ class CatalogBuilder:
         return func_node
 
     @classmethod
-    def populate(cls, root, ctg_dict, c_dict, title_fn, scope, uname=None, sub_type='', flat_ctg=None, on_leaf=None):
+    def populate(cls, root, ctg_dict, c_dict, title_fn, scope: CalScope, uname=None, sub_type='', flat_ctg=None, on_leaf=None):
         """Add category and calculator leaf nodes under root.
 
         title_fn(func_id, scope=) returns (title, desc, tags) plus, optionally, the normalized user folder path to

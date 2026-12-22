@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from ..mod_cache import QMeta, QMyCal, QFav, QMem, QCache
+from .mod_scope import CalScope
 from .mod_qcals import QCals
 from .mod_pubcals import PubCals
 from .mod_catalog_build import CatalogBuilder, FOLDER_ID_PREFIX
@@ -180,7 +181,7 @@ class UCals:
             raise Exception(f"Error (SUC): '{cal_name}' differs only by case from your calculator '{clash}'")
         CalcSandbox.exec(
             code,
-            scope='edit-mycal',
+            operation='edit-mycal',
             username=self.cal_owner,
             item_id=cal_id,
         )
@@ -210,7 +211,7 @@ class UCals:
         ctg_node_id = "created"
         with _edit_tree('uc_tree', ctg_node_id, ctg_node_id, self.cal_owner) as ctg_node:
             try:
-                leaf = CatalogBuilder.upsert_leaf(ctg_node, cal_id, QCals.func_title_desc_tags_folder, 'o',
+                leaf = CatalogBuilder.upsert_leaf(ctg_node, cal_id, QCals.func_title_desc_tags_folder, CalScope.OWN,
                                                   self.cal_owner, 'e')
                 if leaf.parent.id.startswith(FOLDER_ID_PREFIX):
                     results.append(f"Folder: {path_title(leaf.parent.id[len(FOLDER_ID_PREFIX):])}")
@@ -246,7 +247,7 @@ class UCals:
         uname = user_name(request)
         created_node = create_category_node("created", "created", "Created by Me", uname)
         self.calc_root.add_child(created_node)
-        CatalogBuilder.populate(created_node, self.uctg_dict, self.uc_dict, QCals.func_title_desc_tags_folder, 'o',
+        CatalogBuilder.populate(created_node, self.uctg_dict, self.uc_dict, QCals.func_title_desc_tags_folder, CalScope.OWN,
                                 uname=uname, sub_type='e', flat_ctg=self.cal_owner)
 
         created_node.update_all_descendant_leafs_count()
@@ -288,7 +289,7 @@ class UCals:
         uname = user_name(request)
         shared_node = create_category_node("shared", "shared", "Shared with Me", uname)
         self.calc_root.add_child(shared_node)
-        CatalogBuilder.populate(shared_node, self.sctg_dict, self.sc_dict, QCals.func_title_desc_tags, 's',
+        CatalogBuilder.populate(shared_node, self.sctg_dict, self.sc_dict, QCals.func_title_desc_tags, CalScope.SHARED,
                                 uname=uname, flat_ctg=self.cal_owner)
 
         shared_node.update_all_descendant_leafs_count()
@@ -315,7 +316,7 @@ def register_shared_cal(func_id, token):
     with _edit_tree('sc_tree', 'shared', 'Shared with Me', uname) as ctg_node:
         try:
             # | registering again must not add a duplicate node
-            CatalogBuilder.upsert_leaf(ctg_node, cal_id, QCals.func_title_desc_tags, 'qpots', uname)
+            CatalogBuilder.upsert_leaf(ctg_node, cal_id, QCals.func_title_desc_tags, CalScope.ALL, uname)
         except Exception as e:
             logger.error(f">>> RSC: {e}")
 

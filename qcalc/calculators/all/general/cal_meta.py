@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from calc.mod_mfunc import func_meta
+from calc.qcatalog.mod_scope import CalScope
 from calc import QCals
 from qcore import qhtml, QScreen, qpretty_json
 from calc import get_code
@@ -29,7 +30,7 @@ def meta__info():
 
 
 def meta(func_id: str = 'gold'):
-    func_addr = QCals.addr(func_id, 'qop')
+    func_addr = QCals.addr(func_id, CalScope.STANDARD | CalScope.PUBLIC | CalScope.OWN)
 
     if func_addr:
         fargs, fanns, finfs = func_meta(func_addr, func_id)

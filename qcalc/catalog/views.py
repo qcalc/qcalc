@@ -5,7 +5,7 @@ from django.shortcuts import render
 from django.views.decorators.cache import cache_control
 from qutil import HtmxHttpRequest, initialize_qcalc_request, not_found, show_toast
 import qutil as ut
-from calc import QSearch, search_result_nodes
+from calc import QSearch, SearchScope, search_result_nodes
 from django.utils.safestring import mark_safe
 from calc import QCals, QtyCatalog, PubCals, UCals, QFav, get_help_path, QInput
 
@@ -194,18 +194,18 @@ def qty_dir(request: HtmxHttpRequest, **kwargs):
     return ut.get_page(request, 'gen-catalog-qty.html', context, scat)
 
 
-def search_catalog(request: HtmxHttpRequest, scope='cx', idonly=False):
+def search_catalog(request: HtmxHttpRequest, scope: SearchScope = SearchScope.ALL, idonly=False):
     sterm = request.GET.get('q', 'help').strip()
     # sterm = sterm if len(sterm) > 1 else 'help'
     template = 'gen-catalog-search.html'
     initialize_qcalc_request(request)
-    results = QSearch.perform_search(sterm, idonly)
+    results = QSearch.perform_search(sterm, idonly, node_types=scope.node_types) if scope else []
     calc_nodes, pcalc_nodes, unit_nodes = search_result_nodes(results, scope)
     if not (calc_nodes or pcalc_nodes or unit_nodes):
         return show_toast(request, "Catalog search", f"Nothing found for the term {sterm}")
     context = {
         "calc_data": calc_nodes,
-        "ucalc_data": search_personal_nodes(sterm) if idonly else [],  # | id search, i.e. add calculator
+        "ucalc_data": search_personal_nodes(sterm) if idonly and SearchScope.CALCULATORS in scope else [],
         "pcalc_data": pcalc_nodes,
         "category": {'title': ''},
         "cat": 'calc',

@@ -365,7 +365,7 @@ def validate_calculator_stages(user_code):
     try:
         local_dict = CalcSandbox.exec(
             user_code,
-            scope='validate-mycal',
+            operation='validate-mycal',
             item_id=calculator_name,
         )
     except (ImportError, UnsafeCodeError) as error:

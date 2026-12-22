@@ -6,6 +6,7 @@ from qutil import variable_to_title, TreeNode, \
 from qvars import qc_gpref as gs, qfunc_info
 import bisect
 from ..mod_cache import QMeta, QMyCal
+from .mod_scope import CalScope
 from ..mod_sandbox import CalcSandbox
 from .mod_catalog_build import CatalogBuilder
 from .mod_pubcals import PubCals
@@ -36,35 +37,33 @@ class QCals:
         cls.catalog_version += 1
 
     @classmethod
-    def func_exists(cls, func_id, scope='qpots'):
+    def func_exists(cls, func_id, scope: CalScope = CalScope.ALL):
         request = QThread.get_req()
-        if func_id in cls.qfunc_dict and 'q' in scope:
+        if CalScope.STANDARD in scope and func_id in cls.qfunc_dict:
             return True
-        elif request and 'o' in scope:  # request is None when creating catalog
-            return func_id in request.ufunc_dict
-        elif 'p' in scope:
-            return func_id in PubCals.func_dict
-        else:
-            return False
+        if CalScope.PUBLIC in scope and func_id in PubCals.func_dict:
+            return True
+        # Request-local functions share one registry; do not load code for an existence check.
+        return bool(request and scope & (CalScope.OWN | CalScope.TOKEN | CalScope.SHARED)
+                    and func_id in request.ufunc_dict)
 
     @classmethod
-    def addr(cls, func_id, scope='qpots'):
-        # q=qcalc, p=public, o=owncal, t=token, s=shared (qpots)
+    def addr(cls, func_id, scope: CalScope = CalScope.ALL):
         request = QThread.get_req()  # request is None when creating catalog
         faddr = None
         if request: request.is_public = True
 
-        if 'q' in scope:  # | qcalc standard functions (q)
+        if CalScope.STANDARD in scope:  # | qcalc standard functions (q)
             faddr = cls.qfunc_dict.get(func_id, None)
             if faddr:
                 return faddr
 
-        if not faddr and 'p' in scope:  # | public functions by self and others (p)
+        if not faddr and CalScope.PUBLIC in scope:  # | public functions by self and others (p)
             faddr = PubCals.addr(func_id)
             if faddr:
                 return faddr
 
-        if not faddr and request and 'o' in scope:  # | own functions (o)
+        if not faddr and request and CalScope.OWN in scope:  # | own functions (o)
             if func_id not in request.ufunc_dict:
                 cal_id = func_id.split('__')[0]
                 _ = cls._load_cal(request, cal_id, QMyCal.getp1(cal_id, ''),
@@ -76,7 +75,7 @@ class QCals:
                 request.is_public = False
                 return faddr
 
-        if not faddr and request and request.token and 't' in scope:  # | shared functions by others with token (t)
+        if not faddr and request and CalScope.TOKEN in scope and request.token:  # | shared functions by others with token (t)
             # logger.debug('~token', request.token)
             if func_id not in request.ufunc_dict:
                 cal_id, cal_name, owner = fid2owner(func_id)
@@ -89,7 +88,7 @@ class QCals:
                 request.is_public = False
                 return faddr
 
-        if not faddr and request and 's' in scope:  # | shared functions by others (s)
+        if not faddr and request and CalScope.SHARED in scope:  # | shared functions by others (s)
             cal_id, cal_name, cal_owner = fid2owner(func_id)
             cur_user = user_name(request)
             if cal_owner != '':  # and request.variant >= 0:  # | shared functions 0=w/o token, >0=curuser's variant
@@ -106,7 +105,7 @@ class QCals:
         return faddr
 
     @classmethod
-    def quick_find_func(cls, sfname_part, scope='qpots'):
+    def quick_find_func(cls, sfname_part, scope: CalScope = CalScope.ALL):
         request = QThread.get_req()
 
         def find_in_list(item_list, part):
@@ -130,26 +129,26 @@ class QCals:
 
         if sfname_part.endswith('.'):
             sfname_part = sfname_part[:-1]
-        elif 'q' in scope:
+        elif CalScope.STANDARD in scope:
             result = find_in_list(cls.qc_list, sfname_part)
             if result != 0:
                 return None if result == 2 else result
 
         # not found in qcalc list, so search ucal list
-        if request and 'o' in scope:
+        if request and CalScope.OWN in scope:
             uc_list = QMeta.getp1('uc_list', [])
             result = find_in_list(uc_list, sfname_part)
             if result != 0:
                 return None if result == 2 else result
 
         # not found in qcalc and ucal list, so search scal list
-        if request:
+        if request and CalScope.SHARED in scope:
             sc_list = QMeta.getp1('sc_list', [])
             result = find_in_list(sc_list, sfname_part)
             if result != 0:
                 return None if result == 2 else result
 
-        if request:
+        if request and CalScope.PUBLIC in scope:
             result = find_in_list(PubCals.cal_list, sfname_part)
             if result != 0:
                 return None if result == 2 else result
@@ -157,10 +156,10 @@ class QCals:
         return None
 
     @classmethod
-    def _load_cal(cls, request, cal_id, code, scope, owner, package_name) -> bool:
+    def _load_cal(cls, request, cal_id, code, operation: str, owner, package_name) -> bool:
         if not code:
             return False
-        local_dict = CalcSandbox.exec(code, scope=scope, username=owner, item_id=cal_id)
+        local_dict = CalcSandbox.exec(code, operation=operation, username=owner, item_id=cal_id)
         CatalogBuilder.build_func_dict(local_dict.items(), owner, package_name, request.ufunc_dict)
         return True
 
@@ -199,7 +198,7 @@ class QCals:
             if 'A' not in func_node.flags and 'D' not in func_node.flags:
                 cls.qc_user_list.append(func_node.id)
 
-        CatalogBuilder.populate(cls.calc_root, cls.qctg_dict, cls.qc_dict, cls.func_title_desc_tags, 'q',
+        CatalogBuilder.populate(cls.calc_root, cls.qctg_dict, cls.qc_dict, cls.func_title_desc_tags, CalScope.STANDARD,
                                 on_leaf=classify)
         cls.qc_admin_list.sort()
         cls.qc_demo_list.sort()
@@ -213,11 +212,11 @@ class QCals:
         CalcSandbox.build_symbols(cls.qfunc_dict, set(cls.qc_admin_list).union(cls.qc_demo_list))
 
     @classmethod
-    def func_title_desc_tags(cls, sfunc, scope='qpots'):
+    def func_title_desc_tags(cls, sfunc, scope: CalScope = CalScope.ALL):
         return cls.func_title_desc_tags_folder(sfunc, scope)[:3]
 
     @classmethod
-    def func_title_desc_tags_folder(cls, sfunc, scope='qpots'):
+    def func_title_desc_tags_folder(cls, sfunc, scope: CalScope = CalScope.ALL):
         """Title, description, tags and the normalized user folder path ('' for the catalog root) from one __info()."""
         func_info = cls.run_func_info(sfunc, scope)
         if 'title' in func_info:
@@ -234,7 +233,7 @@ class QCals:
         return title, desc, tags, CatalogBuilder.normalize_folder(func_info.get('folder'))
 
     @classmethod
-    def run_func_info(cls, func_id, scope='qpots'):
+    def run_func_info(cls, func_id, scope: CalScope = CalScope.ALL):
         try:
             fninfo = cls.addr(func_id + "__info", scope)
             func_info_from_func_def = fninfo()

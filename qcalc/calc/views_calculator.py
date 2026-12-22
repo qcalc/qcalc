@@ -5,6 +5,7 @@
 import time
 import traceback
 from django.shortcuts import render
+from qutil.mod_commands import CalcCommand, STRUCTURAL_COMMANDS
 from qutil import HtmxHttpRequest
 import qutil as ut
 
@@ -28,14 +29,11 @@ def calculator_form_view(request: HtmxHttpRequest, **dictf):
 
     try:
         CalculatorRequestProcessor(request, dictf).prepare()
-        if request.fs.cmd == 'run_step':
+        if request.fs.cmd == CalcCommand.RUN_STEP:
             return Step2Processor(request, calculator_form_view).from_form()
 
         structural = (
-            request.fs.cmd in {
-            'load_input', 'load_table', 'resize_table', 'edit_table',
-            'display_table', 'modify_input',
-        }
+            request.fs.cmd in STRUCTURAL_COMMANDS
             or request.headers.get('X-QCalc-Structural-Cmd') == '1'
             or request.POST.get('qcalc_structural_cmd') == '1'
         )

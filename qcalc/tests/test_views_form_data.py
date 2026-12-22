@@ -22,6 +22,66 @@ from calc.views_action_phase import (
 )
 from qcore import qerror, qinfo, qwarn
 from qutil import FormFlowState, InputFormState
+from qutil.mod_commands import CalcCommand, PREPARED_INPUT_COMMANDS, STRUCTURAL_COMMANDS
+
+
+def test_command_wire_values_and_structural_binding():
+    assert json.dumps(CalcCommand.RUN_STEP) == '"run_step"'
+    assert PREPARED_INPUT_COMMANDS == {'load_input', 'load_table', 'modify_input'}
+    assert STRUCTURAL_COMMANDS - PREPARED_INPUT_COMMANDS == {'edit_table', 'display_table', 'resize_table'}
+
+
+@pytest.mark.parametrize('method,cmd,mode,valid', [
+    ('GET', 'calculate', 0, None),
+    ('POST', 'calculate', 1, None),
+    ('POST', 'modify_input', 0, None),
+    ('POST', 'load_table', 0, None),
+    ('POST', 'load_input', 0, None),
+    ('POST', 'edit_table', 0, True),
+    ('POST', 'calculate', 0, False),
+    ('POST', 'calculate', 0, True),
+])
+def test_form_binding_policy(monkeypatch, method, cmd, mode, valid):
+    from django.http import QueryDict
+    from unittest.mock import Mock
+
+    request = SimpleNamespace(method=method, fs=FormFlowState(cmd=cmd),
+                              POST=QueryDict('x=1'), FILES={'upload': object()})
+    doc = {'name': 'f', 'info': {'proper': {}}}
+    initial = {'x': 0}
+    form_class = Mock()
+    form_class.return_value.is_valid.return_value = valid
+    form_class.return_value.cleaned_data = {'x': 1}
+    monkeypatch.setattr(vfd, 'create_dynamic_form_class', lambda *args: form_class)
+    monkeypatch.setattr(vfd, 'QFile', lambda name, upload: 'wrapped')
+    context = vfd.build_dynamic_form_context(request, [], initial, [], doc, 'card', mode)
+    if valid is None:
+        form_class.assert_called_once_with(initial)
+        form_class.return_value.is_valid.assert_not_called()
+        assert 'clean' not in doc
+    else:
+        form_class.assert_called_once_with(request.POST, request.FILES)
+        assert doc['clean'] is valid
+    assert context['data'] == ({'x': 1, 'upload': 'wrapped'} if valid else initial)
+
+
+def test_hook_availability_is_per_request_and_full_hook_name(monkeypatch):
+    from calc.mod_mfunc import hook_available
+
+    calls = []
+
+    def exists(name):
+        calls.append(name)
+        return name == 'f__input'
+
+    monkeypatch.setattr(vfa.QCals, 'func_exists', exists)
+    request = SimpleNamespace()
+    for _ in range(2):
+        assert hook_available(request, 'f__input')
+        assert not hook_available(request, 'f__schema')
+        assert not hook_available(request, 'g__input')
+    assert hook_available(SimpleNamespace(), 'f__input')
+    assert calls == ['f__input', 'f__schema', 'g__input', 'f__input']
 
 
 def get_quantity_unit_fields(request, name):
@@ -256,8 +316,12 @@ def _run_action(request, func_id='f'):
     return ActionPhase(request, func_id, '').run()
 
 
-def test_an_invalid_post_reports_the_form_errors_and_fails():
-    request = _post_request(clean=False)
+@pytest.mark.parametrize('cmd', ['calculate', 'save_io', 'save_input', 'save_variant', 'create_variant', 'run_step'])
+def test_an_invalid_post_reports_the_form_errors_and_fails(cmd, monkeypatch):
+    from calc.views_output_phase import OutputPhase
+
+    request = _post_request(cmd=cmd, clean=False)
+    monkeypatch.setattr(ActionPhase, 'prepare', lambda self: pytest.fail('invalid input reached preparation'))
     request.context['input']['form'] = _Form({'a': ['Required'], '__all__': ['Bad combination']})
 
     result = _run_action(request)
@@ -266,6 +330,33 @@ def test_an_invalid_post_reports_the_form_errors_and_fails():
     assert 'a: Required' in result
     assert 'Form: Bad combination' in result
     assert request.fs.success is False
+    assert request.fs.validation_error == result
+    if cmd == 'run_step':
+        assert ActionPhase(request, 'f', 'card').handle_step2_handoff(result)
+        assert request.step2_status == result
+    else:
+        monkeypatch.setattr(vfd.QSave, 'clear', lambda: pytest.fail('cleared saved IO'))
+        monkeypatch.setattr(OutputPhase, 'transfer_calculator_result', lambda self: pytest.fail('transferred result'))
+        OutputPhase(request, 'f', 'card', result)._publish_result()
+
+
+def test_invalid_save_io_returns_validation_error_not_previous_download(monkeypatch):
+    from calc import views
+
+    request = _post_request(cmd='save_io', clean=False)
+    monkeypatch.setattr(views.CalculatorRequestProcessor, 'prepare', lambda self: _run_action(self.request))
+    monkeypatch.setattr(views.QSave, 'getp', lambda: pytest.fail('read stale saved IO'))
+    response = views.run_calculator_json_view(request, fname='f')
+    assert response.status_code == 400
+    assert json.loads(response.content)['error'].startswith('Error (VLD):')
+
+
+@pytest.mark.parametrize('cmd', ['calculate', 'save_io'])
+def test_get_execution_does_not_require_a_bound_post(cmd, monkeypatch):
+    request = _post_request(cmd=cmd, method='GET', clean=False)
+    monkeypatch.setattr(ActionPhase, '_run_calculation', lambda self: 'executed')
+    assert _run_action(request) == 'executed'
+    assert request.fs.success
 
 
 def test_an_invalid_post_without_form_errors_gets_the_generic_message():

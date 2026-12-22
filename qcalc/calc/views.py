@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import qvars
+from qutil.mod_commands import CalcCommand
 from calc import QTemp, QJson, QPref, QKeep, QMem, QSave, StdJson
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
@@ -88,7 +89,7 @@ def resolve_calculator_route(request, dictf):
     if 'fargs' in dictf:
         fs.recall = False
         fs.remember = True
-        fs.default_cmd('load_input')
+        fs.default_cmd(CalcCommand.LOAD_INPUT)
         skip_precheck = True
         kwargs = dictf['fargs']
 
@@ -161,8 +162,10 @@ def calculator_help_view(request: HtmxHttpRequest, **kwargs):
 
 
 def run_calculator_json_view(request: HtmxHttpRequest, **dictf):
-    dictf.update({'cmd': 'save_io'})  # | or 'save'
+    dictf.update({'cmd': CalcCommand.SAVE_IO})  # | or 'save'
     CalculatorRequestProcessor(request, dictf).prepare()
+    if request.fs.validation_error is not None:
+        return JsonResponse({'error': request.fs.validation_error}, status=400)
     result = QSave.getp()
     return JsonResponse(result, encoder=QEncoderBase)
 

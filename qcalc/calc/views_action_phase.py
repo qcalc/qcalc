@@ -9,6 +9,7 @@ import traceback
 
 import pandas as pd
 import qconst
+from qutil.mod_commands import CalcCommand, EXECUTION_COMMANDS, EXPLICIT_ACTION_COMMANDS, VALID_INPUT_COMMANDS
 from calc import QInput, QMem, QSave
 from django.conf import settings
 from qconst import TOK_INDEX_SEP
@@ -18,7 +19,7 @@ from qvars import qc_gpref as gs
 
 from .mod_cutil import fxpr_from_json, furl_from_json, xpr2loop
 from .mod_hookctx import ButtonAction
-from .mod_mfunc import QFuncArgs, call_meta_function, execute_calculator_function
+from .mod_mfunc import hook_available, QFuncArgs, call_meta_function, execute_calculator_function
 from .mod_prefs import apply_persistent_request_prefs
 from .qcatalog.mod_qcals import QCals
 from .views_step2 import Step2Cache
@@ -70,9 +71,10 @@ class ActionPhase:
 
     def run(self):
         result = ''
-        validation_error = self.validate()
-        if validation_error is not None:
-            return validation_error
+        fs = self.request.fs
+        fs.validation_error = self.validate()
+        if fs.validation_error is not None:
+            return fs.validation_error
 
         if not self.should_process():
             return result
@@ -92,7 +94,7 @@ class ActionPhase:
     def handle_step2_handoff(self, result):
         """Handle the run-step result before the lifecycle proceeds to output."""
         request = self.request
-        if request.fs.cmd != 'run_step':
+        if request.fs.cmd != CalcCommand.RUN_STEP:
             return False
 
         request.step2_status = result
@@ -114,7 +116,7 @@ class ActionPhase:
 
         if not (
             request.method == 'POST'
-            and fs.cmd in ['calculate', 'run_step']
+            and fs.cmd in VALID_INPUT_COMMANDS
             and not request.json_doc['clean']
         ):
             return None
@@ -136,11 +138,7 @@ class ActionPhase:
         fs = request.fs
         return (
             (request.method == 'POST' and request.json_doc['clean'])
-            or fs.cmd in [
-                'calculate', 'save_io', 'modify_input',
-                'save_input', 'save_variant', 'create_variant',
-                'display_variant', 'display_example'
-            ]
+            or fs.cmd in EXPLICIT_ACTION_COMMANDS
         )
 
     def prepare(self):
@@ -155,30 +153,27 @@ class ActionPhase:
     def dispatch(self):
         request = self.request
         fs = request.fs
-        if fs.cmd in ['calculate', 'save_io']:
+        if fs.cmd in EXECUTION_COMMANDS:
             result = self._run_calculation()
-        elif fs.cmd == 'save_input':
+        elif fs.cmd == CalcCommand.SAVE_INPUT:
             result = self._save_input()
-        elif fs.cmd in ['save_variant', 'create_variant']:
+        elif fs.cmd in [CalcCommand.SAVE_VARIANT, CalcCommand.CREATE_VARIANT]:
             result = self._save_variant()
-        elif fs.cmd == 'open_input':
+        elif fs.cmd == CalcCommand.OPEN_INPUT:
             result = qinfo('Input data is entered from file')
-        elif fs.cmd == 'display_variant':
+        elif fs.cmd == CalcCommand.DISPLAY_VARIANT:
             result = qinfo('Input data is entered from variant')
-        elif fs.cmd == 'display_example':
+        elif fs.cmd == CalcCommand.DISPLAY_EXAMPLE:
             result = qinfo('Input data is entered from example')
-        elif fs.cmd == 'command_hook':
+        elif fs.cmd == CalcCommand.COMMAND_HOOK:
             result = self._run_command_hook()
-        elif fs.cmd == 'run_step':
+        elif fs.cmd == CalcCommand.RUN_STEP:
             self._build_calculator_arguments()
             result = qinfo('Next step')
-        elif fs.cmd == 'modify_input':
+        elif fs.cmd == CalcCommand.MODIFY_INPUT:
             result = self._modify_input()
         else:
             result = qinfo('Input section updated')
-
-        if request.method == 'POST' and not request.json_doc['clean']:
-            fs.mark_failed()
 
         return result
 
@@ -326,7 +321,7 @@ class ActionPhase:
         self._build_calculator_arguments()
         _, result = self._execute_calculator(request.json_d4f)
         json_data_type = {fld['name']: fld['type'] for fld in request.input_form.schema}
-        if request.fs.cmd == 'calculate':
+        if request.fs.cmd == CalcCommand.CALCULATE:
             self._prepare_expression(json_data_type)
         return result
 
@@ -343,7 +338,7 @@ class ActionPhase:
         self._build_calculator_arguments()
         data = {'function': self.func_id, 'input': request.json_d4f, 'description': fs.var_title}
         cur_user_name = user_name(request)
-        var_id = fs.variant if fs.cmd == 'save_variant' and cur_user_name == fs.var_owner else 0
+        var_id = fs.variant if fs.cmd == CalcCommand.SAVE_VARIANT and cur_user_name == fs.var_owner else 0
         if is_loggedin(request) and request.token and cur_user_name != fs.var_owner:
             if not request.token_state:
                 QInput.save_shared_cal(self.func_id, request.token, check_only=False)
@@ -354,7 +349,7 @@ class ActionPhase:
     def _run_command_hook(self):
         request = self.request
         command_meta_func = self.func_id + '__command'
-        if not QCals.func_exists(command_meta_func):
+        if not hook_available(request, command_meta_func):
             request.fs.mark_failed()
             return qerror(f'{command_meta_func}: not found')
 

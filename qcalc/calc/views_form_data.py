@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 """Dynamic form contexts and request preference loading."""
 
+from qutil.mod_commands import PREPARED_INPUT_COMMANDS
 from calc import QPref, QSave
 from django.forms import forms
 from django.http import JsonResponse
@@ -28,25 +29,14 @@ def build_dynamic_form_context(request, json_schema, json_data, json_s2f, json_d
     proper_dict = json_doc['info']['proper']
     form_class = create_dynamic_form_class(sname, json_schema, cid, json_s2f, post_data, proper_dict)
     data = json_data
-    form = None
-    if request.method == 'POST' and request.fs.cmd not in ['load_input', 'load_table', 'modify_input']:
-        # [calculate, resize_table, display_table, edit_table, save]:
-        if mode == 0:  # post, input
-            form = form_class(request.POST, request.FILES)
-            if form.is_valid():
-                data = form.cleaned_data
-                if request.FILES:
-                    for ffld, fdata in request.FILES.items():
-                        data[ffld] = QFile(ffld, fdata)
-                json_doc['clean'] = True
-            else:  # deb@13.09.23
-                # | calculation will continue with previous cleaned data
-                json_doc['clean'] = False
-        elif mode == 1:  # post, output
-            form = form_class(data)
-    elif request.method == 'POST' and request.fs.cmd in ['load_input', 'load_table', 'modify_input']:
-        form = form_class(data)
-    else:  # get, input
+    if mode == 0 and request.method == 'POST' and request.fs.cmd not in PREPARED_INPUT_COMMANDS:
+        form = form_class(request.POST, request.FILES)
+        json_doc['clean'] = form.is_valid()
+        if json_doc['clean']:
+            data = form.cleaned_data
+            for name, upload in request.FILES.items():
+                data[name] = QFile(name, upload)
+    else:
         form = form_class(data)
     context = {
         'data': data,

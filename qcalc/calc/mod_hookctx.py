@@ -5,6 +5,7 @@ import json
 
 from qconst import TOK_UOM, TOK_PART, TOK_PART_UOM, TOK_INDEX_SEP
 from qcore import convert_to_type, qt, qt2, qtx, qtc, qtc2
+from qutil.mod_commands import CalcCommand
 from qutil import user_name, is_loggedin
 
 # | posted keys that are transport details, not calculator fields
@@ -37,14 +38,14 @@ class ButtonAction:
     @property
     def command(self):
         """Command name for a command hook; callback args are modify targets otherwise."""
-        if self._cmd == 'command_hook' and self._args and isinstance(self._args[0], str):
+        if self._cmd == CalcCommand.COMMAND_HOOK and self._args and isinstance(self._args[0], str):
             return self._args[0]
         return None
 
     @property
     def targets(self):
         """Ordered field targets for a modify hook."""
-        if self._cmd != 'modify_input':
+        if self._cmd != CalcCommand.MODIFY_INPUT:
             return ()
         targets = [name for name in self._args if isinstance(name, str)]
         targets.extend(name for name in self._kwargs if isinstance(name, str))

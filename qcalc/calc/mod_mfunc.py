@@ -22,6 +22,16 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def hook_available(request, meta_name):
+    """Cache presence, not callbacks or hook results, for this request only."""
+    cache = getattr(request, '_hook_availability', None)
+    if cache is None:
+        cache = request._hook_availability = {}
+    if meta_name not in cache:
+        cache[meta_name] = QCals.func_exists(meta_name)
+    return cache[meta_name]
+
+
 def call_meta_function(meta_name, callback, *args):
     try:
         return callback(*args)

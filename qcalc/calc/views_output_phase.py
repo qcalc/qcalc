@@ -8,6 +8,7 @@ from datetime import date, datetime, time as dt_time
 
 import pandas as pd
 import qvars
+from qutil.mod_commands import CalcCommand
 from calc import QFav, QInput, QSave
 from django.conf import settings
 from django.utils.html import format_html
@@ -347,36 +348,36 @@ class OutputPhase:
             logger.note(e)
         return
 
+    def _publish_result(self):
+        request = self.request
+        if request.fs.validation_error is not None:
+            return
+        if request.fs.cmd == CalcCommand.SAVE_IO:
+            QSave.clear()
+            QSave.setp({
+                'function': self.func_id,
+                'input': request.json_d4f,
+                'output': request.ojson_d4f,
+                'status': request.output_form.doc,
+            })
+        if (
+            request.fs.cmd == CalcCommand.CALCULATE
+            and request.POST
+            and Step2Cache.is_required(request.json_doc['info'])
+        ):
+            Step2Cache(self.cid).save_io(self.func_id, request.json_d4f, request.ojson_d4f)
+        self.transfer_calculator_result()
+
     def run(self):
         request = self.request
         func_id = self.func_id
         cid = self.cid
-        result = self.result
-
         request.context['input']['extra'] = self.serialize_persistent_request_prefs()
         proper_dict = request.json_doc['info']['proper']
 
         self.build_output_form_schema()
 
-        io_dict = {
-            'function': func_id,
-            'input': request.json_d4f,
-            'output': request.ojson_d4f,
-            'status': request.output_form.doc,
-        }
-
-        if request.fs.cmd == 'save_io':
-            QSave.clear()
-            QSave.setp(io_dict)
-
-        if (
-            request.fs.cmd == 'calculate'
-            and request.POST
-            and Step2Cache.is_required(request.json_doc['info'])
-        ):
-            Step2Cache(cid).save_io(func_id, request.json_d4f, request.ojson_d4f)
-
-        self.transfer_calculator_result()
+        self._publish_result()
 
         if settings.DEBUG:
             qvars.last_dump = ut.request_dump(request)

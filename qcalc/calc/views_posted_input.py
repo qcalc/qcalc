@@ -9,11 +9,12 @@ from django.core.exceptions import ValidationError
 from django.forms import CheckboxInput
 from qconst import TOK_INDEX_SEP
 from qcore import QFile, convert_to_type, qerror, qinfo, qmap, qtable, qtbl, qwarn, qlist_types, csv2df
+from qutil.mod_commands import CalcCommand, PREPARED_INPUT_COMMANDS
 from qutil import fchoices
 from calc import QKeep
 from .views_form_data import create_dynamic_form_class
 from .mod_hookctx import ButtonAction
-from .mod_mfunc import call_meta_function
+from .mod_mfunc import hook_available, call_meta_function
 from .qcatalog.mod_qcals import QCals
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ class PostedInputProcessor:
         request = self.request
         func_id = self.func_id
         """Run one modify hook for all fields targeted by the callback button."""
-        if request.method != 'POST' or request.fs.cmd != 'modify_input':
+        if request.method != 'POST' or request.fs.cmd != CalcCommand.MODIFY_INPUT:
             return {}
 
         action = ButtonAction(request.hook_ctx.cmd, request.hook_ctx.extra)
@@ -64,7 +65,7 @@ class PostedInputProcessor:
             return {}
 
         modify_meta_func = func_id + '__modify'
-        if not QCals.func_exists(modify_meta_func):
+        if not hook_available(request, modify_meta_func):
             return {}
 
         values = {}
@@ -138,12 +139,12 @@ class PostedInputProcessor:
 
         # | process qlist fields data into an array
         # | number of list items will determine number of fields required
-        if sig_type in qlist_types and fs.cmd != 'load_input':
+        if sig_type in qlist_types and fs.cmd != CalcCommand.LOAD_INPUT:
             # | not loading list from json input file
             arg_value = self._posted_list_values(request.POST, arg_name)
             if func_id == 'collect':
                 QKeep.setp1('count', len(arg_value))
-        elif sig_type in (qtable, qtbl, qmap) and fs.cmd == 'load_table' and arg_name == fs.extra.get('to', ''):
+        elif sig_type in (qtable, qtbl, qmap) and fs.cmd == CalcCommand.LOAD_TABLE and arg_name == fs.extra.get('to', ''):
             # | loading table from csv file
             from_fld = fs.extra.get('from', 'from')
             mode_fld = fs.extra.get('mode', 'mode')
@@ -178,7 +179,7 @@ class PostedInputProcessor:
         # | extra['cmd'] tells a button post from opening a saved input file, which is also a load_input post
         extra = request.fs.extra
         if (request.method != 'POST' or
-            request.fs.cmd not in ('modify_input', 'load_input', 'load_table') or
+            request.fs.cmd not in PREPARED_INPUT_COMMANDS or
             not extra.get('cmd')):
             return
         modified = (set(extra.get('args', [])) | set(extra.get('kwargs', {})) |

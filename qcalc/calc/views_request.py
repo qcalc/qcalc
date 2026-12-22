@@ -6,6 +6,7 @@ import time
 import traceback
 from urllib.parse import parse_qs, urlparse
 
+from qutil.mod_commands import CalcCommand
 import qutil as ut
 import qvars
 from calc import QInput
@@ -70,7 +71,8 @@ class CalculatorRequestProcessor:
         variant = int(variant)
         request.fs.variant = variant
         request.token = token
-        if execute == 'calculate': request.fs.default_cmd('calculate')
+        if execute == CalcCommand.CALCULATE:
+            request.fs.default_cmd(CalcCommand.CALCULATE)
 
         # Import lazily: views.py imports this module for the processor, while
         # the route resolver remains a compatibility-level view helper.

@@ -5,6 +5,7 @@
 import copy
 import json
 
+from qutil.mod_commands import CalcCommand
 from calc import QMem, QPref
 from qconst import TOK_UOM, TOK_PART_UOM, TOK_ID_PREFIX, TOK_FIELD_SEP, TOK_INDEX_SEP
 from qcore import QJField, qhidex, qmap, qtable, qtbl
@@ -13,7 +14,7 @@ import qutil as ut
 from .mod_calculator import CalculatorDefinition
 from .mod_hookctx import HookContext
 from .mod_layout_dynamic import has_dynamic_layout
-from .mod_mfunc import COMBINE_FINF, call_meta_mapping, get_fhelp, qfunc
+from .mod_mfunc import hook_available, COMBINE_FINF, call_meta_mapping, get_fhelp, qfunc
 from .mod_prefs import apply_persistent_request_prefs, resolve_effective_prefs
 from .qcatalog.mod_qcals import QCals
 from .views_form_data import build_dynamic_form_context
@@ -90,7 +91,7 @@ class InputPhase:
             remembered = {k: v for k, v in (QMem.getf(func_id) or {}).items() if k not in reset and k in fargs}
 
         input_meta_func = func_id + '__input'
-        if QCals.func_exists(input_meta_func):
+        if hook_available(request, input_meta_func):
             input_meta_callback = QCals.addr(input_meta_func)
             defa_input = call_meta_mapping(
                 input_meta_func,
@@ -118,7 +119,7 @@ class InputPhase:
 
         schema_meta_func = func_id + '__schema'
         info_schema = request.json_doc['info']['schema']
-        if QCals.func_exists(schema_meta_func):
+        if hook_available(request, schema_meta_func):
             schema_meta_callback = QCals.addr(schema_meta_func)
             schema_overrides = call_meta_mapping(
                 schema_meta_func,
@@ -166,9 +167,9 @@ class InputPhase:
             arg_type = sig_type if sig_type else inf_type
             arg_value = arg_value if arg_value is not None else inf_initial
             if arg_type in [qtable, 'qtable', qtbl, 'qtbl', qmap, 'qmap']:
-                if request.fs.cmd == 'edit_table':
+                if request.fs.cmd == CalcCommand.EDIT_TABLE:
                     inf_class = 'table-in'
-                elif request.fs.cmd == 'display_table':
+                elif request.fs.cmd == CalcCommand.DISPLAY_TABLE:
                     inf_class = 'table-out'
 
             parent_index = i
@@ -291,7 +292,7 @@ class InputPhase:
                 for item in [name, *(u.get('name') for u in self.get_quantity_unit_fields(name))]:
                     if item not in reset:
                         reset.append(item)
-            extra = {'cmd': 'modify_input', 'args': [], 'kwargs': {}, 'reload': True, 'reset': reset}
+            extra = {'cmd': CalcCommand.MODIFY_INPUT, 'args': [], 'kwargs': {}, 'reload': True, 'reset': reset}
             trigger = {
                 'hx-post': f'/calc/{func_id}/?part=2',
                 'hx-trigger': 'change',

@@ -5,6 +5,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
+from .mod_commands import CalcCommand
+
 
 class FormFlowState:
     """Mutable state of the calculator form flow of one request. Created once as request.fs by initialize_qcalc_request().
@@ -15,7 +17,7 @@ class FormFlowState:
     recall and remember tell if the input is read from / saved to the user's memory.
     cid, input_id, variant, var_owner and var_title tell which form and which saved input (variant) is opened.
     """
-    __slots__ = ('cmd', 'extra', 'extra_posted', 'success', 'recall', 'remember',
+    __slots__ = ('cmd', 'extra', 'extra_posted', 'success', 'validation_error', 'recall', 'remember',
                  'cid', 'input_id', 'variant', 'var_owner', 'var_title')
 
     def __init__(self, cmd='', extra=None, extra_posted=False, recall=False, remember=False,
@@ -24,6 +26,7 @@ class FormFlowState:
         self.extra = extra or {}
         self.extra_posted = extra_posted
         self.success = True
+        self.validation_error = None
         self.recall = recall
         self.remember = remember
         self.cid = cid
@@ -37,7 +40,7 @@ class FormFlowState:
         data = request.POST if request.method == 'POST' else request.GET
         key = 'qcalc_action' if 'qcalc_action' in data else 'extra'
         if key not in data:
-            return cls(cmd='calculate' if request.method == 'POST' else '')
+            return cls(cmd=CalcCommand.CALCULATE if request.method == 'POST' else '')
         try:
             extra = json.loads(data.get(key) or '{}')
         except ValueError:
@@ -46,7 +49,7 @@ class FormFlowState:
             extra = {}
         cmd = str(extra.get('cmd', '')).lower()
         if request.method == 'POST' and not cmd:
-            cmd = 'calculate'
+            cmd = CalcCommand.CALCULATE
         return cls(cmd=cmd, extra=extra, extra_posted=True)
 
     def default_cmd(self, cmd):

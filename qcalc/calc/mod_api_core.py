@@ -16,7 +16,7 @@ from qcore import (
 )
 from qcore import to_bool
 from qvars import qc_gpref as gs
-from .mod_calculator import QDefinition
+from .mod_calculator import CalculatorDefinition
 from .qcatalog.mod_scope import CalScope
 from .mod_mfunc import execute_calculator_function
 from .qcatalog.mod_qcals import QCals
@@ -126,7 +126,7 @@ def _field_schema(name, default, field_definition, parameter):
 
 def get_schema(func_id: str) -> dict:
     addr = _resolve(func_id)
-    definition = QDefinition(func_id, addr)
+    definition = CalculatorDefinition(func_id, addr)
     parameters = inspect.signature(addr).parameters
     info = _summary(func_id)
     info['doc'] = inspect.getdoc(addr) or ''

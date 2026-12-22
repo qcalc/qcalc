@@ -18,7 +18,7 @@ from .views_calculator import (
     calculator_core_view,
     render_calculator_template,
 )
-from .views_info_meta import read_calculator_metadata
+from .views_info_meta import CalculatorMetadata
 from qutil import HtmxHttpRequest, url_to_user_expr
 from qcore import QFile, QEncoderBase
 import qutil as ut
@@ -134,7 +134,7 @@ def calculator_help_view(request: HtmxHttpRequest, **kwargs):
     template = 'calculator-help-partial.html'
 
     try:
-        context = read_calculator_metadata(func_id)
+        context = CalculatorMetadata.build(func_id)
         dyn_html = ''
         context['dyn_html'] = dyn_html
         help_path = get_help_path(func_id)

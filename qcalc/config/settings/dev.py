@@ -52,14 +52,11 @@ elif QCALC_PROFILING == 'silk':
         # {'module': 'calc.views_step2', 'function': 'handle_step2_request'},
         # {'module': 'calc.views', 'function': 'resolve_calculator_route'},
         # {'module': 'calc.views', 'function': 'is_calculator_authorized'},
-        # {'module': 'calc.views_info_meta', 'function': 'read_calculator_metadata'},
         # {'module': 'calc.views_result', 'function': 'build_output_form_schema'},
         # {'module': 'calc.views_result', 'function': 'transfer_calculator_result'},
         # {'module': 'calc.views', 'function': 'run_calculator_lifecycle'},
         # {'module': 'calc.views', 'function': 'prepare_calculator_request'},
         # {'module': 'calc.views', 'function': 'calculator_form_view'},
-        {'module': 'qcore.PhysicalQuantities', 'function': 'MeasureQuantity.__init__'},
-        {'module': 'qcore.PhysicalQuantities', 'function': 'MeasureUnit.__init__'},
     ]
 
 # https://docs.djangoproject.com/en/dev/ref/settings/#auth-password-validators

@@ -9,7 +9,7 @@ Kinds:
 - internal: set by qcalc itself
 
 Columns:
-- override: ``read_calculator_metadata`` copies it from ``__info()`` / qfunc_info.json into the request ``info``
+- override: ``CalculatorMetadata.build`` copies it from ``__info()`` / qfunc_info.json into the request ``info``
             (``images`` is merged separately, ``api`` and ``fargs`` are read by their own code paths, and a few
             internal keys are overridable for compatibility)
 

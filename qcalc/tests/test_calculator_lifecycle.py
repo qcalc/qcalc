@@ -115,8 +115,8 @@ def test_input_phase_builds_metadata_form_preferences_and_context(monkeypatch):
 
     monkeypatch.setattr(vfa.QCals, 'addr', lambda func_id: events.append(('addr', func_id)) or 'ADDR')
     monkeypatch.setattr(
-        vfa,
-        'read_calculator_metadata',
+        vfa.CalculatorMetadata,
+        'build',
         lambda func_id: events.append(('metadata', func_id)) or {
             'clean': True,
             'info': {'inp1': '*', 'input_blocks': []},

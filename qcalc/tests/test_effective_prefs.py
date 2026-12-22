@@ -51,11 +51,11 @@ def _resolve(request):
 
 def test_metadata_reader_records_declared_prefs(monkeypatch):
     from calc.qcatalog.mod_qcals import QCals
-    from calc.views_info_meta import read_calculator_metadata
+    from calc.views_info_meta import CalculatorMetadata
 
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(
         lambda cls, func_id, scope='qpots': {'layout': 'tb', 'interactive': False, 'title': 'T'}))
-    doc = read_calculator_metadata('bmi')
+    doc = CalculatorMetadata.build('bmi')
 
     assert doc['declared'] == ['interactive', 'layout']
     assert doc['info']['layout'] == 'tb'
@@ -63,10 +63,10 @@ def test_metadata_reader_records_declared_prefs(monkeypatch):
 
 def test_metadata_reader_rejects_invalid_layout(monkeypatch):
     from calc.qcatalog.mod_qcals import QCals
-    from calc.views_info_meta import read_calculator_metadata
+    from calc.views_info_meta import CalculatorMetadata
 
     monkeypatch.setattr(QCals, 'run_func_info', classmethod(lambda cls, func_id, scope='qpots': {'layout': 'x'}))
-    doc = read_calculator_metadata('bmi')
+    doc = CalculatorMetadata.build('bmi')
 
     assert 'layout' not in doc['declared']
     assert doc['info']['layout'] == 'lr'

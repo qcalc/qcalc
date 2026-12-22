@@ -72,10 +72,6 @@ def normalize_layout_blocks(blocks, spec_source):
 class CalculatorMetadata:
     """Build a fresh metadata document for one calculator."""
 
-    def __init__(self, func_id, scope: CalScope = CalScope.ALL):
-        self.func_id = func_id
-        self.scope = scope
-
     @staticmethod
     def _template_name(layout, input_columns, output_columns):
         icol = '2' if input_columns == 2 else ''
@@ -99,24 +95,25 @@ class CalculatorMetadata:
             cls.side_columns(info.get('output_columns'), info.get('out1', '*')),
         )
 
-    def build(self):
-        doc = self._defaults()
+    @classmethod
+    def build(cls, func_id, scope: CalScope = CalScope.ALL):
+        doc = cls._defaults(func_id)
         info = doc['info']
-        func_info = QCals.run_func_info(self.func_id, self.scope)
+        func_info = QCals.run_func_info(func_id, scope)
         for key in INFO_OVERRIDE_KEYS:
             if key in func_info:
                 info[key] = func_info[key]
-        self._step2_into_inserts(info)
-        doc['declared'] = self._resolve_layout(info, func_info)
-        doc['name'] = self.func_id
+        cls._step2_into_inserts(info, func_id)
+        doc['declared'] = cls._resolve_layout(info, func_info, func_id)
+        doc['name'] = func_id
         for side in ('top', 'bottom'):
             if side in func_info.get('images', {}):
                 info['images'][side] = func_info['images'][side]
-        self._normalize_fields(info)
+        cls._normalize_fields(info)
         return doc
 
-    def _defaults(self):
-        func_id = self.func_id
+    @staticmethod
+    def _defaults(func_id):
         json_doc = {}
         json_doc['help'] = 'y' if get_help_path(func_id).exists() else 'nohelp.html'  # internal
         json_doc['clean'] = False  # if form has clean_data or not # internal
@@ -182,16 +179,18 @@ class CalculatorMetadata:
         }
         return json_doc
 
-    def _step2_into_inserts(self, info):
+    @staticmethod
+    def _step2_into_inserts(info, func_id):
         """Input-source entries (and any entry with place) render in an insert slot, available before Calculate."""
         inserts = dict(info['inserts'])
         for entry in info['step2']:
             slot = entry.get('place') or ('form_bottom' if entry.get('source') == 'input' else '')
             if slot:
-                inserts[slot] = inserts.get(slot, '') + ut.step2_html(entry, self.func_id)
+                inserts[slot] = inserts.get(slot, '') + ut.step2_html(entry, func_id)
         info['inserts'] = inserts
 
-    def _resolve_layout(self, info, func_info):
+    @classmethod
+    def _resolve_layout(cls, info, func_info, func_id):
         declared = set(declared_prefs(func_info))
         if info['layout'] not in qconst.QCALC_LAYOUTS:
             info['layout'] = 'lr'
@@ -200,9 +199,9 @@ class CalculatorMetadata:
         if has_dynamic_layout(info):
             info['template'] = 'dynamic'
         else:
-            info['template'] = self.static_template_name(info)
+            info['template'] = cls.static_template_name(info)
 
-        tmpl = qfunc_dict_layout.get(self.func_id, '')
+        tmpl = qfunc_dict_layout.get(func_id, '')
         if tmpl != '':
             info['layout'] = tmpl
             declared.add('layout')
@@ -218,7 +217,3 @@ class CalculatorMetadata:
         kins = ut.css2strs(info['kins']) if info['kins'] else []
         info['kins'] = [(cal, QCals.calc_root.get_node_by_id(cal).title) for cal in kins]
         info['proper'] = ut.css2proper_dict(info['proper'])
-
-
-def read_calculator_metadata(func_id, scope: CalScope = CalScope.ALL):
-    return CalculatorMetadata(func_id, scope).build()

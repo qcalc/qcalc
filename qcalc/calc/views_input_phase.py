@@ -10,7 +10,7 @@ from qconst import TOK_UOM, TOK_PART_UOM, TOK_ID_PREFIX, TOK_FIELD_SEP, TOK_INDE
 from qcore import QJField, qhidex, qmap, qtable, qtbl
 import qutil as ut
 
-from .mod_calculator import QDefinition, QRequest
+from .mod_calculator import CalculatorDefinition
 from .mod_hookctx import HookContext
 from .mod_layout_dynamic import has_dynamic_layout
 from .mod_mfunc import COMBINE_FINF, call_meta_mapping, get_fhelp, qfunc
@@ -20,7 +20,7 @@ from .views_form_data import build_dynamic_form_context
 from .views_posted_input import PostedInputProcessor
 from .views_info_meta import (
     normalize_layout_blocks,
-    read_calculator_metadata,
+    CalculatorMetadata,
     refresh_template,
     resolve_static_side,
 )
@@ -41,7 +41,7 @@ class InputPhase:
         request = self.request
         func_addr = self.func_addr
 
-        request.json_doc = read_calculator_metadata(self.func_id)
+        request.json_doc = CalculatorMetadata.build(self.func_id)
         request.json_doc['info']['help'] = get_fhelp(self.func_id)
         request.json_doc['info']['inp1'] = ut.specified_args(func_addr, request.json_doc['info']['inp1'], empty_spec='')
         request.json_doc['info']['input_blocks'] = normalize_layout_blocks(
@@ -74,7 +74,7 @@ class InputPhase:
         func_id = self.func_id
         cid = self.cid
         var_url_kwargs = self.var_url_kwargs
-        definition = QDefinition(func_id, func_addr)
+        definition = CalculatorDefinition(func_id, func_addr)
         fargs, finfs = copy.deepcopy(definition.default_values), definition.finfs
         if 'upload_image' in fargs:
             assert fargs['upload_image'] is None
@@ -132,10 +132,7 @@ class InputPhase:
             request.json_doc['info']['schema'] = info_schema
 
         definition.set_schema(info_schema)
-        calculator_request = QRequest(definition, request.hook_ctx, resolved)
-        calculator_request.evaluate_formulas()
-        resolved = calculator_request.resolved
-        request.hook_ctx = calculator_request.context
+        resolved, request.hook_ctx = definition.apply_formulas(request.hook_ctx, resolved)
         request.json_doc['info']['reload'] = definition.reload(request.json_doc['info'].get('reload'))
         input_form = request.input_form
         input_form.schema = []

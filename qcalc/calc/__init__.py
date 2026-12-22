@@ -46,7 +46,7 @@ calc_dict = {
     # 'QCals': QCals, 'UCals': UCals, 'QFav': QFav,
     'call': QCals.addr,
     'QResults': QResults,
-    'QDefinition': QDefinition,
+    'CalculatorDefinition': CalculatorDefinition,
 }
 
 logger = logging.getLogger(__name__)

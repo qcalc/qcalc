@@ -1,4 +1,4 @@
-"""Calculator definition and per-request input state.
+"""Calculator definitions and input resolution.
 
 This module keeps calculator metadata/type resolution separate from Django form
 construction.  The form layer consumes these objects; it does not decide what
@@ -38,7 +38,7 @@ _CONVERTER_TYPES = {
 
 
 @dataclass(frozen=True)
-class QFieldDefinition:
+class FieldDefinition:
     name: str
     annotation: object
     default_value: object
@@ -74,7 +74,7 @@ class QFieldDefinition:
         return _CONVERTER_TYPES.get(inferred, inferred)
 
 
-class QDefinition:
+class CalculatorDefinition:
     """Static calculator metadata and effective field definitions."""
 
     def __init__(self, func_id, func_addr=None):
@@ -119,7 +119,7 @@ class QDefinition:
         """Set the effective schema, including request-local __schema overrides."""
         self.schema = copy.deepcopy(schema or {})
         self.fields = {
-            name: QFieldDefinition(
+            name: FieldDefinition(
                 name=name,
                 annotation=self.fanns.get(name),
                 default_value=self.fargs.get(name),
@@ -144,19 +144,21 @@ class QDefinition:
     def formulas(self):
         return formula_fields(self.schema)
 
-    def field(self, name, value=None):
+    def field(self, name):
         return self.fields[name]
 
     def field_metadata(self, name, value=None):
         """Return form-facing metadata resolved from annotation and schema."""
-        field = self.field(name, value)
+        field = self.field(name)
         return {
             'type': field.effective_type(value),
             'initial': field.initial,
             'class': field.css_class,
         }
 
-    def converter_types(self, resolved):
+    def converter_types(self, resolved=None):
+        if resolved is None:
+            resolved = {}
         return {
             name: field.converter_type(resolved.get(name))
             for name, field in self.fields.items()
@@ -177,22 +179,11 @@ class QDefinition:
     def reload(self, reload):
         return formula_reload(self.schema, reload)
 
-
-class QRequest:
-    """Per-request calculator state derived from a :class:`QDefinition`."""
-
-    def __init__(self, definition, context, resolved):
-        self.definition = definition
-        self.context = context
-        self.resolved = dict(resolved)
-
-    def evaluate_formulas(self):
-        values = evaluate_formulas(
-            self.definition.schema,
-            self.definition.converter_types(self.resolved),
-            self.context,
-        )
+    def apply_formulas(self, context, resolved):
+        """Return resolved inputs and a matching hook context after formula evaluation."""
+        resolved = dict(resolved)
+        values = evaluate_formulas(self.schema, self.converter_types(resolved), context)
         if values:
-            self.resolved.update(values)
-            self.context = self.context.with_resolved(self.resolved)
-        return values
+            resolved.update(values)
+            context = context.with_resolved(resolved)
+        return resolved, context

@@ -5,7 +5,7 @@ qsett.init()
 import pytest
 
 from calc.mod_formula import evaluate_formulas, formula_order, formula_reload
-from calc.mod_calculator import QDefinition
+from calc.mod_calculator import CalculatorDefinition
 from calc.mod_hookctx import HookContext
 from qcore import Qty, qt
 
@@ -15,20 +15,20 @@ def _ctx(values):
 
 
 def test_definition_uses_schema_type_when_annotation_is_missing():
-    definition = QDefinition.from_parts(
+    definition = CalculatorDefinition.from_parts(
         {'mass': '2 kg'}, {}, {'mass': {'type': 'qt'}})
 
     assert definition.converter_types({'mass': '3 kg'})['mass'] is qt
 
 
 def test_definition_infers_quantity_type_from_initial_value():
-    definition = QDefinition.from_parts({'mass': '2 kg'}, {}, {'mass': {}})
+    definition = CalculatorDefinition.from_parts({'mass': '2 kg'}, {}, {'mass': {}})
 
     assert definition.converter_types({'mass': '3 kg'})['mass'] is qt
 
 
 def test_definition_uses_effective_types_for_modify_values():
-    definition = QDefinition.from_parts(
+    definition = CalculatorDefinition.from_parts(
         {'count': 1, 'mass': '2 kg'},
         {},
         {'count': {'type': 'integer'}, 'mass': {'type': 'qt'}},

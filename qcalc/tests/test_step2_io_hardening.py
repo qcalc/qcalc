@@ -337,7 +337,7 @@ def test_step2_into_inserts_places_input_entries_and_keeps_author_inserts_intact
         step2_spec("f", "Out"),
     ]}
 
-    CalculatorMetadata("host")._step2_into_inserts(info)
+    CalculatorMetadata._step2_into_inserts(info, "host")
 
     assert info["inserts"]["form_bottom"].startswith("<i>x</i><button")
     assert ">In<" in info["inserts"]["form_bottom"] and "/calc/host/?part=2" in info["inserts"]["form_bottom"]

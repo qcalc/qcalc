@@ -75,7 +75,7 @@ def infogen__info():
                     },
                     {
                         'title': 'Layout',
-                        'fields': ['layout', 'tabs', 'images_top', 'images_bottom', 'table_out_all'],
+                        'fields': ['layout', 'input_tabs', 'output_tabs', 'images_top', 'images_bottom', 'table_out_all'],
                     },
                     {
                         'title': 'Behavior',
@@ -126,11 +126,17 @@ def infogen__info():
                 'initial': 'auto',
                 'help_text': 'Position of the input and output sections. Automatic uses top / bottom with tabs.',
             },
-            'tabs': {
+            'input_tabs': {
                 'type': 'choice',
                 'choices': {'auto': 'Automatic', 'yes': 'Use tabs', 'no': 'No tabs'},
                 'initial': 'auto',
-                'help_text': 'Group input fields in tabs.',
+                'help_text': 'Automatic uses tabs for four or more input fields.',
+            },
+            'output_tabs': {
+                'type': 'choice',
+                'choices': {'auto': 'Automatic', 'yes': 'Use tabs', 'no': 'No tabs'},
+                'initial': 'auto',
+                'help_text': 'Automatic uses tabs for four or more output fields.',
             },
             'images_top': {'help_text': 'Comma separated image paths shown above the form.'},
             'images_bottom': {'help_text': 'Comma separated image paths shown below the form.'},
@@ -209,7 +215,8 @@ def infogen(
     proper: qtext = '',
     outputs: qtext = '',
     layout='auto',
-    tabs='auto',
+    input_tabs='auto',
+    output_tabs='auto',
     images_top: qtext = '',
     images_bottom: qtext = '',
     table_out_all=False,
@@ -236,7 +243,8 @@ def infogen(
             'proper': proper.strip(),
             'outputs': outputs,
             'layout': layout if layout != 'auto' else '',
-            'tabs': {'yes': True, 'no': False}.get(tabs),
+            'input_tabs': {'yes': True, 'no': False}.get(input_tabs),
+            'output_tabs': {'yes': True, 'no': False}.get(output_tabs),
             'anyof': anyof.strip(),
             'onsubmit': onsubmit.strip(),
             'script': script.strip(),

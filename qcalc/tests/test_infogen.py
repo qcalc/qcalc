@@ -7,6 +7,7 @@ import inspect
 import re
 
 import pandas as pd
+import pytest
 
 import qsett
 
@@ -128,5 +129,24 @@ def test_infogen_own_info_is_consistent():
     assert list(tabs) == ['Source', 'Details', 'Layout', 'Behavior', 'Script', 'Advanced']
     assert sorted(sum(tabs.values(), [])) == sorted(inspect.signature(infogen).parameters)
     assert info['calculate'] == 'Generate' and info['tags']
-    assert schema['tabs']['initial'] == 'auto'
+    assert schema['input_tabs']['initial'] == schema['output_tabs']['initial'] == 'auto'
     assert schema['scan_body']['initial'] is True
+
+
+@pytest.mark.parametrize('inputs,outputs,mode_in,mode_out,expected', [
+    (3, 4, 'auto', 'auto', (False, True)),
+    (4, 3, 'auto', 'auto', (True, False)),
+    (3, 4, 'yes', 'no', (True, False)),
+    (4, 3, 'no', 'yes', (False, True)),
+    (4, 4, 'no', 'no', (False, False)),
+    (4, 4, 'auto', 'auto', (True, True)),
+])
+def test_independent_tabs(inputs, outputs, mode_in, mode_out, expected):
+    args = ', '.join(f'x{i}=1.0' for i in range(inputs))
+    code = _code(infogen(source=f'def calc({args})', outputs=', '.join('ABCD'[:outputs]),
+                         input_tabs=mode_in, output_tabs=mode_out))
+    namespace = {}
+    exec(code, namespace)
+    info = namespace['calc__info']()
+    assert ('input_blocks' in info, 'output_blocks' in info) == expected
+    assert info.get('layout') == ('tb' if any(expected) else None)

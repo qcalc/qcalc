@@ -46,7 +46,7 @@ def test_defaults_are_not_repeated_in_schema():
 
     assert result.func_name == 'calc'
     assert 'schema' not in result.spec  # qcalc derives type and initial from the defaults
-    assert 'input_blocks' not in result.spec
+    assert _tabs(result) == {'Settings': ['x', 'n', 'flag', 'name']}
 
 
 def test_explicit_defaults_hint_writes_type_and_initial():
@@ -218,7 +218,7 @@ def test_overrides_win_and_accept_table_rows():
         {'Argument': 'ghost', 'Help': 'unused'},
         {'Argument': 'objective', 'Label': float('nan')},
     ]
-    result = build_info('def calc(objective, floor_pct=0.0):', overrides=rows)
+    result = build_info('def calc(objective, floor_pct=0.0):', overrides=rows, hints={'input_tabs': True})
     schema = result.spec['schema']
 
     assert schema['objective']['choices'] == {'cost': 'Minimize Cost', 'service': 'Service'}
@@ -315,21 +315,22 @@ def test_outputs_are_scanned_from_returned_dict_only_in_own_body():
     result = build_info(source)
     tabs = result.spec['output_blocks'][0]['tabs']
 
-    assert [t['title'] for t in tabs] == ['A One', 'B Two', 'C Three', 'D Four']
+    assert tabs == [{'title': 'Results', 'fields': ['A One', 'B Two', 'C Three', 'D Four']}]
     assert 'hidden' not in str(tabs)
 
 
 def test_output_hint_groups_by_first_word():
     hints = {'outputs': 'Summary, Procurement Summary, Procurement Detail, Chart'}
     result = build_info('def calc(x=1.0):', hints=hints)
-    titles = [t['title'] for t in result.spec['output_blocks'][0]['tabs']]
-
-    assert titles == ['Summary', 'Procurement', 'Chart']
+    assert result.spec['output_blocks'][0]['tabs'] == [
+        {'title': 'Results', 'fields': ['Summary', 'Chart']},
+        {'title': 'Procurement', 'fields': ['Procurement Summary', 'Procurement Detail']},
+    ]
 
 
 def test_titles_use_qcalc_title_casing_and_proper_words():
     source = "def sop_plan(kpi_view='x', price_per_unit_enabled=False, price_per_unit_cap=1.0):"
-    result = build_info(source, hints={'proper': 'SOP, qCalc'})
+    result = build_info(source, hints={'proper': 'SOP, qCalc', 'input_tabs': True})
     plain = build_info(source)
 
     assert result.spec['title'] == 'SOP Plan'

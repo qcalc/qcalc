@@ -55,7 +55,7 @@ RULE_PATTERN = re.compile(r'^\s*(\w+)\s*(==|!=|not\s+in|in)\s*(.+?)\s*$')
 
 INDENT = '    '
 INLINE_LIMIT = 70
-MIN_OUTPUTS_FOR_TABS = 4
+MIN_FIELDS_FOR_TABS = 4
 _MISSING = object()
 
 
@@ -621,28 +621,25 @@ class InfoBuilder:
 
     def _add_layout(self, spec):
         hints = self.hints
-        tabs = self._input_tabs()
-        use_tabs = hints.get('tabs')
-        if use_tabs is None:
-            use_tabs = len(tabs) >= 2
-        output_groups = hints.get('output_groups') or {}
-        output_tabs = self._output_tabs(output_groups) \
-            if self.outputs and (len(self.outputs) >= MIN_OUTPUTS_FOR_TABS or output_groups) else []
+        use_inputs = hints.get('input_tabs', len(self.args) >= MIN_FIELDS_FOR_TABS)
+        use_outputs = hints.get('output_tabs', len(self.outputs) >= MIN_FIELDS_FOR_TABS)
+        input_tabs = self._input_tabs() if use_inputs else []
+        output_tabs = self._output_tabs(hints.get('output_groups') or {}) if use_outputs else []
 
         layout = hints.get('layout')
         if layout and layout not in qconst.QCALC_LAYOUTS:
             self.warnings.append(f"layout '{layout}' ignored, use one of {qconst.QCALC_LAYOUTS}")
             layout = None
-        layout = layout or ('tb' if use_tabs or output_tabs else None)
+        layout = layout or ('tb' if input_tabs or output_tabs else None)
         if layout:
             spec['layout'] = layout
         if hints.get('calculate'):
             spec['calculate'] = str(hints['calculate']).strip()
         if to_bool(hints.get('interactive')):
             spec['interactive'] = True
-        if use_tabs and tabs:
+        if input_tabs:
             spec['input_columns'] = 1
-            spec['input_blocks'] = [{'column': 1, 'tabs': tabs}]
+            spec['input_blocks'] = [{'column': 1, 'tabs': input_tabs}]
         if output_tabs:
             spec['output_columns'] = 1
             spec['output_blocks'] = [{'column': 1, 'tabs': output_tabs}]
@@ -692,16 +689,16 @@ class InfoBuilder:
         firsts = {}
         for name in rest:
             firsts.setdefault(name.split()[0].lower(), []).append(name)
-        emitted = set()
-        for name in rest:
-            first = name.split()[0].lower()
-            members = firsts[first]
+        results = {'title': 'Results', 'fields': []}
+        for members in firsts.values():
             if len(members) >= 2:
-                if first not in emitted:
-                    tabs.append({'title': self._tab_title(members[0].split()[0]), 'fields': members})
-                    emitted.add(first)
+                tabs.append({'title': self._tab_title(members[0].split()[0]), 'fields': members})
             else:
-                tabs.append({'title': self._tab_title(name), 'fields': [name]})
+                if not results['fields']:
+                    tabs.append(results)
+                results['fields'].extend(members)
+        if any(t is not results and t['title'] == 'Results' for t in tabs):
+            results['title'] = 'Other Results'
         return tabs
 
     def _tab_title(self, name):
@@ -932,8 +929,9 @@ def build_info(source, overrides=None, hints=None, table_helpers=None):
     (without a ``type``, the type is derived from the value as qcalc does for a default, e.g. 17 -> integer).
 
     ``hints``: ``func_name``, ``title``, ``desc``, ``tags``, ``kins``, ``proper`` and ``calculate`` (button
-    caption) are plain text. ``layout`` is ``'lr'`` or ``'tb'`` and ``tabs`` is ``False`` to disable or ``True``
-    to force the tab layout. ``outputs`` is names (list or comma separated text) and ``output_groups`` is
+    caption) are plain text. ``layout`` is ``'lr'`` or ``'tb'``. Set ``input_tabs`` and ``output_tabs`` independently
+    to False or True, or omit for automatic tabs at four fields. ``outputs`` is names (list or comma
+    separated text) and ``output_groups`` is
     ``{tab: [output names]}``. ``scan_body=False`` skips body scans and ``explicit_defaults=True`` also writes
     type/initial for fields with a non-None default (qcalc derives them from the signature otherwise).
     ``arg_type`` is the field type written for an argument with no annotation, no value in its default and no

@@ -10,8 +10,8 @@ import qsett
 
 qsett.init()
 
-from qutil.mod_basic import (
-    category_slug, css2strs, curdir_fullpath, doctrim,
+from qutil import (
+    category_slug, css2strs, curdir_fullpath, doctrim, show_fields,
     docstring_to_html, fchoices, iif, joinx, key_val, nzs, parameter_values, replace_parameter_values,
     replace_variables, replace_words, show_when, showhide_condition, sort_by_val, truncate, when_show, xpr_coeffs,
 )
@@ -36,6 +36,26 @@ def test_show_when_field_to_values():
                      'callback': "[@==='1', ['1', '2'].indexOf(@) >= 0, !@]"}
     assert show_when({'only': 'x'})['callback'] == "@==='x'"
 
+def test_show_fields():
+    result = show_fields({
+        'provider': {'action': ['status', 'set', 'delete']},
+        'api_key': {'action': 'set'},
+        'amount': {'enabled': True},
+        'reason': {'enabled': False},
+    })
+
+    expected = {
+        'action': show_when({
+            'provider': ['status', 'set', 'delete'],
+            'api_key': 'set',
+        }),
+        'enabled': show_when({
+            'amount': True,
+            'reason': False,
+        }),
+    }
+
+    assert result == expected
 
 @pytest.mark.parametrize('op, values, expected', [
     ('==', ['x'], "@==='x'"),

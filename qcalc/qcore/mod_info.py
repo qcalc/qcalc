@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 import qconst
 from .qd_data import css2list
 from .qd_data import is_blank, to_bool
-from qutil.mod_basic import showhide_condition
+from qutil.mod_showhide import showhide_condition
 from qutil.mod_func import variable_to_title
 from .mod_info_keys import INTERNAL_KEYS, LEGACY_KEYS, PUBLIC_KEYS
 

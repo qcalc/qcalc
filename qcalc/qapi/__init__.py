@@ -110,12 +110,12 @@ _api('charts', 'QChart QGeo QMap SmartCalc legend_locations color_schemes')
 from qcore import ai_prompt_field
 from qutil import (
     page_link, calurl, cal_link, callback_button, action_button, action_spec, addcal_button,
-    step2_spec, step2_button, when_show, show_when, demo_url,
+    step2_spec, step2_button, when_show, show_when, show_fields, demo_url,
 )
 
 _api('links', """
     page_link calurl cal_link callback_button action_button action_spec addcal_button
-    step2_spec step2_button when_show show_when demo_url ai_prompt_field
+    step2_spec step2_button when_show show_when show_fields demo_url ai_prompt_field
 """)
 
 # | User and environment

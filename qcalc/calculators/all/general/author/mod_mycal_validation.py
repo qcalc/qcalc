@@ -213,7 +213,7 @@ _INFO_PROPERTY_SCHEMAS = {
         'additionalProperties': {
             'type': 'object',
             'properties': {
-                'type': {'enum': ['map']},
+                'type': {'enum': ['kv']},
                 'attrs': {
                     'type': 'object',
                     'properties': {

@@ -15,11 +15,10 @@ from .qf_anno import is_qtbl, wrap_actions, fullscreen_button
 from qconst import TOK_ROW, TOK_COL, TOK_TABLE_RESIZE, TOK_TABLE_ED, TOK_TABLE_UPDATE, TOK_ID_PREFIX, TOK_FIELD_SEP
 import re
 
-
 _COL_WIDTH_OPTIONS = {'min': 'tabulator-minwidth', 'max': 'tabulator-maxwidth', 'width': 'tabulator-width'}
 _ALIGNS = ('left', 'center', 'right')
 _OUT_ATTRS = ('col_widths', 'align', 'page_all')
-_OUT_TYPES = ('map',)  # 'map': a dict result shown as one Key/Value table
+_OUT_TYPES = ('kv',)  # 'kv': a dict result shown as one Key/Value table
 
 
 class TableAttrs:
@@ -71,6 +70,7 @@ class TableAttrs:
         ``attrs['readonly_cols']`` locks header and values, ``attrs['fixed_headers']`` locks only the header;
         either may be a list of column names or True for every column. Locked values also fix the rows.
         """
+
         def pick(spec):
             if spec is True:
                 return set(range(len(self.bases)))
@@ -459,6 +459,8 @@ class TabulatorWidget(Widget):
         self.class_ = class_
 
     def render(self, name, value, attrs=None, renderer=None):
+        print('|render', type(value))
+
         defa_mode = "edit"
         if isinstance(value, pd.DataFrame):  # data from django
             df = value
@@ -466,29 +468,33 @@ class TabulatorWidget(Widget):
             mode = defa_mode  # default
         elif isinstance(value, dict):  # input from json file
             if is_qtbl(value):
+                # | {'data': [1, 2], 'columns': ['a']}
                 df = pd.DataFrame(
                     data=value["data"],
                     columns=value["columns"],
                     index=value.get("index"),
                 )
             else:
-                # ordinary dict (dict of lists, etc.)
+                # | {'a': [1, 2], 'b': [3, 4]} - is_column_based
+                # | ordinary dict (dict of lists, etc.)
                 df = pd.DataFrame(value)
             resize = value.get('shape', [])
             mode = defa_mode
-        elif isinstance(value, list): # input from json file
-            # orient="records"
+        elif isinstance(value, list):
+            # | [{'a': 1}, {'b': 2}] - is_row_based
+            # | [[1, 2], [3, 4]] - is_row_lists
+            # | [1, 2, 3, 4] - pure list
+            # | orient="records"
             df = pd.DataFrame(value)
             resize = []
             mode = defa_mode
         else:  # data from JS (JSON string)
             try:
-                # print(f"type(value) = {type(value)}")
-                # print(value)
                 value = json.loads(value)
                 # df = pd.DataFrame(data=value['data'], columns=value['columns'])
                 if isinstance(value, list):
-                    # orient="records"
+                    # | is_row_based, is_row_lists, pure list
+                    # | orient="records"
                     df = pd.DataFrame(value)
 
                 elif isinstance(value, dict):
@@ -499,8 +505,8 @@ class TabulatorWidget(Widget):
                             columns=value["columns"],
                             index=value.get("index"),
                         )
-                    else:
-                        # ordinary dict
+                    else:  # | is_column_based(value)
+                        # | ordinary dict
                         df = pd.DataFrame(value)
                 else:
                     raise ValueError(f"Error (TEW2): Unsupported DataFrame format for table {name}")
@@ -539,7 +545,7 @@ class TabulatorWidget(Widget):
         row = len(df)
         col = len(df.columns) - extra_cols
 
-        # df = df.apply(lambda col: col.map(QFormatter().df))  # dont apply format for table-in
+        # df = df.apply(lambda col: col.map(QFormatter().df))  # | dont apply format for table-in
         html = df.to_html(
             table_id=f"{self.cid}_{name}",
             classes=f'table table-responsive table-in {self.cid}',  # display, class=hidden
@@ -569,6 +575,7 @@ class TabulatorWidget(Widget):
                 elif i in lock_headers:
                     opts += ' tabulator-cssclass="q-col-fixed-head"'
                 return f'<th{opts}{widths.get(i, "")}>'
+
             html = re.sub(r'<th>', lock_th, html)
 
         # if mode == 'edit' and extra_cols == 0:
@@ -589,13 +596,13 @@ class TabulatorWidget(Widget):
         ed = 'Display' if mode == 'edit' else 'Edit'
         row_ro = ' readonly' if lock_values else ''
         row_inp = f'<label for="{row_id}">Row:</label>' + \
-              f'<input type="text" name="{row_name}" value="{row}" id="{row_id}" class="vt mr-2"{row_ro} data-interactive-ignore="true">'
+                  f'<input type="text" name="{row_name}" value="{row}" id="{row_id}" class="vt mr-2"{row_ro} data-interactive-ignore="true">'
         col_inp = f'<label for="{col_id}">Col:</label>' + \
-              f'<input type="text" name="{col_name}" value="{col}" id="{col_id}" class="vt mr-2" data-interactive-ignore="true">'
+                  f'<input type="text" name="{col_name}" value="{col}" id="{col_id}" class="vt mr-2" data-interactive-ignore="true">'
         rsz_btn = f'<button type="button" name="{resize_name}" id="{resize_id}" ' + \
-              f'class="btn btn-info btncmd mr-2" data-interactive-ignore="true">Resize</button>'
+                  f'class="btn btn-info btncmd mr-2" data-interactive-ignore="true">Resize</button>'
         ed_btn = f'<button type="button" name="{ed_name}" id="{ed_id}" ' + \
-             f'class="btn btn-info btncmd tbl-ed" data-interactive-ignore="true">{ed}</button>'
+                 f'class="btn btn-info btncmd tbl-ed" data-interactive-ignore="true">{ed}</button>'
 
         if mode == 'edit':
             upd_btn = f'<button type="button" name="{update_name}" id="{update_id}" ' + \

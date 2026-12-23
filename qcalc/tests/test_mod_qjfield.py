@@ -13,7 +13,7 @@ import pytest
 
 from qconst import TOK_UOM, TOK_PART, TOK_PART_UOM, TOK_INDEX_SEP
 from qcore.qf_anno import (
-    qchar, qcode, qdict, qfunc, qhide, qhidex, qlist, qtable, qtbl, qtexta, qhtml,
+    qchar, qcode, qdict, qfunc, qhide, qhidex, qlist, qtable, qtbl, qtexta, qhtml, qkv,
 )
 from qcore.qf_qjfield import QJField
 import qcore.qf_qjfield as mqj
@@ -360,24 +360,17 @@ def test_a_plain_list_annotation_works_like_qlist_and_a_bare_list_holds_text():
     assert typed.jf['attrs']['class'] == 'val'
 
 
-def test_a_dict_annotation_is_a_key_value_table_that_gives_a_dict():
-    qjf = _jf('m', dict, {'a': 1, 'b': 'x'})
 
-    assert qjf.s2f == {'type': 'map'}
+def test_a_qkv_annotation_is_a_key_value_table_that_gives_a_dict():
+    qjf = _jf('m', qkv, {'a': 1, 'b': 'x'})
+
+    assert qjf.s2f == {'type': 'kv'}
     assert qjf.jf['type'] == 'table'
     assert qjf.jf['initial'] == {'columns': ['Key', 'Value'], 'data': [['a', 1], ['b', 'x']]}
-    assert _jf('m', dict[str, str], None).jf['initial'] == {'columns': ['Key', 'Value'], 'data': []}
     posted = '{"columns": ["Key", "Value"], "data": []}'
     assert _jf('m', dict, posted).jf['initial'] == posted  # a posted table is not converted again
     assert _jf('d', qdict, {'a': 1}).s2f == {'type': ''}  # qdict still gives one field per key
 
-
-def test_an_unannotated_dict_value_is_a_key_value_table_too():
-    qjf = _jf('m', None, {'a': 1})
-
-    assert qjf.s2f == {'type': 'map'}
-    assert qjf.doc_info['table_in'] is True
-    assert qjf.jf['initial'] == {'columns': ['Key', 'Value'], 'data': [['a', 1]]}
 
 # dict and tables -------------------------------------------------------------------------------------------------
 

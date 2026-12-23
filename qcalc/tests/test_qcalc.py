@@ -64,7 +64,7 @@ def test_explicit_info_wins_over_marker():
 
 def test_a_misspelled_hint_suggests_the_right_one():
     with pytest.raises(TypeError, match="unknown qcalc hint 'out_schemax', did you mean 'out_schema'"):
-        qcalc(secret, out_schemax={'result': 'map'})
+        qcalc(secret, out_schemax={'result': 'kv'})
 
 
 def test_every_hint_build_info_reads_is_a_known_qcalc_hint():
@@ -83,7 +83,7 @@ def test_every_hint_build_info_reads_is_a_known_qcalc_hint():
     "g = qconvert\nqcalc(g)",  # | not given by its own name
     "@qcalc(name='a__b')\ndef f(): pass",
     "@qcalc(title=Qty)\ndef f(): pass",  # | hints must be literals
-    "@qcalc(out_schemax={'result': 'map'})\ndef f(): pass",  # | a misspelled hint
+    "@qcalc(out_schemax={'result': 'kv'})\ndef f(): pass",  # | a misspelled hint
     "def conv(): pass\n@qcalc(name='conv')\ndef f(): pass",  # | name of another function
 ])
 def test_sandbox_rejects(code, monkeypatch):

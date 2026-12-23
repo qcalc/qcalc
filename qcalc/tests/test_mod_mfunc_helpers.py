@@ -15,7 +15,7 @@ from qcalc.calc.mod_mfunc import (
     get_fdef,
     get_fhelp,
 )
-
+# from qvars import qfunc_info
 from calculators.all.health import bodyfat
 from calculators.all.family import gold
 DO_PRINT = False
@@ -178,17 +178,17 @@ def tst1():
     print(call_f(callf4))
 
 
-def test_dict_annotations_and_unannotated_dict_defaults_are_key_value_tables():
-    from qcore import qmap, qtbl
+def test_dict_annotations_and_unannotated_dict_defaults_asitis():
+    from qcore import qkv, qtbl
 
     def f(a: dict = None, b: dict[str, str] = None, c={'k': 1}, d: qtbl = None, e={'columns': [], 'data': []}, g=1):
         pass
 
     _, fanns, _ = get_fdef(f, 'f')
 
-    assert [fanns[n] for n in 'abc'] == [qmap, qmap, qmap]
+    assert [fanns[n] for n in 'abc'] == [dict, dict[str, str], None]
     assert fanns['d'] is qtbl
-    assert fanns['e'] is None and fanns['g'] is None  # a qtbl default is not a map
+    assert fanns['e'] is None and fanns['g'] is None
 
 
 def test_missing_info_hook_uses_json_metadata_without_lookup(monkeypatch):

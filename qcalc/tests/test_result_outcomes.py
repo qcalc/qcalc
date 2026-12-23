@@ -11,7 +11,7 @@ import qsett
 qsett.init()
 
 from calc.views_output_phase import OutputPhase
-from qcore import Qty, qchat, qmap
+from qcore import Qty, qchat, qkv
 from qutil import FormFlowState, OutputFormState
 
 
@@ -96,13 +96,13 @@ def _titles(result, out_schema):
 
 def test_out_schema_type_map_shows_a_dict_as_a_key_value_table():
     names, request = _titles({'Spices': {'Cumin': '5 g', 'Salt': '12 g'}, 'Total': 5},
-                             {'Spices': {'type': 'map', 'attrs': {'page_all': True}}})
+                             {'Spices': {'type': 'kv', 'attrs': {'page_all': True}}})
 
     assert names == ['spices__r', 'total__r']
     assert '<th>Key</th>' in str(request.output_form.schema[0]['initial'])
     assert 'data-page-all="true"' in str(request.output_form.schema[0]['initial'])
 
-    names, request = _titles({'Cumin': '5 g', 'Salt': '12 g'}, {'result': {'type': 'map'}})  # a top-level dict
+    names, request = _titles({'Cumin': '5 g', 'Salt': '12 g'}, {'result': {'type': 'kv'}})  # a top-level dict
     assert names == ['result__r']
     assert 'Cumin' in str(request.output_form.schema[0]['initial'])
 
@@ -112,8 +112,8 @@ def test_out_schema_rejects_an_unknown_type():
         _titles({'Spices': {'a': 1}}, {'Spices': {'type': 'mapp'}})
 
 
-def test_a_qmap_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key():
-    rendered = _render_table(qmap({'Cement': 5, 'Sand': '7 kg'}))
+def test_a_qkv_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key():
+    rendered = _render_table(qkv({'Cement': 5, 'Sand': '7 kg'}))
 
     assert '<th>Key</th>' in rendered and 'Value</th>' in rendered
     assert 'Cement' in rendered and 'Sand' in rendered

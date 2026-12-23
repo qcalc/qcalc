@@ -20,7 +20,7 @@ from qutil import fid2owner
 from calc.templatetags.qfilter import field_root
 from qcore import (
     QChart, QImage, QMap, Qty, QDateTime,
-    is_qtbl, QFormatter, qchat, qmap, MAP_COLUMNS,
+    is_qtbl, QFormatter, qchat, qkv, KV_COLUMNS,
     qhtml, qjson_dumps, qerror, qinfo,
     qpage, qwarn, qvstr, wrap_actions,
     TableAttrs,
@@ -249,10 +249,10 @@ class OutputPhase:
             return f"{t1} {t2}"
 
         def is_map_result(name):
-            # a dict is a table when out_schema says {'type': 'map'} for its title; a top-level dict is titled 'result'
+            # a dict is a table when out_schema says {'type': 'kv'} for its title; a top-level dict is titled 'result'
             title = name or 'result'
             names = (title, ut.title_to_variable(title, qconst.TOK_RESULT_SUFFIX))
-            return TableAttrs.out_type(request.json_doc['info'].get('out_schema'), names) == 'map'
+            return TableAttrs.out_type(request.json_doc['info'].get('out_schema'), names) == 'kv'
 
         def process_result(result, name=''):
             if isinstance(result, set):
@@ -275,9 +275,9 @@ class OutputPhase:
                     for value in result:
                         process_result(value, join_title(name, str(i + 1)) if lnr > 1 else name)
                         i += 1
-            elif isinstance(result, qmap) or (isinstance(result, dict) and not is_qtbl(result) and is_map_result(name)):
+            elif isinstance(result, qkv) or (isinstance(result, dict) and not is_qtbl(result) and is_map_result(name)):
                 # Key/Value rows, not one result per key like a plain dict
-                rs_item(request, name or 'result', pd.DataFrame(list(result.items()), columns=MAP_COLUMNS))
+                rs_item(request, name or 'result', pd.DataFrame(list(result.items()), columns=KV_COLUMNS))
             elif is_qtbl(result):
                 if name == '':
                     name = 'result'

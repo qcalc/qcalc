@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from .qcatalog.mod_qcals import QCals
-from qcore import qfunc, qdict, as_qmap_annotation
+from qcore import qfunc, qdict
 import copy
 import inspect
 from qconst import (
@@ -254,9 +254,10 @@ def get_fdef(func_addr, func_id):
 
     def get_fanns(func_addr):  # annotations
         params = list(inspect.signature(func_addr).parameters.values())
-        anns = {v.name: as_qmap_annotation(None if v.annotation == inspect._empty else v.annotation, v.default)
-                for v in params}
-        return anns
+        return {
+            v.name: None if v.annotation is inspect.Parameter.empty else v.annotation
+            for v in params
+        }
 
     def get_finf(func_id):  # info
         # sfunc = func_addr.__name__
@@ -284,7 +285,7 @@ def get_fdef(func_addr, func_id):
     infs = get_finf(func_id)
 
     for arg, ann in annos.items():
-        if ann is not None and ann == qfunc:
+        if ann is not None and ann in (qfunc, 'qfunc'):
             fadr_or_id = qargs[arg]
             if isinstance(fadr_or_id, str):
                 fid = fadr_or_id
@@ -296,7 +297,7 @@ def get_fdef(func_addr, func_id):
             qargs[arg] = {DICT_CLASS_FUNC: fid, **fk}
             annos[arg] = {DICT_CLASS_FUNC: fid, **fa}
             infs[arg] = {DICT_CLASS_FUNC: fid, **fi}
-        elif ann is not None and ann == qdict:
+        elif ann is not None and ann in (qdict, 'qdict'):
             fk = QFuncArgs(qargs[arg]).flat
             qargs[arg] = {DICT_CLASS_PLAIN: arg, **fk}
             annos[arg] = {DICT_CLASS_PLAIN: arg}

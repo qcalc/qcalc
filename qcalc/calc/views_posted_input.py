@@ -8,7 +8,7 @@ from typing import get_args
 from django.core.exceptions import ValidationError
 from django.forms import CheckboxInput
 from qconst import TOK_INDEX_SEP
-from qcore import QFile, convert_to_type, qerror, qinfo, qmap, qtable, qtbl, qwarn, qlist_types, csv2df
+from qcore import QFile, convert_to_type, qerror, qinfo, qkv, qtable, qtbl, qwarn, qlist_types, csv2df
 from qutil.mod_commands import CalcCommand, PREPARED_INPUT_COMMANDS
 from qutil import fchoices
 from calc import QKeep
@@ -144,7 +144,7 @@ class PostedInputProcessor:
             arg_value = self._posted_list_values(request.POST, arg_name)
             if func_id == 'collect':
                 QKeep.setp1('count', len(arg_value))
-        elif sig_type in (qtable, qtbl, qmap) and fs.cmd == CalcCommand.LOAD_TABLE and arg_name == fs.extra.get('to', ''):
+        elif sig_type in (qtable, qtbl, qkv) and fs.cmd == CalcCommand.LOAD_TABLE and arg_name == fs.extra.get('to', ''):
             # | loading table from csv file
             from_fld = fs.extra.get('from', 'from')
             mode_fld = fs.extra.get('mode', 'mode')

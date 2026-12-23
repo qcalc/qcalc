@@ -15,7 +15,7 @@ from copy import deepcopy
 import pandas as pd
 from .qd_data import is_blank
 from .qb_df_proxy import qdf
-from .qf_anno import is_qtbl
+from .qf_anno import is_qtbl, is_row_based, is_row_lists, is_column_based, is_empty_data
 from .qc_units import UnitRegistry as ur
 from .qc_qty import Qty
 from .qb_qlist import QList
@@ -201,7 +201,7 @@ class QTable():
                     _data = data[_columns].astype(object).values.tolist()
 
         # elif isinstance(data, (list, tuple)) and data and isinstance(data[0], dict):
-        elif isinstance(data, (list, tuple)) and data and isinstance(data[0], Mapping):
+        elif is_row_based(data):
             # | Convert a list of row dictionaries into a list of row lists.
             # | Infer columns from the union of keys across all rows when not supplied.
             # | Match dictionary keys case-insensitively when columns are specified.
@@ -229,7 +229,7 @@ class QTable():
                             for i in row_indices
                         ])
 
-        elif isinstance(data, dict):
+        elif is_column_based(data):
             # | Convert a column dictionary into a list of row lists.
             # | Match column names case-insensitively when columns are specified.
             # | All selected columns must have equal lengths to avoid silently losing data.
@@ -255,7 +255,7 @@ class QTable():
                     )
                 _data = list(zip(*values)) if values else []
 
-        elif isinstance(data, (list, tuple)) and data and isinstance(data[0], (list, tuple)):
+        elif is_row_lists(data):
             # | Convert a list of row lists or tuples into a list of row lists.
             # | Shorter rows are padded with None; longer rows are rejected.
             # | If columns are supplied, their count must match the row width.
@@ -279,7 +279,7 @@ class QTable():
                 for row in data
             ]
 
-        elif data is None or (isinstance(data, (list, tuple, dict)) and not data):
+        elif is_empty_data(data):
             # | Empty input creates an empty table.
             # | Supplied columns or schema keys can still define its structure.
             _columns = list(columns) if columns is not None else []

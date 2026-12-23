@@ -24,7 +24,7 @@ _CONVERTER_TYPES = {
     'char': str,
     'email': str,
     'read': str,
-    'textarea': str,
+    'qtexta': str,
     'textedit': str,
     'codeedit': str,
     'url': str,

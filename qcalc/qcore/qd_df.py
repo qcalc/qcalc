@@ -4,7 +4,6 @@
 import io
 import numbers
 import re
-
 import pandas as pd
 
 import qconst

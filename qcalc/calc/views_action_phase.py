@@ -215,7 +215,7 @@ class ActionPhase:
                                 request.json_d4f[name] = pd.DataFrame()
                 else:
                     request.json_d4f[name] = None
-            elif request.input_form.schema_to_function[i]['type'] in ('tbl', 'map'):
+            elif request.input_form.schema_to_function[i]['type'] in ('tbl', 'kv'):
                 if value is not None:
                     if isinstance(value, dict):
                         request.json_d4f[name] = value
@@ -233,7 +233,7 @@ class ActionPhase:
                                 request.json_d4f[name] = {'columns': [], 'data': []}
                 else:
                     request.json_d4f[name] = None
-                if request.input_form.schema_to_function[i]['type'] == 'map' and request.json_d4f[name] is not None:
+                if request.input_form.schema_to_function[i]['type'] == 'kv' and request.json_d4f[name] is not None:
                     request.json_d4f[name] = qtbl_to_dict(request.json_d4f[name])
             elif request.input_form.schema_to_function[i]['type'] == 'c' and request.input_form.schema[i][
                 'type'] == 'qty':

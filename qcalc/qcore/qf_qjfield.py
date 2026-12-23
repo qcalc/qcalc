@@ -10,7 +10,6 @@ import pandas as pd
 from .qc_qty import Qty
 from qconst import TOK_UOM, TOK_PART, TOK_PART_UOM, TOK_INDEX_SEP, DEFAULT_ARG_TYPE
 
-
 class QJField:  # 11422
     # | This class determines field type, field initial value and size of the field
     # | It considers function arguement annotation and assigned value if any
@@ -35,7 +34,6 @@ class QJField:  # 11422
         self.c4f = {arg_name: 1}
         self.doc_info = {}
 
-        arg_type = as_qmap_annotation(arg_type)
         if arg_type:
             self._ann2type(arg_type, arg_value)
         else:
@@ -136,15 +134,15 @@ class QJField:  # 11422
         elif arg_type in qlist_types:  # composite of N fields
             self.doc_info['qlist'] = True
             self._list2jflds(arg_value, arg_type)
-        elif arg_type in [qdict, 'qdict']:  # composite of N fields
+        elif arg_type in [dict, qdict, 'dict', 'qdict']:  # composite of N fields
             self.c4f[self.name] = len(arg_value)
         elif arg_type in [qtable, 'qtable']:  # composite of 4 fields
             self._table2flds(arg_value, 'table')
         elif arg_type in [qtbl, 'qtbl']:  # composite of 4 fields, plain dict not DataFrame
             self._table2flds(arg_value, 'tbl')
-        elif arg_type is qmap:  # a Key/Value table, the function gets a dict
-            self.jf['initial'] = dict_to_qtbl(arg_value)
-            self._table2flds(arg_value, 'map')
+        elif arg_type in [qkv, 'qkv']:  # a Key/Value table, the function gets a dict
+            self.jf['initial'] = qkv_to_qtbl(arg_value)
+            self._table2flds(arg_value, 'kv')
         elif arg_type == 'float-q':  # special
             self.jf['type'] = 'float'
             self.jf['attrs']['class'] = 'val-q'
@@ -246,9 +244,12 @@ class QJField:  # 11422
             self.jf['attrs']['class'] = 'unknown'
         elif is_qtbl(arg_value):
             self._table2flds(arg_value, 'tbl')
-        elif isinstance(arg_value, dict):  # an unannotated dict, same as the dict annotation
-            self.jf['initial'] = dict_to_qtbl(arg_value)
-            self._table2flds(arg_value, 'map')
+        elif is_column_based(arg_value):
+            self._table2flds(arg_value, 'tbl')
+        # elif isinstance(arg_value, dict):  # an unannotated dict, can't be resolved
+        #     it could be qkv or qdict, hence annotation needs to be specified
+        # elif isinstance(arg_value, list):  # an unannotated list, can't be resolved
+        #     it could be qlist or qtbl row_based or row_lists, hence annotation needs to be specified
         elif isinstance(arg_value, pd.DataFrame):
             self._table2flds(arg_value, 'table')
         else:
@@ -423,7 +424,7 @@ class QJField:  # 11422
         self.doc_info['url'] = False
         self.doc_info['table_in'] = True
         self.jf['type'] = 'table'
-        self.s2f = {'type': s2f_type}  # 'table' -> DataFrame, 'tbl' -> plain dict, 'map' -> dict of Key/Value rows
+        self.s2f = {'type': s2f_type}  # 'table' -> DataFrame, 'tbl' -> plain dict, 'kv' -> dict of Key/Value rows
 
 
 def type_of_value(value):

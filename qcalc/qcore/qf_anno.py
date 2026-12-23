@@ -4,7 +4,7 @@
 import io
 import json
 import logging
-import typing
+from collections.abc import Mapping
 import pandas as pd
 from .mod_qfile import QFile
 from .qc_qty import Qty
@@ -239,27 +239,18 @@ class qtbl(dict):  # {'columns': [...], 'data': [[...]]} - safe table, no DataFr
 
 
 # Key/Value table input that gives the function a plain dict; a dict or dict[K, V] annotation becomes this.
-class qmap(dict):
+class qkv(dict):
     pass
 
 
-MAP_COLUMNS = ['Key', 'Value']
+KV_COLUMNS = ['Key', 'Value']
 
 
-def as_qmap_annotation(annotation, default=None):
-    # dict, dict[K, V] and an unannotated plain dict default are all a Key/Value table
-    if annotation is dict or typing.get_origin(annotation) is dict:
-        return qmap
-    if annotation is None and isinstance(default, dict) and not is_qtbl(default):
-        return qmap
-    return annotation
-
-
-def dict_to_qtbl(value):
+def qkv_to_qtbl(value):
     # a dict becomes Key/Value rows; a table (already shaped or posted JSON) is left as is
     if isinstance(value, dict) and not is_qtbl(value):
-        return {'columns': MAP_COLUMNS, 'data': [[k, v] for k, v in value.items()]}
-    return value if value is not None else {'columns': MAP_COLUMNS, 'data': []}
+        return {'columns': KV_COLUMNS, 'data': [[k, v] for k, v in value.items()]}
+    return value if value is not None else {'columns': KV_COLUMNS, 'data': []}
 
 
 def qtbl_to_dict(value):
@@ -274,8 +265,43 @@ def qtbl_to_dict(value):
 
 
 def is_qtbl(value):
-    # Check if the given value is a safe table (qtbl) dictionary with 'columns' and 'data' keys.
+    """
+    Check if the given value is a safe table (qtbl) dictionary with 'columns' and 'data' keys.
+    Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
+    """
     return isinstance(value, dict) and {"columns", "data"} <= value.keys()
+
+
+def is_column_based(data: dict[str, list]):
+    """
+    Check if the given data is a non-empty mapping (dictionary) with list or tuple values.
+    Example: {'a': [1, 2], 'b': [3, 4]}
+    """
+    return isinstance(data, Mapping) and bool(data) and isinstance(next(iter(data.values())), (list, tuple))
+
+
+def is_row_based(data: list[dict]):
+    """
+    Check if the given data is a non-empty list or tuple of mappings (dictionaries).
+    Example: [{'a': 1}, {'b': 2}]
+    """
+    return isinstance(data, (list, tuple)) and bool(data) and isinstance(data[0], Mapping)
+
+
+def is_row_lists(data: list[list]):
+    """
+    Check if the given data is a non-empty list or tuple of sequences (lists or tuples).
+    Example: [[1, 2], [3, 4]]
+    """
+    return isinstance(data, (list, tuple)) and bool(data) and isinstance(data[0], (list, tuple))
+
+
+def is_empty_data(data):
+    """
+    Check if the given data is empty or None.
+    Example: None, [], (), {}, or any empty list/tuple/dict.
+    """
+    return data is None or (isinstance(data, (list, tuple, dict)) and not data)
 
 
 # Display output field containing HTML markup.

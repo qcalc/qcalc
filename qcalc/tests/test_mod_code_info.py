@@ -46,7 +46,7 @@ def test_defaults_are_not_repeated_in_schema():
 
     assert result.func_name == 'calc'
     assert 'schema' not in result.spec  # qcalc derives type and initial from the defaults
-    assert _tabs(result) == {'Settings': ['x', 'n', 'flag', 'name']}
+    assert 'input_blocks' not in result.spec  # automatic tabs start at six fields
 
 
 def test_explicit_defaults_hint_writes_type_and_initial():
@@ -60,9 +60,9 @@ def test_explicit_defaults_hint_writes_type_and_initial():
 
 
 def test_out_schema_hint_is_written_and_a_type_name_is_short_for_a_type_entry():
-    result = build_info('def calc(x=1.0):', hints={'out_schema': {'result': 'map', 'T': {'attrs': {'page_all': True}}}})
+    result = build_info('def calc(x=1.0):', hints={'out_schema': {'result': 'kv', 'T': {'attrs': {'page_all': True}}}})
 
-    assert result.spec['out_schema'] == {'result': {'type': 'map'}, 'T': {'attrs': {'page_all': True}}}
+    assert result.spec['out_schema'] == {'result': {'type': 'kv'}, 'T': {'attrs': {'page_all': True}}}
     assert 'out_schema' not in build_info('def calc(x=1.0):').spec
 
 
@@ -310,21 +310,41 @@ def test_outputs_are_scanned_from_returned_dict_only_in_own_body():
         "    out['B Two'] = 2\n"
         "    out['C Three'] = 3\n"
         "    out['D Four'] = 4\n"
+        "    out['E Five'] = 5\n"
+        "    out['F Six'] = 6\n"
         "    return out\n"
     )
     result = build_info(source)
     tabs = result.spec['output_blocks'][0]['tabs']
 
-    assert tabs == [{'title': 'Results', 'fields': ['A One', 'B Two', 'C Three', 'D Four']}]
+    assert tabs == [
+        {'title': 'Results 1', 'fields': ['A One', 'B Two', 'C Three', 'D Four']},
+        {'title': 'Results 2', 'fields': ['E Five', 'F Six']},
+    ]
     assert 'hidden' not in str(tabs)
 
 
-def test_output_hint_groups_by_first_word():
-    hints = {'outputs': 'Summary, Procurement Summary, Procurement Detail, Chart'}
+def test_explicit_output_groups_are_preserved():
+    hints = {
+        'outputs': 'Summary, Procurement Summary, Procurement Detail, Chart',
+        'output_tabs': True,
+        'output_groups': {
+            'Procurement': ['Procurement Summary', 'Procurement Detail'],
+        },
+    }
     result = build_info('def calc(x=1.0):', hints=hints)
     assert result.spec['output_blocks'][0]['tabs'] == [
-        {'title': 'Results', 'fields': ['Summary', 'Chart']},
         {'title': 'Procurement', 'fields': ['Procurement Summary', 'Procurement Detail']},
+        {'title': 'Other Results', 'fields': ['Summary', 'Chart']},
+    ]
+
+
+def test_outputs_without_groups_are_split_into_tabs_of_four():
+    hints = {'outputs': 'A, B, C, D, E, F'}
+    result = build_info('def calc(x=1.0):', hints=hints)
+    assert result.spec['output_blocks'][0]['tabs'] == [
+        {'title': 'Results 1', 'fields': ['A', 'B', 'C', 'D']},
+        {'title': 'Results 2', 'fields': ['E', 'F']},
     ]
 
 

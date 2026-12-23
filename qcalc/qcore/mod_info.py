@@ -621,8 +621,8 @@ class InfoBuilder:
 
     def _add_layout(self, spec):
         hints = self.hints
-        use_inputs = hints.get('input_tabs', len(self.args) >= MIN_FIELDS_FOR_TABS)
-        use_outputs = hints.get('output_tabs', len(self.outputs) >= MIN_FIELDS_FOR_TABS)
+        use_inputs = hints.get('input_tabs', round(len(self.args) / MIN_FIELDS_FOR_TABS) >= 2)
+        use_outputs = hints.get('output_tabs', round(len(self.outputs) / MIN_FIELDS_FOR_TABS) >= 2)
         input_tabs = self._input_tabs() if use_inputs else []
         output_tabs = self._output_tabs(hints.get('output_groups') or {}) if use_outputs else []
 
@@ -678,6 +678,14 @@ class InfoBuilder:
 
     def _output_tabs(self, output_groups):
         outputs = self.outputs
+        if not output_groups and len(outputs) > MIN_FIELDS_FOR_TABS:
+            return [
+                {
+                    'title': f'Results {index // MIN_FIELDS_FOR_TABS + 1}',
+                    'fields': outputs[index:index + MIN_FIELDS_FOR_TABS],
+                }
+                for index in range(0, len(outputs), MIN_FIELDS_FOR_TABS)
+            ]
         tabs = []
         placed = set()
         for group_title, names in output_groups.items():
@@ -686,23 +694,12 @@ class InfoBuilder:
                 tabs.append({'title': group_title, 'fields': names})
                 placed.update(names)
         rest = [o for o in outputs if o not in placed]
-        firsts = {}
-        for name in rest:
-            firsts.setdefault(name.split()[0].lower(), []).append(name)
-        results = {'title': 'Results', 'fields': []}
-        for members in firsts.values():
-            if len(members) >= 2:
-                tabs.append({'title': self._tab_title(members[0].split()[0]), 'fields': members})
-            else:
-                if not results['fields']:
-                    tabs.append(results)
-                results['fields'].extend(members)
-        if any(t is not results and t['title'] == 'Results' for t in tabs):
-            results['title'] = 'Other Results'
+        if rest:
+            tabs.append({
+                'title': 'Other Results' if tabs else 'Results',
+                'fields': rest,
+            })
         return tabs
-
-    def _tab_title(self, name):
-        return self.titler(name) if name == name.lower() else name
 
     # ----- show / hide
 
@@ -886,7 +883,7 @@ class InfoBuilder:
         if to_bool(hints.get('table_out_all')):
             spec['table_out_all'] = True
         out_schema = hints.get('out_schema')
-        if isinstance(out_schema, dict) and out_schema:  # {'result': 'map'} is short for {'result': {'type': 'map'}}
+        if isinstance(out_schema, dict) and out_schema:  # {'result': 'kv'} is short for {'result': {'type': 'kv'}}
             spec['out_schema'] = {k: {'type': v} if isinstance(v, str) else v for k, v in out_schema.items()}
 
     def _add_extra(self, spec):
@@ -938,8 +935,8 @@ def build_info(source, overrides=None, hints=None, table_helpers=None):
     ``type`` override, e.g. ``'char'`` for a library function that processes text; it defaults to
     ``qconst.DEFAULT_ARG_TYPE``, which qcalc applies itself, so nothing is written for that type.
     ``interactive``, ``remember`` (written only when False) and ``table_out_all`` are flags.
-    ``out_schema`` is ``{result title: {'type': 'map', 'attrs': {...}}}``, where ``{'result': 'map'}`` is short
-    for ``{'result': {'type': 'map'}}``; a top-level dict returned by the function is titled ``result``.
+    ``out_schema`` is ``{result title: {'type': 'kv', 'attrs': {...}}}``, where ``{'result': 'kv'}`` is short
+    for ``{'result': {'type': 'kv'}}``; a top-level dict returned by the function is titled ``result``.
     ``anyof`` is one group of argument names per line, ``images`` is ``{'top': paths, 'bottom': paths}``,
     ``onsubmit`` and ``script`` are JavaScript, and ``extra`` is a dict literal for the other public keys
     (``step2``, ``autofill``, ``related``, ``provides_data``, ...). A dict in ``extra`` is merged into the

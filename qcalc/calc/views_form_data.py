@@ -50,6 +50,9 @@ def build_dynamic_form_context(request, json_schema, json_data, json_s2f, json_d
 
 def load_user_preferences(request: HtmxHttpRequest):
     # | session level: import user preferences into the current request
+    # | Anonymous users: Reads from the session and returns a copy.
+    # | Authenticated users: Executes a database query on every call.
+    # | Keeping request.session_pref avoids repeating database query during preference resolution.
     us = QPref.getp().copy()  # | User Session Preference, Defaults for the user
     request.session_pref = us
     request.pref.update(us)  # | effective values are computed later by resolve_effective_prefs()

@@ -11,6 +11,7 @@ import qsett
 qsett.init()
 
 from calc.views_input_phase import InputPhase
+from calc.views_info_meta import CalculatorMetadata
 from calc.views_output_phase import OutputPhase
 from calc.mod_prefs import (
     resolve_effective_prefs,
@@ -22,6 +23,23 @@ from calc.views_form_data import (
 )
 from calc import QPref
 from qutil import FormFlowState
+
+
+def test_reload_preserves_local_preferences_without_merging_commands():
+    action = {'cmd': 'modify_input', 'reload': True, 'slider_enabled': '1'}
+    saved = {'interactive_enabled': '0', 'slider_enabled': '0', 'cmd': 'calculate'}
+    request = SimpleNamespace(method='POST', pref={}, POST={
+        'qcalc_action': json.dumps(action), 'extra': json.dumps(saved),
+    })
+    request.fs = FormFlowState.from_request(request)
+
+    apply_persistent_request_prefs(request)
+
+    assert request.fs.extra == action
+    assert request.pref == {'interactive_enabled': False, 'slider_enabled': True}
+    assert json.loads(OutputPhase(request, '', '', None).serialize_persistent_request_prefs()) == {
+        'interactive_enabled': '0', 'slider_enabled': '1',
+    }
 
 
 def test_persistent_request_preferences_round_trip_without_commands():
@@ -57,7 +75,7 @@ def test_persistent_request_preferences_round_trip_without_commands():
 
 def test_user_preference_initializes_per_card_interactive_state(monkeypatch):
     monkeypatch.setattr(QPref, 'getp', lambda: {'interactive': False})
-    request = SimpleNamespace(pref={}, json_doc={'info': {}})
+    request = SimpleNamespace(pref={}, json_doc=CalculatorMetadata._defaults('bmi'))
 
     load_user_preferences(request)
     resolve_effective_prefs(request)
@@ -77,7 +95,7 @@ def test_user_preference_initializes_per_card_interactive_state(monkeypatch):
 ])
 def test_user_preference_initializes_per_card_slider_state(monkeypatch, user_pref, expected):
     monkeypatch.setattr(QPref, 'getp', lambda: dict(user_pref))
-    request = SimpleNamespace(pref={}, json_doc={'info': {}})
+    request = SimpleNamespace(pref={}, json_doc=CalculatorMetadata._defaults('bmi'))
 
     load_user_preferences(request)
     resolve_effective_prefs(request)
@@ -87,7 +105,8 @@ def test_user_preference_initializes_per_card_slider_state(monkeypatch, user_pre
 
 def test_card_slider_state_overrides_user_preference(monkeypatch):
     monkeypatch.setattr(QPref, 'getp', lambda: {'slider': False})
-    request = SimpleNamespace(pref={}, fs=FormFlowState(extra={'slider_enabled': '1'}), json_doc={'info': {}})
+    request = SimpleNamespace(pref={}, fs=FormFlowState(extra={'slider_enabled': '1'}),
+                              json_doc=CalculatorMetadata._defaults('bmi'))
 
     load_user_preferences(request)
     apply_persistent_request_prefs(request)
@@ -144,6 +163,7 @@ def test_request_layout_selects_static_template():
         fs=FormFlowState(extra={'layout': 'tb'}),
         json_doc={
             'info': {
+                **CalculatorMetadata._defaults('bmi')['info'],
                 'layout': 'lr',
                 'template': 'lr',
                 'inp1': '*',
@@ -168,6 +188,7 @@ def test_request_layout_preserves_dynamic_template():
         fs=FormFlowState(extra={'layout': 'tb'}),
         json_doc={
             'info': {
+                **CalculatorMetadata._defaults('bmi')['info'],
                 'layout': 'lr',
                 'template': 'dynamic',
                 'inp1': '*',

@@ -139,6 +139,26 @@
 
         form.qcalcCancelInteractive = cancelPendingCalculation;
 
+        // Only the latest reload may calculate, using the rebuilt controls.
+        var latestReload = null;
+        form.addEventListener('htmx:beforeSend', function(event) {
+            var detail = event.detail;
+            if (detail.requestConfig.qcalcReload) {
+                cancelPendingCalculation();
+                latestReload = detail.xhr;
+            }
+        });
+        form.addEventListener('htmx:afterSettle', function(event) {
+            var detail = event.detail;
+            if (detail.target !== form || !latestReload || detail.xhr !== latestReload) {
+                return;
+            }
+            latestReload = null;
+            if (detail.xhr.status === 200) {
+                scheduleCalculation();
+            }
+        });
+
         form.addEventListener('htmx:afterRequest', function() {
             form.classList.remove('qcalc-auto-calc');
         });

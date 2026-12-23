@@ -102,6 +102,15 @@ const QCALC_TOK_FIELD_SEP = '_';
         }
         detail.headers = detail.headers || {};
         detail.headers['X-QCalc-Structural-Cmd'] = '1';
+        // Reload replaces only the form contents. Keep the user's live-mode choice.
+        try {
+            detail.qcalcReload = JSON.parse(params.qcalc_action || '{}').reload === true;
+        } catch (_err) {
+            detail.qcalcReload = false;
+        }
+        if (detail.qcalcReload) {
+            return;
+        }
         // the form is about to be replaced; re-allow live calculation on
         // the replacement form (undoes any earlier qcalcSuspendInteractive)
         form.dataset.interactiveEnabled = 'true';

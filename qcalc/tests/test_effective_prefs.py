@@ -98,6 +98,14 @@ def test_bmi_like_calculator_layout_wins_over_saved_user_layout():
     assert request.json_doc['info']['template'] == 'lr'
 
 
+def test_undeclared_preferences_follow_calculator_metadata_defaults():
+    request = _resolve(_request({'interactive': True}, info={'interactive': True, 'layout': 'tb'}))
+
+    assert request.json_doc['info']['interactive'] is True
+    assert request.pref['layout'] == 'tb'
+    assert request.json_doc['info']['template'] == 'tb'
+
+
 def test_template_follows_effective_layout():
     request = _resolve(_request({'layout': 'tb'}))
 
@@ -105,11 +113,12 @@ def test_template_follows_effective_layout():
 
 
 @pytest.mark.parametrize('session, declared, info_interactive, expected', [
-    ({'interactive': True}, [], False, True),  # calculator defaults to the session value
+    ({'interactive': True}, [], False, False),  # calculator must opt in
     ({'interactive': False}, [], False, False),
     ({'interactive': True}, ['interactive'], False, False),  # calculator opts out
     ({'interactive': True}, ['interactive'], True, True),
     ({'interactive': False}, ['interactive'], True, False),  # session vetoes
+    ({'interactive': False}, ['interactive'], False, False),
     ({}, ['interactive'], True, False),
 ])
 def test_interactive_is_a_gate(session, declared, info_interactive, expected):

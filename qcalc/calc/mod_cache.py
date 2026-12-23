@@ -396,5 +396,5 @@ QMyCalAI = QSession(prefix='mycal_ai', volatile=False)
 # | session_specific prompt/response cache for mycal2()
 QOpenAIChat = QSession(prefix='ai_chat', volatile=False)
 
-def session_prefs():
+def session_prefs(): # not used
     return QPref.getp()

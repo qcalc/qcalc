@@ -11,8 +11,10 @@ A preference can be defined at three levels, resolved once per request by resolv
 
 Modes (PREF_OPTIONS[key]['mode']):
 - 'override': request > calculator > session > default
-- 'gate':     calculator and session must both allow it (the calculator defaults to the session value)
+- 'gate':     calculator metadata and session must both allow it
 """
+
+import json
 
 from qconst import QCALC_LAYOUTS
 
@@ -45,14 +47,12 @@ PREF_OPTIONS = {
         'extra': 'layout',
         'calc': True,
         'mode': 'override',
-        'default': 'lr',
         'parse': _parse_layout,
         'serialize': str,
     },
     'interactive': {
         'calc': True,
         'mode': 'gate',
-        'default': False,
     },
     'interactive_enabled': {
         'extra': 'interactive_enabled',
@@ -92,10 +92,21 @@ def _request_overrides(request):
 def apply_persistent_request_prefs(request):
     # | request level: import the values posted in 'extra'
     overrides = _request_overrides(request)
+    extra = request.fs.extra
+    # FormFlowState selects the action payload instead of the form's saved preferences.
+    post = getattr(request, 'POST', {})
+    if 'qcalc_action' in post:
+        try:
+            persistent = json.loads(post.get('extra') or '{}')
+        except (ValueError, TypeError):
+            persistent = {}
+        if isinstance(persistent, dict):
+            extra = {**persistent, **extra}
+
     for key, option in PREF_OPTIONS.items():
         extra_key = option.get('extra')
-        if extra_key and extra_key in request.fs.extra:
-            value = option['parse'](request.fs.extra[extra_key])
+        if extra_key and extra_key in extra:
+            value = option['parse'](extra[extra_key])
             request.pref[key] = value
             overrides[key] = value
 
@@ -112,19 +123,16 @@ def resolve_effective_prefs(request):
     overrides = _request_overrides(request)
 
     for key, option in PREF_OPTIONS.items():
-        # Step 1: session level value, or the option's default when the user never saved one
+        # Step 1: look up the session preference independently of calculator metadata.
         session_key = option.get('session', key)
-        session_has = session_key in session
-        session_value = session[session_key] if session_has else option.get('default')
 
         # Step 2a: 'gate' mode (interactive): the calculator and the session must both allow it
         if option.get('mode') == 'gate':
-            # the calculator defaults to the session value when it did not declare the option
-            calc_value = info.get(key) if key in declared else session_value
-            info[key] = bool(calc_value) and bool(session_value)
+            # CalculatorMetadata supplies the default; partial metadata grants no opt-in.
+            info[key] = bool(info.get(key)) and bool(session.get(session_key))
             # request.pref keeps the session value, it is the user's veto
-            if session_has:
-                request.pref[key] = session_value
+            if session_key in session:
+                request.pref[key] = session[session_key]
             continue
 
         # Step 2b: 'override' mode, the most specific level wins: request > calculator > session > default
@@ -132,8 +140,10 @@ def resolve_effective_prefs(request):
             value = overrides[key]
         elif key in declared:
             value = info[key]
-        elif session_has:
+        elif session_key in session:
             value = session[session_key]
+        elif option.get('calc'):
+            value = info[key]
         elif 'default' in option:
             value = option['default']
         else:

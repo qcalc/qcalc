@@ -10,6 +10,7 @@ import qsett
 
 qsett.init()
 
+from django.http import QueryDict
 from calc.views_input_phase import InputPhase
 from calc.views_info_meta import CalculatorMetadata
 from calc.views_output_phase import OutputPhase
@@ -28,15 +29,21 @@ from qutil import FormFlowState
 def test_reload_preserves_local_preferences_without_merging_commands():
     action = {'cmd': 'modify_input', 'reload': True, 'slider_enabled': '1'}
     saved = {'interactive_enabled': '0', 'slider_enabled': '0', 'cmd': 'calculate'}
-    request = SimpleNamespace(method='POST', pref={}, POST={
-        'qcalc_action': json.dumps(action), 'extra': json.dumps(saved),
-    })
+    post = QueryDict(mutable=True)
+    post.update({'qcalc_action': json.dumps(action), 'extra': json.dumps(saved)})
+    request = SimpleNamespace(method='POST', pref={}, POST=post, json_doc=CalculatorMetadata._defaults('bmi'))
     request.fs = FormFlowState.from_request(request)
 
-    apply_persistent_request_prefs(request)
+    # InputPhase builds the schema and clears transport fields before resolving preferences.
+    PostedInputProcessor(request, '', '', {}).consume_action_payload()
+    assert post['extra'] == post['qcalc_action'] == ''
+    phase = InputPhase.__new__(InputPhase)
+    phase.request = request
+    phase.apply_effective_prefs()
 
     assert request.fs.extra == action
-    assert request.pref == {'interactive_enabled': False, 'slider_enabled': True}
+    assert request.pref['interactive_enabled'] is False
+    assert request.pref['slider_enabled'] is True
     assert json.loads(OutputPhase(request, '', '', None).serialize_persistent_request_prefs()) == {
         'interactive_enabled': '0', 'slider_enabled': '1',
     }

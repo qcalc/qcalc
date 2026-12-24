@@ -102,18 +102,15 @@ const QCALC_TOK_FIELD_SEP = '_';
         }
         detail.headers = detail.headers || {};
         detail.headers['X-QCalc-Structural-Cmd'] = '1';
-        // Reload replaces only the form contents. Keep the user's live-mode choice.
+        // Structural submits must not change the user's live-mode choice.
+        if (form.qcalcCancelInteractive) {
+            form.qcalcCancelInteractive();
+        }
         try {
             detail.qcalcReload = JSON.parse(params.qcalc_action || '{}').reload === true;
         } catch (_err) {
             detail.qcalcReload = false;
         }
-        if (detail.qcalcReload) {
-            return;
-        }
-        // the form is about to be replaced; re-allow live calculation on
-        // the replacement form (undoes any earlier qcalcSuspendInteractive)
-        form.dataset.interactiveEnabled = 'true';
     });
 
     // After a structural (full-form) swap completes, restore the form's

@@ -118,7 +118,6 @@
     const TOK_TABLE_ED = "_table_ed";
     const TOK_ID_PREFIX = "id_";
     const TOK_FORM_PREFIX = "form-";
-    const TOK_EXTRA_PREFIX = "extra_";
 
     function tableDataFieldId(tableId) {
         return TOK_ID_PREFIX + tableId;
@@ -632,8 +631,10 @@
     // (#output-part-cid); table structural commands (Update/Resize/Edit)
     // need the whole form re-rendered, so ask the shared helper for a
     // full-form submit (qcalc.js handles the swap retarget, server routes it).
-    function submitWithFullFormSwap(cid) {
+    function submitWithFullFormSwap(cid, cmd) {
         if (window.QCalcActions && window.QCalcActions.qcalc_FullFormSubmit) {
+            // Keep the card's saved preferences alongside the table command.
+            window.QCalcActions.updateExtra(cid, { cmd });
             window.QCalcActions.qcalc_FullFormSubmit(cid);
         }
     }
@@ -686,23 +687,9 @@
         if (updateButton.length > 0 && !updateButton.data("qcalc_Bound")) {
             updateButton.on("click", function() {
                 const form = this.closest("form");
-                const shouldResumeInteractive = form
-                    && form.dataset
-                    && form.dataset.interactiveEnabled === 'true';
-                if (form && form.qcalcSuspendInteractive) {
-                    form.qcalcSuspendInteractive();
-                }
                 updateAllData($(this));
-                if (shouldResumeInteractive) {
-                    if (form && form.qcalcResumeInteractive) {
-                        form.qcalcResumeInteractive();
-                    }
-                    const calculateButton = form
-                        ? form.querySelector('button[type="submit"]')
-                        : null;
-                    if (calculateButton && !calculateButton.disabled) {
-                        calculateButton.click();
-                    }
+                if (form && form.qcalcCalculateNow) {
+                    form.qcalcCalculateNow();
                 }
                 $(this).prop("disabled", true);
             });
@@ -712,10 +699,6 @@
         const resizeButton = $("#" + tableControlId(tableId, TOK_TABLE_RESIZE));
         if (resizeButton.length > 0 && !resizeButton.data("qcalc_Bound")) {
             resizeButton.on("click", function() {
-                const form = this.closest("form");
-                if (form && form.qcalcSuspendInteractive) {
-                    form.qcalcSuspendInteractive();
-                }
                 const dataFieldId = tableDataFieldId(tableId);
                 const $rowField = $("#" + dataFieldId + TOK_ROW);
                 const $colField = $("#" + dataFieldId + TOK_COL);
@@ -732,10 +715,8 @@
                     tableElem.dataset.qcalc_StagedShape = JSON.stringify([String(clampedRow), String(clampedCol)]);
                 }
                 const cid = getCidOf($(this));
-                const extraFieldId = TOK_EXTRA_PREFIX + cid;
-                $("#" + extraFieldId).val(JSON.stringify({"cmd": "resize_table"}));
                 rememberFullscreenTableState(tableId);
-                submitWithFullFormSwap(cid);
+                submitWithFullFormSwap(cid, "resize_table");
             });
             resizeButton.data("qcalc_Bound", "1");
         }
@@ -743,19 +724,12 @@
         const edButton = $("#" + tableControlId(tableId, TOK_TABLE_ED));
         if (edButton.length > 0 && !edButton.data("qcalc_Bound")) {
             edButton.on("click", function() {
-                const form = this.closest("form");
-                if (form && form.qcalcSuspendInteractive) {
-                    form.qcalcSuspendInteractive();
-                }
                 updateAllData($(this));
                 setUpdateButtonEnabled(tableId, false);
                 const cid = getCidOf($(this));
-                const extraFieldId = TOK_EXTRA_PREFIX + cid;
                 const action = this.innerText === 'Display' ? 'display_table' : 'edit_table';
-                const extra = JSON.stringify({"cmd": action});
-                $("#" + extraFieldId).val(extra);
                 rememberFullscreenTableState(tableId);
-                submitWithFullFormSwap(cid);
+                submitWithFullFormSwap(cid, action);
             });
             edButton.data("qcalc_Bound", "1");
         }

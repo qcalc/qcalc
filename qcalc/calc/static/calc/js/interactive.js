@@ -130,24 +130,36 @@
         var latestReload = null;
         var reloadSwapped = false;
 
-        function scheduleCalculation() {
+        function canCalculate() {
             // With hx-sync="this:replace", an automatic submit could abort the reload
             // and calculate with stale inputs. Wait for the rebuilt form to settle.
-            if (latestReload || form.dataset.interactiveEnabled !== 'true') {
-                return;
-            }
-            clearTimeout(timer);
-            timer = setTimeout(function() {
-                var calculateButton = form.querySelector('button[type="submit"]');
-                if (calculateButton && !calculateButton.disabled) {
-                    // marker lets CSS delay the spinner (500ms) for this code-triggered run only
-                    form.classList.add('qcalc-auto-calc');
-                    calculateButton.click();
-                }
-            }, 300);
+            return !latestReload && form.dataset.interactiveEnabled === 'true';
         }
 
+        // Table Update runs immediately; ordinary edits use the same guard after debounce.
+        function calculateNow() {
+            cancelPendingCalculation();
+            if (!canCalculate()) {
+                return;
+            }
+            var calculateButton = form.querySelector('button[type="submit"]');
+            if (calculateButton && !calculateButton.disabled) {
+                // marker lets CSS delay the spinner (500ms) for this code-triggered run only
+                form.classList.add('qcalc-auto-calc');
+                calculateButton.click();
+            }
+        }
+
+        function scheduleCalculation() {
+            if (canCalculate()) {
+                clearTimeout(timer);
+                timer = setTimeout(calculateNow, 300);
+            }
+        }
+
+        form.qcalcCalculateNow = calculateNow;
         form.qcalcCancelInteractive = cancelPendingCalculation;
+        form.addEventListener('submit', cancelPendingCalculation, true);
 
         // Only the latest reload may calculate, using the rebuilt controls.
         form.addEventListener('htmx:beforeSend', function(event) {
@@ -202,10 +214,6 @@
         });
         form.addEventListener('change', function(event) {
             if (isInputTableEvent(event)) {
-                cancelPendingCalculation();
-            } else if (event.target
-                && event.target.dataset
-                && event.target.dataset.qcalcSyntheticChange === '1') {
                 cancelPendingCalculation();
             } else if (!isSelect2Control(event.target)
                 && event.target.matches('input:not([type="hidden"]), select')) {

@@ -14,8 +14,6 @@ Modes (PREF_OPTIONS[key]['mode']):
 - 'gate':     calculator metadata and session must both allow it
 """
 
-import json
-
 from qconst import QCALC_LAYOUTS
 
 
@@ -92,17 +90,8 @@ def _request_overrides(request):
 def apply_persistent_request_prefs(request):
     # | request level: import the values posted in 'extra'
     overrides = _request_overrides(request)
-    extra = request.fs.extra
-    # FormFlowState selects the action payload instead of the form's saved preferences.
-    post = getattr(request, 'POST', {})
-    if 'qcalc_action' in post:
-        try:
-            persistent = json.loads(post.get('extra') or '{}')
-        except (ValueError, TypeError):
-            persistent = {}
-        if isinstance(persistent, dict):
-            extra = {**persistent, **extra}
-
+    # Only registered preferences are read; explicit action values take precedence.
+    extra = request.fs.form_extra | request.fs.extra
     for key, option in PREF_OPTIONS.items():
         extra_key = option.get('extra')
         if extra_key and extra_key in extra:

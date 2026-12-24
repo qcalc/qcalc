@@ -51,7 +51,7 @@
             return;
         }
 
-        selected.addEventListener("change", function(e) {
+        function applyRelated(e) {
             setEnabledState(relFields, idPrefix, i);
             const rData = resolveRelatedData(relatedData, relFields, idPrefix, i, e.target.value);
             const nextSelect = elemAt(relFields, idPrefix, i + 1);
@@ -73,7 +73,9 @@
                     nextSelect.options[nextSelect.options.length] = new Option(keyr, keyr);
                 }
             }
-        });
+        }
+        selected.addEventListener("change", applyRelated);
+        selected.addEventListener("qcalc:init", applyRelated);
 
         selected.dataset.qcalc_RelatedBound = "1";
     }
@@ -110,7 +112,7 @@
                 continue;
             }
             select.value = initialData[i];
-            select.dispatchEvent(new Event("change"));
+            select.dispatchEvent(new Event("qcalc:init"));
         }
     }
 

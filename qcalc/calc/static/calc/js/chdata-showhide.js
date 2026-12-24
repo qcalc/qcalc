@@ -60,7 +60,7 @@ var SCRIPT_RUNTIME_VAR = "@";
             return;
         }
 
-        changedElem.addEventListener("change", function(e) {
+        function applyShowhide(e) {
             e = e || window.event;
             var target = e.target || e.srcElement;
             var fieldElem = target || changedElem;
@@ -69,7 +69,9 @@ var SCRIPT_RUNTIME_VAR = "@";
             showhide_listof_elems_and_parts(showhideFlds, idPrefix, tf_va, indepFields);
             var cid = idPrefix.slice(TOK_ID_PREFIX.length, -TOK_FIELD_SEP.length);
             refreshTabbedPanes(document.getElementById('form-' + cid) || document);
-        });
+        }
+        changedElem.addEventListener("change", applyShowhide);
+        changedElem.addEventListener("qcalc:init", applyShowhide);
 
         changedElem.dataset.qcalc_ShowhideBound = boundGroups + token;
     }
@@ -219,9 +221,7 @@ var SCRIPT_RUNTIME_VAR = "@";
                 if (changedElem) {
                     var checkedRadio = changedElem.querySelector('input[type="radio"]:checked');
                     var initialElem = checkedRadio || changedElem;
-                    initialElem.dataset.qcalcSyntheticChange = "1";
-                    initialElem.dispatchEvent(new Event("change", { bubbles: true }));
-                    delete initialElem.dataset.qcalcSyntheticChange;
+                    initialElem.dispatchEvent(new Event("qcalc:init", { bubbles: true }));
                 }
             }
         });
@@ -259,17 +259,14 @@ var SCRIPT_RUNTIME_VAR = "@";
     });
 
     document.body.addEventListener("htmx:afterSwap", function(evt) {
-        var target = evt && evt.detail ? evt.detail.target : null;
-        var root = target || document;
-        initShowhideInScope(root);
-
-        // Some swap paths can leave script-data outside the immediate target.
-        // Fallback keeps rebind reliable after calculate/refresh flows.
-        var scopedHasData = $(root).find('script[type="application/json"][id$="' + TOK_SCRIPT_DATA_SHOWHIDE_SUFFIX + '"]').length > 0
-            || $(root).is('script[type="application/json"][id$="' + TOK_SCRIPT_DATA_SHOWHIDE_SUFFIX + '"]');
-        if (!scopedHasData) {
-            initShowhideInScope(document);
+        var target = evt.target;
+        if (!target || !target.closest) {
+            return;
         }
+
+        // The metadata may be outside the swapped fragment but inside its calculator.
+        var form = target.closest('form[id^="form-"]');
+        initShowhideInScope(form || target);
     });
 })();
 

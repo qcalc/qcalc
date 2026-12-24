@@ -42,7 +42,7 @@
             return;
         }
 
-        fieldElem.addEventListener("change", function() {
+        function applyAnyof() {
             var editedVal = fieldElem.value;
             if (!editedVal) {
                 return;  // emptying a field leaves the others as they are
@@ -53,7 +53,9 @@
                     clearFieldValue(idPrefix + groupFields[j]);
                 }
             }
-        });
+        }
+        fieldElem.addEventListener("change", applyAnyof);
+        fieldElem.addEventListener("qcalc:init", applyAnyof);
 
         fieldElem.dataset.qcalc_AnyofBound = boundGroups + token;
     }
@@ -72,12 +74,12 @@
             }
         }
 
-        // Fire a change on each base field so a pre-filled field clears its siblings when the form opens.
+        // Initialize each base field so a pre-filled field clears its siblings when the form opens.
         // Where several fields are pre-filled, the first one in the group wins.
         for (var m = 0; m < groupFields.length; m++) {
             var triggerElem = document.getElementById(idPrefix + groupFields[m]);
             if (triggerElem) {
-                triggerElem.dispatchEvent(new Event("change"));
+                triggerElem.dispatchEvent(new Event("qcalc:init"));
             }
         }
     }

@@ -1,5 +1,10 @@
 // qCalc live form interaction
 (function() {
+    if (window.__qcalc_InteractiveBootstrapped) {
+        return;
+    }
+    window.__qcalc_InteractiveBootstrapped = true;
+
     const TOK_FORM_PREFIX = 'form-';
     const TOK_OUTPUT_PREFIX = '#output-part-';
 
@@ -122,8 +127,13 @@
             return control.value;
         }
 
+        var latestReload = null;
+        var reloadSwapped = false;
+
         function scheduleCalculation() {
-            if (form.dataset.interactiveEnabled !== 'true') {
+            // With hx-sync="this:replace", an automatic submit could abort the reload
+            // and calculate with stale inputs. Wait for the rebuilt form to settle.
+            if (latestReload || form.dataset.interactiveEnabled !== 'true') {
                 return;
             }
             clearTimeout(timer);
@@ -140,12 +150,25 @@
         form.qcalcCancelInteractive = cancelPendingCalculation;
 
         // Only the latest reload may calculate, using the rebuilt controls.
-        var latestReload = null;
         form.addEventListener('htmx:beforeSend', function(event) {
             var detail = event.detail;
             if (detail.requestConfig.qcalcReload) {
                 cancelPendingCalculation();
                 latestReload = detail.xhr;
+                reloadSwapped = false;
+                // This form swaps immediately, but settles later. If no swap occurred
+                // (abort, error, 204 or cancelled swap), afterSettle won't release the guard.
+                // Check identity so an older request cannot unlock a newer reload.
+                detail.xhr.addEventListener('loadend', function() {
+                    if (latestReload === this && !reloadSwapped) {
+                        latestReload = null;
+                    }
+                }, { once: true });
+            }
+        });
+        form.addEventListener('htmx:afterSwap', function(event) {
+            if (event.detail.target === form && event.detail.xhr === latestReload) {
+                reloadSwapped = true;
             }
         });
         form.addEventListener('htmx:afterSettle', function(event) {

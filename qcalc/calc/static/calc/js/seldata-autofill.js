@@ -40,12 +40,14 @@
             return;
         }
 
-        selectedElem.addEventListener("change", function(e) {
+        function applyAutofill(e) {
             var sourceElem = e && e.target ? e.target : selectedElem;
             var selectedVal = sourceElem.value;
             var selectedData = autofillData ? autofillData[selectedVal] : null;
             applyAutofillValues(autofillFields, selectedData, idPrefix);
-        });
+        }
+        selectedElem.addEventListener("change", applyAutofill);
+        selectedElem.addEventListener("qcalc:init", applyAutofill);
 
         selectedElem.dataset.qcalc_AutofillBound = boundGroups + token;
     }
@@ -82,7 +84,7 @@
             var selectedId = idPrefix + key;
             var selectedElem = document.getElementById(selectedId);
             if (selectedElem) {
-                selectedElem.dispatchEvent(new Event("change"));
+                selectedElem.dispatchEvent(new Event("qcalc:init"));
             }
         });
     }

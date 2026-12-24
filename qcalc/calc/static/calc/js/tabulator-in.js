@@ -24,6 +24,89 @@
         });
     }
 
+    function isBooleanText(value) {
+        return typeof value === "string" && /^(true|false)$/i.test(value.trim());
+    }
+
+    function booleanFields(rows) {
+        if (!Array.isArray(rows) || rows.length === 0) {
+            return [];
+        }
+        const keys = Object.keys(rows[0]).filter(function(key) {
+            return key !== ROW_ID;
+        });
+        return keys.filter(function(key) {
+            const values = rows
+                .map(function(row) { return row[key]; })
+                .filter(function(value) { return value !== null && value !== undefined && value !== ""; });
+            return values.length > 0 && values.every(function(value) {
+                return typeof value === "boolean" || isBooleanText(value);
+            });
+        });
+    }
+
+    function normalizeBooleanValues(rows) {
+        booleanFields(rows).forEach(function(field) {
+            rows.forEach(function(row) {
+                if (isBooleanText(row[field])) {
+                    row[field] = row[field].trim().toLowerCase() === "true";
+                }
+            });
+        });
+    }
+
+    function booleanCellFormatter(cell) {
+        const checked = cell.getValue() === true;
+        return '<input type="checkbox" tabindex="-1" aria-label="' +
+            (checked ? 'True' : 'False') + '"' + (checked ? ' checked' : '') +
+            ' disabled style="pointer-events:none">';
+    }
+
+    function booleanColumnWidth(title) {
+        const titleText = String(title || "");
+        return Math.max(60, Math.min(180, titleText.length * 8 + 28));
+    }
+
+    function columnDefinition(title, field, isBoolean, editable) {
+        const definition = {
+            title: title,
+            field: field,
+            headerSort: false,
+            editableTitle: editable,
+        };
+        if (isBoolean) {
+            const width = booleanColumnWidth(title);
+            definition.formatter = booleanCellFormatter;
+            definition.cssClass = "qcalc-boolean-cell";
+            definition.hozAlign = "center";
+            definition.width = width;
+            definition.minWidth = width;
+            definition.maxWidth = width;
+            definition.widthGrow = 0;
+            if (editable) {
+                definition.editor = "tickCross";
+            }
+        } else if (editable) {
+            definition.editor = true;
+        }
+        return definition;
+    }
+
+    function applyBooleanColumns(table, editable) {
+        const rows = table.getData();
+        normalizeBooleanValues(rows);
+        const fields = booleanFields(rows);
+        table.getColumns().forEach(function(column) {
+            const field = column.getField();
+            const element = column.getElement();
+            const metadataType = element && element.dataset ? element.dataset.qcalcType : "";
+            if (metadataType !== "boolean" && fields.indexOf(field) === -1) {
+                return;
+            }
+            column.updateDefinition(columnDefinition(column.getDefinition().title, field, true, editable));
+        });
+    }
+
     const ROW_ID = '_id';
     const tableDf = {};
     const colNames = {};
@@ -117,16 +200,6 @@
                     });
                     const fields = toUniqueFields(headerTitles);
 
-                    const columns = fields.map(function(field, idx) {
-                        return {
-                            title: headerTitles[idx],
-                            field: field,
-                            headerSort: false,
-                            editor: true,
-                            editableTitle: true,
-                        };
-                    });
-
                     const rows = lines.slice(1).map(function(line) {
                         const vals = parseCsvLine(line);
                         const row = {};
@@ -134,6 +207,13 @@
                             row[fields[i]] = (vals[i] != null ? vals[i] : "");
                         }
                         return row;
+                    });
+
+                    normalizeBooleanValues(rows);
+                    const boolFields = booleanFields(rows);
+                    const columns = fields.map(function(field, idx) {
+                        return columnDefinition(headerTitles[idx], field,
+                            boolFields.indexOf(field) !== -1, true);
                     });
 
                     table.setColumns(columns);
@@ -169,14 +249,10 @@
             return;
         }
 
+        normalizeBooleanValues(rows);
+        const boolFields = booleanFields(rows);
         const columns = keys.map(function(key) {
-            return {
-                title: key,
-                field: key,
-                headerSort: false,
-                editor: true,
-                editableTitle: true,
-            };
+            return columnDefinition(key, key, boolFields.indexOf(key) !== -1, true);
         });
         table.setColumns(columns);
     }
@@ -764,7 +840,22 @@
             dataTableOpts.paginationCounter = "rows";
         }
         const dataTable = new Tabulator(selector, dataTableOpts);
-        dataTable.on("dataLoading", decodeHtmlEntities);
+        dataTable.on("dataLoading", function(data) {
+            decodeHtmlEntities(data);
+            normalizeBooleanValues(data);
+        });
+        dataTable.on("dataLoaded", function() {
+            applyBooleanColumns(this, mode === "edit");
+        });
+        // Server-rendered tables are built from the existing HTML and may not
+        // emit dataLoading/dataLoaded. Apply type-aware columns after Tabulator
+        // has created the columns in that path as well.
+        dataTable.on("tableBuilt", function() {
+            applyBooleanColumns(this, mode === "edit");
+        });
+        setTimeout(function() {
+            applyBooleanColumns(dataTable, mode === "edit");
+        }, 0);
 
         setUpdateButtonEnabled(tableId, false);
 

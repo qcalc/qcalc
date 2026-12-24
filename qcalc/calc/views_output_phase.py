@@ -166,6 +166,7 @@ class OutputPhase:
                 info = request.json_doc['info']
                 table_attrs = TableAttrs.for_output(info.get('out_schema'), (arg_name, name), value.columns)
                 table_html = table_attrs.style_headers(table_html, numeric)
+                table_html = TableAttrs.add_column_metadata(table_html, value)
                 if table_attrs.attrs.get('page_all', info.get('table_out_all')):
                     table_html = table_html.replace('<table ', '<table data-page-all="true" ', 1)
                 request.output_form.data[name] = qhtml(wrap_actions(table_html, 'table-wrap'))
@@ -215,6 +216,11 @@ class OutputPhase:
                     value,
                 )))
                 request.output_form.data_type.append('html')
+            elif isinstance(value, bool):
+                # bool is a subclass of int; keep this branch before the integer
+                # branch so boolean results render as checkboxes instead of 1/0.
+                request.output_form.data[name] = value
+                request.output_form.data_type.append('checkbox')
             elif isinstance(value, float):
                 request.output_form.data[name] = fmt.value(value)
                 request.output_form.data_type.append('char')
@@ -229,11 +235,11 @@ class OutputPhase:
             elif isinstance(value, qhtml):
                 request.output_form.data[name] = mark_safe(value)
                 request.output_form.data_type.append('html')
-            elif isinstance(value, (date, dt_time)):
-                request.output_form.data[name] = value.isoformat()
-                request.output_form.data_type.append('char')
             elif isinstance(value, datetime):
                 request.output_form.data[name] = value.isoformat(sep=' ')
+                request.output_form.data_type.append('char')
+            elif isinstance(value, (date, dt_time)):
+                request.output_form.data[name] = value.isoformat()
                 request.output_form.data_type.append('char')
             elif isinstance(value, QDateTime):
                 request.output_form.data[name] = str(value)
@@ -307,6 +313,11 @@ class OutputPhase:
             request.output_form.schema[i]["type"] = request.output_form.data_type[i]
             request.output_form.schema[i]["initial"] = value
             request.output_form.schema[i]["attrs"] = {'readonly': True}
+
+            if request.output_form.data_type[i] == 'checkbox':
+                # `readonly` is not honored by checkbox inputs; disabled keeps
+                # the result display-only while preserving its checked state.
+                request.output_form.schema[i]["attrs"] = {'disabled': True}
 
             if request.output_form.data_type[i] == 'oval-q':
                 request.output_form.schema[i]["type"] = 'char'

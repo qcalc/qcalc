@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 # Tests generated with AI assistance. Reviewed and validated by the author.
 
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -125,3 +126,50 @@ def test_a_qkv_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key()
     )
     OutputPhase(request, 'x', 'c1', {'Cement': 5, 'Sand': '7 kg'}).build_output_form_schema()
     assert [s['name'] for s in request.output_form.schema] == ['cement__r', 'sand__r']
+
+
+@pytest.mark.parametrize('value', [True, False])
+def test_boolean_output_uses_a_readonly_checkbox(value):
+    request = SimpleNamespace(
+        pref={}, fs=FormFlowState(), token='',
+        output_form=OutputFormState(),
+        ojson_d4f={}, json_doc={'info': {'out1': '', 'output_blocks': []}},
+    )
+
+    OutputPhase(request, 'x', 'c1', {'Enabled': value}).build_output_form_schema()
+
+    schema = request.output_form.schema[0]
+    assert schema['type'] == 'checkbox'
+    assert schema['initial'] is value
+    assert schema['attrs'] == {'disabled': True}
+
+
+def test_datetime_output_uses_a_space_between_date_and_time():
+    request = SimpleNamespace(
+        pref={}, fs=FormFlowState(), token='',
+        output_form=OutputFormState(),
+        ojson_d4f={}, json_doc={'info': {'out1': '', 'output_blocks': []}},
+    )
+
+    OutputPhase(request, 'x', 'c1', {
+        'Run At': datetime(2026, 12, 24, 15, 30, 45),
+    }).build_output_form_schema()
+
+    assert request.output_form.schema[0]['initial'] == '2026-12-24 15:30:45'
+
+
+def test_boolean_table_column_emits_column_metadata():
+    table = {'columns': ['Enabled'], 'data': [[True], [False]]}
+
+    rendered = _render_table(table)
+
+    assert 'data-qcalc-type="boolean"' in rendered
+    assert 'data-qcalc-key="Enabled"' in rendered
+
+
+def test_mixed_table_emits_metadata_for_object_boolean_column():
+    table = {'columns': ['Name', 'Enabled'], 'data': [['A', True], ['B', False]]}
+
+    rendered = _render_table(table)
+
+    assert rendered.count('data-qcalc-type="boolean"') == 1

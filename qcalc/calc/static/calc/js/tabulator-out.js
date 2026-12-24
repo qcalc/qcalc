@@ -24,6 +24,45 @@
         });
     }
 
+    function booleanCellFormatter(cell) {
+        const checked = String(cell.getValue()).trim().toLowerCase() === "true";
+        return '<input type="checkbox" tabindex="-1" aria-label="' +
+            (checked ? 'True' : 'False') + '"' + (checked ? ' checked' : '') +
+            ' disabled style="pointer-events:none">';
+    }
+
+    function booleanColumnWidth(title) {
+        const titleText = String(title || "");
+        return Math.max(60, Math.min(180, titleText.length * 8 + 28));
+    }
+
+    function booleanColumnIndexes(tableElem) {
+        const indexes = new Set();
+        tableElem.querySelectorAll("thead th").forEach(function(header, index) {
+            if (header.dataset.qcalcType === "boolean") {
+                indexes.add(index);
+            }
+        });
+        return indexes;
+    }
+
+    function applyBooleanColumns(table, indexes) {
+        table.getColumns().forEach(function(column, index) {
+            if (indexes.has(index)) {
+                const width = booleanColumnWidth(column.getDefinition().title);
+                column.updateDefinition({
+                    formatter: booleanCellFormatter,
+                    cssClass: "qcalc-boolean-cell",
+                    hozAlign: "center",
+                    width: width,
+                    minWidth: width,
+                    maxWidth: width,
+                    widthGrow: 0,
+                });
+            }
+        });
+    }
+
     const rowMenuDisplay = [
         {
             label: "Copy to Clipboard",
@@ -113,8 +152,15 @@
                 tabOpts.paginationSizeSelector = [5, 10, 25, 50, 100, 250];
                 tabOpts.paginationCounter = "rows";
             }
+            const booleanIndexes = booleanColumnIndexes(tableElem);
             const outTable = new Tabulator(tableElem, tabOpts);
             outTable.on("dataLoading", decodeHtmlEntities);
+            outTable.on("tableBuilt", function() {
+                applyBooleanColumns(this, booleanIndexes);
+            });
+            setTimeout(function() {
+                applyBooleanColumns(outTable, booleanIndexes);
+            }, 0);
         });
     }
 

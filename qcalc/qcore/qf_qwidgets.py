@@ -111,6 +111,47 @@ class TableAttrs:
         counter = count()
         return re.sub(r'<th>', lambda _m: f'<th{options.get(next(counter), "")}>', html)
 
+    @staticmethod
+    def add_column_metadata(html, df):
+        """Add qCalc semantic metadata to pandas table headers for client renderers."""
+        metadata = []
+        for column in df.columns:
+            series = df[column]
+            values = series.dropna()
+            if pd.api.types.is_bool_dtype(series):
+                type_name = 'boolean'
+            elif not values.empty and all(isinstance(value, bool) for value in values):
+                type_name = 'boolean'
+            elif pd.api.types.is_datetime64_any_dtype(series):
+                type_name = 'datetime'
+            elif pd.api.types.is_numeric_dtype(series):
+                type_name = 'number'
+            elif not values.empty and all(isinstance(value, pd.Timestamp) for value in values):
+                type_name = 'datetime'
+            else:
+                type_name = 'text'
+            # Keep the full type classification ready for future client-side
+            # formatting; currently only boolean metadata is emitted because
+            # it is the type consumed by the table checkbox renderer.
+            metadata.append({
+                'type': type_name,
+                'key': str(column),
+                'nullable': str(bool(series.isna().any())).lower(),
+            } if type_name == 'boolean' else None)
+
+        counter = count()
+
+        def annotate(match):
+            index = next(counter)
+            if index >= len(metadata) or metadata[index] is None:
+                return match.group(0)
+            attrs = match.group(1) or ''
+            for key, value in metadata[index].items():
+                attrs += f' data-qcalc-{key}="{escape(value)}"'
+            return f'<th{attrs}>'
+
+        return re.sub(r'<th(\s[^>]*)?>', annotate, html)
+
     def _width_options(self, specs):
         if not specs:
             return {}
@@ -459,8 +500,6 @@ class TabulatorWidget(Widget):
         self.class_ = class_
 
     def render(self, name, value, attrs=None, renderer=None):
-        print('|render', type(value))
-
         defa_mode = "edit"
         if isinstance(value, pd.DataFrame):  # data from django
             df = value
@@ -577,6 +616,8 @@ class TabulatorWidget(Widget):
                 return f'<th{opts}{widths.get(i, "")}>'
 
             html = re.sub(r'<th>', lock_th, html)
+
+        html = TableAttrs.add_column_metadata(html, df)
 
         # if mode == 'edit' and extra_cols == 0:
         #     html = html

@@ -4,7 +4,7 @@
 from qcore import qcode, qhtml, qinfo, qerror, qwarn, br, qpage, qsymhelp, qsymbols
 from calc import UCals
 from qutil import callback_button, page_link, format_py_code, ensure_calculator_info, extract_calculator_name, \
-    get_functions, addcal_button
+    get_functions, addcal_button, md2html
 
 from .mod_mycal_validation import (
     format_calculator_validation_report,
@@ -108,13 +108,17 @@ def addlen__info():
 
 
 def qhelp(symbol="QTable"):
-    return qpage(qsymhelp(symbol))
+    text = qsymhelp(symbol)
+    # | return qhtml(md2html(text.lstrip('\ufeff'), in_container=True))
+    return qpage(text),
 
 
 def qhelp__info():
     return {
         'title': 'Help on qCalc Symbols',
         'layout': 'tb',
+        'calculate': 'Show Help',
+        'interactive': True,
         'schema': {
             'symbol': {'type': 'select2', 'choices': qsymbols(include_members=True)}
         }

@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import ast
-from qcore import QScreen
+from qcore import QScreen, is_result_scalar
 from calc import CalcSandbox, QRam, QPref
 from asteval import Interpreter
 from qutil import HtmxHttpRequest, initialize_qcalc_request, to_python_expr, is_debug, \
@@ -127,8 +127,15 @@ def _top_level_assigned_names(tree):
 def qeval(request: HtmxHttpRequest, xpr: str):
     out = QScreen()
     syms = CalcSandbox.symbols.copy()
+    syms['ans'] = 0
     initialize_qcalc_request(request)
     usyms = QRam.getp({})
+
+    def save_ans(value):
+        if value is not None and is_result_scalar(value):
+            usyms['ans'] = value
+            QRam.setp1('ans', value)
+
     reserved_syms = set(syms)
     syms.update(usyms)
 
@@ -153,6 +160,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
 
     xpr = to_python_expr(xpr).strip()
     xpr_lower = xpr.lower()
+    if xpr.endswith("."):
+        xpr = xpr.replace(".", "()")
 
     # command: strict
     if xpr_lower in {"strict on", "strict off"}:
@@ -189,6 +198,12 @@ def qeval(request: HtmxHttpRequest, xpr: str):
             "  qsymbols('all')           to get a list of all exposed qcalc symbols\n"
             "  qmodules()                list of importable modules in frontend\n"
             "  qsymstat()                summary of qsymbol counts by category\n"
+            "  ans                       last scalar result (read-only)\n"
+            "\n"
+            "Tips:\n"
+            "  - End a function name with a dot (.) is same as calling it with empty parentheses ()\n"
+            "  - Use 'to' to convert a quantity to another unit of the same type\n"
+            "  - Use 'as' to convert a quantity to other units of the same type\n"
             "\n"
             "Examples:\n"
             "  ft to inch\n"
@@ -204,6 +219,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
             "  help bmi\n"
             "  help QTable.column\n"
             "  find bm*\n"
+            "  qsymbols.\n"
+            "  ans + 10\n"
         )
         stdout = out.flush()
         return help_text, stdout
@@ -247,6 +264,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
     if " to " in xpr:
         qty_from, qty_to = [part.strip() for part in xpr.split(" to ", 1)]
         res = validate_and_aeval(qty_from).to_units(qty_to)
+        if not aeval.error:
+            save_ans(res[0])
         res = ' or '.join([str(r) for r in res])
         stdout = out.flush()
         return res, stdout
@@ -255,6 +274,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
     if " as " in xpr:
         qty_from, qty_to = [part.strip() for part in xpr.split(" as ", 1)]
         res = validate_and_aeval(qty_from).as_units(qty_to)
+        if not aeval.error:
+            save_ans(res)
         stdout = out.flush()
         return res, stdout
 
@@ -300,5 +321,8 @@ def qeval(request: HtmxHttpRequest, xpr: str):
         # persist in case xpr mutated an existing variable in-place
         # (e.g. x["name"]=5), which isn't caught as a top-level assignment
         QRam.setp(usyms)
+
+    if not aeval.error:
+        save_ans(res)
     stdout = out.flush()
     return res, stdout

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Implement Django form fields for calculator-specific input types.
 
 from .qf_qwidgets import *
 from .qb_qtable import QTable

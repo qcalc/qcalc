@@ -3,12 +3,20 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable, Qty
-from qcore import normalize_name, val2fraction
+from qcore import (
+    qtable,
+    QTable,
+    Qty,
+    normalize_name,
+    val2fraction,
+    field_show_zero,
+    safe_objective_value,
+    slack_table,
+)
 
 from calc import FERT_NUTRIENTS_SCHEMA, FERT_PRODUCTS_SCHEMA
-from calc import field_show_zero, table_fert_nutrients, table_fert_products
-from calc import safe_objective_value, solver, slack_table
+from calc import table_fert_nutrients, table_fert_products
+from calc import solver
 
 _PRODUCT_COLUMNS = {'fertilizer', 'price', 'min qty', 'max qty'}
 _TOL = 1e-7

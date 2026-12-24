@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026
+# Responsibility: Validate and manipulate tabular calculator data.
 """Small in-memory, unit-aware table model for qCalc.
 
 QTable provides case-insensitive column access, unit-aware value handling,
@@ -7,7 +8,7 @@ and flexible data manipulation using ordinary Python lists and dictionaries
 in qtbl shape. qdf remains the separate, restricted pandas computation facade.
 """
 from collections.abc import Mapping
-from qutil import safe_eval
+from qutil import safe_eval, QThread
 import qconst
 import json
 import ast
@@ -990,7 +991,6 @@ class QTable():
     @staticmethod
     def _strict_table_input_enabled() -> bool:
         try:
-            from qutil import QThread
             return bool(QThread.get_pref('strict_table_input', False))
         except Exception:
             return False

@@ -4,10 +4,10 @@
 import pandas as pd
 import pulp
 
-from qcore import qtable, QTable, Qty, as_float
+from qcore import qtable, QTable, Qty, as_float, field_show_zero, safe_objective_value, slack_table
 from calc import POULTRY_INGREDIENTS_SCHEMA, POULTRY_NUTRIENT_SPECS_SCHEMA
-from calc import field_show_zero, table_poultry_ingredients, table_poultry_nutrients
-from calc import safe_objective_value, solver, slack_table
+from calc import table_poultry_ingredients, table_poultry_nutrients
+from calc import solver
 
 _TOL = 1e-7
 

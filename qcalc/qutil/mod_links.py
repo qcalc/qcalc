@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build calculator links, action buttons and multi-step request attributes.
 
 import pandas as pd
 import re

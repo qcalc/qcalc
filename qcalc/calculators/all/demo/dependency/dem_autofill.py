@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from calc import dict2options, StdJson
+from qcore import dict2options
+from calc import StdJson
 
 
 def demo_autofill__info():

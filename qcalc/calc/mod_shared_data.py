@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Publish and retrieve datasets shared between calculators.
 
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Load rate schedules and calculate usage costs.
 
 """Single source of cost calculation: the user's Schedule of Rates and QCost, which prices quantities with it.
 

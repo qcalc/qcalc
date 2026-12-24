@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Provide dictionary values with attribute access and convert lists of records.
 
 class DotDict(dict):
     """A dictionary whose entries can also be accessed as attributes.

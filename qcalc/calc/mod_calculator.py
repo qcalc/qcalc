@@ -1,3 +1,4 @@
+# Responsibility: Resolve calculator metadata, field definitions and input values before form construction.
 """Calculator definitions and input resolution.
 
 This module keeps calculator metadata/type resolution separate from Django form
@@ -9,11 +10,13 @@ import copy
 from dataclasses import dataclass
 
 from qcore import QJField, qlist_types, qt, qt2, qtx, qtc, qtc2, Qty
+from qcore import qd_formula as _formula
 from qvars import qc_gpref as gs
 
-from .mod_formula import evaluate_formulas, formula_fields, formula_reload
+from .mod_formula import evaluate_formulas
 from .mod_cache import QCache
 from .mod_mfunc import func_meta
+from .qcatalog.mod_qcals import QCals
 
 _CONVERTER_TYPES = {
     'float': float,
@@ -79,9 +82,6 @@ class CalculatorDefinition:
 
     def __init__(self, func_id, func_addr=None):
         if func_addr is None:
-            # Import lazily because the catalog imports calculator metadata helpers.
-            from .qcatalog.mod_qcals import QCals
-
             func_addr = QCals.addr(func_id)
         self.func_id = func_id
         self.func_addr = func_addr
@@ -142,7 +142,7 @@ class CalculatorDefinition:
 
     @property
     def formulas(self):
-        return formula_fields(self.schema)
+        return _formula.formula_fields(self.schema)
 
     def field(self, name):
         return self.fields[name]
@@ -177,7 +177,7 @@ class CalculatorDefinition:
         return result
 
     def reload(self, reload):
-        return formula_reload(self.schema, reload)
+        return _formula.formula_reload(self.schema, reload)
 
     def apply_formulas(self, context, resolved):
         """Return resolved inputs and a matching hook context after formula evaluation."""

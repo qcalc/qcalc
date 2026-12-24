@@ -3,15 +3,9 @@
 
 import pandas as pd
 import pulp
-from qcore import as_float, qtable, QTable
-from calc import (
-    PROJECT_RULES_SCHEMA,
-    PROJECTS_SCHEMA,
-    field_show_zero,
-    table_project_rules,
-    table_projects,
-)
-from calc import safe_objective_value, solver, slack_table
+from qcore import as_float, qtable, QTable, field_show_zero, safe_objective_value, slack_table
+from calc import PROJECT_RULES_SCHEMA, PROJECTS_SCHEMA, table_project_rules, table_projects
+from calc import solver
 
 
 
@@ -159,6 +153,3 @@ def optima_project__info():
         # 'out1': ['Summary', 'Decision Table'],
         'tags': 'optimization, project portfolio, knapsack, mixed integer programming',
     }
-
-
-

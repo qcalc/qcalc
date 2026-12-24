@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Decode text and extract content from documents.
 
 from .mod_md import md2html, wrap_md_images
+from django.utils import html as _html
 
 
 def decode_text(raw: bytes) -> str:
@@ -30,9 +32,7 @@ def read_doc_content(doc_path, *, allow_text=False, md_postprocess=None):
         return {'dyn_html': document_html, 'help_html': ''}
 
     if allow_text and doc_path.suffix == '.txt':
-        from django.utils.html import escape, linebreaks
-
-        document_html = linebreaks(escape(read_doc_text(doc_path)))
+        document_html = _html.linebreaks(_html.escape(read_doc_text(doc_path)))
         return {'dyn_html': document_html, 'help_html': ''}
 
     return {'dyn_html': '', 'help_html': doc_path.as_posix()}

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Publish calculator actions and connectivity checks through Redis.
 
 import json
 from django.conf import settings

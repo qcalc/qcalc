@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define calculator field annotations and recognize and convert table input shapes.
 
 import io
 import json
@@ -249,8 +250,8 @@ KV_COLUMNS = ['Key', 'Value']
 def qkv_to_qtbl(value):
     # a dict becomes Key/Value rows; a table (already shaped or posted JSON) is left as is
     if isinstance(value, dict) and not is_qtbl(value):
-        return {'columns': KV_COLUMNS, 'data': [[k, v] for k, v in value.items()]}
-    return value if value is not None else {'columns': KV_COLUMNS, 'data': []}
+        return {'columns': KV_COLUMNS.copy(), 'data': [[k, v] for k, v in value.items()]}
+    return value if value is not None else {'columns': KV_COLUMNS.copy(), 'data': []}
 
 
 def qtbl_to_dict(value):
@@ -472,3 +473,16 @@ def _test():
 if __name__ == '__main__':
     _test()
 """
+
+
+def dict2options(options, **kwargs):
+    """Return a shallow copy of field options with the given overrides."""
+    return {**options, **kwargs}
+
+
+def field_show_zero():
+    return {
+        'type': 'checkbox',
+        'initial': False,
+        'help_text': 'Show zero-valued decisions in output',
+    }

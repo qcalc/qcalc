@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define calculator visibility and search scopes.
 
 from enum import Flag, auto
 

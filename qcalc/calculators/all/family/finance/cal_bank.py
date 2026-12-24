@@ -2,8 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import pandas as pd
-from qcore import QChart, Qty
-from calc import QResults
+from qcore import QChart, Qty, QResults
 
 
 def amort__info():

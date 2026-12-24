@@ -2,9 +2,9 @@ import re
 
 import pulp
 
-from qcore import qlist, qtext
+from qcore import qlist, qtext, optimization_status_description
 from calculators.all.general.chart import feasible_chart
-from calc import optimization_status_description, CalcSandbox
+from calc import CalcSandbox
 
 
 def linprog__info():
@@ -165,5 +165,3 @@ def linprog(
         ))
 
     return result
-
-

@@ -4,12 +4,22 @@
 import numpy as np
 import pandas as pd
 from qutil import css2strs
-from qcore import validated_col
-from qcore import qtexta, qchar, qtable, QChart, legend_locations, qlist, QTable, css2values, css2floats
+from qcore import (
+    validated_col,
+    qtexta,
+    qchar,
+    qtable,
+    QChart,
+    legend_locations,
+    qlist,
+    QTable,
+    css2values,
+    css2floats,
+    feasible_region,
+)
 from calc import CalcSandbox
 import matplotlib.dates as mdates  # requires for 3D as 3D cant natively handle date axes
 from datetime import date, datetime
-from calc import feasible_region
 
 
 def feasible_chart__info():

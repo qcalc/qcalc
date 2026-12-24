@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Map calculator, form and API routes to Django views.
 
 from django.urls import path, re_path
 from calc import views, views_tabulator, views_step2, views_api, views_form_data

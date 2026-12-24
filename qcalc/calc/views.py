@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Route calculator requests and handle authorization, search, help and user actions.
 
 import qvars
 from qutil.mod_commands import CalcCommand

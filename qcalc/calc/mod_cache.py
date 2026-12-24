@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Manage calculator caches and session-backed data and preferences.
 
 import qvars
 import qconst

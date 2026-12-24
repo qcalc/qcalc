@@ -1,3 +1,4 @@
+# Responsibility: Plan dynamic calculator form layouts from metadata.
 from __future__ import annotations
 
 from typing import Any

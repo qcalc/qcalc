@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Coordinate calculator form processing and render the selected template.
 """Calculator form/core views and shared calculator rendering."""
 
 import time

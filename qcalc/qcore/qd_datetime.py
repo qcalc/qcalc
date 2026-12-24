@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Parse and manipulate dates, times and time zones.
 
 from datetime import date, datetime, time as dt_time, timedelta, timezone, tzinfo
 from dateutil import parser

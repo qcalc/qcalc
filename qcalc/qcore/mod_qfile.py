@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Represent calculator files and convert their contents to in-memory streams.
 
 import io
 import uuid

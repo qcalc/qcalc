@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define base dimensions, unit prefixes and dimension naming rules.
 
 from qutil import sort_by_val, category_slug
 from .qc_power import _format_power_expression

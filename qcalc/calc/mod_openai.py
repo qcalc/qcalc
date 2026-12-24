@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Select OpenAI models and submit completion requests for calculator features.
 
 import re
 import openai

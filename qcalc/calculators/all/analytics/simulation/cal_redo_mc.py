@@ -6,10 +6,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from qcore import qchar, qcode, qtbl, QChart, QTable, as_float
-from calc import scalar_results, QResults, FLD_SHOW_CHOICE, \
-    FLD_RESULT_CELLS, result_values, ResultCellsError, \
-    FLD_VARIATION_TARGET, FLD_INPUTS
+from qcore import qchar, qcode, qtbl, QChart, QTable, as_float, QResults, result_values, ResultCellsError
+from calc import scalar_results, FLD_SHOW_CHOICE, FLD_RESULT_CELLS, FLD_VARIATION_TARGET, FLD_INPUTS
 from qutil import css2strs
 from qvars import qc_gpref as gs
 

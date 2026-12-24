@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Solve single-unknown equations with scalar or unit-aware evaluation.
 
 from __future__ import annotations
 

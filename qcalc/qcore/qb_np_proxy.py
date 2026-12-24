@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Limit calculator access to approved NumPy operations.
 
 import numpy as _np
 from .mod_autil import to_plain

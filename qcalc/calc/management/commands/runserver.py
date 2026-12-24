@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Check required services and configuration before starting the development server.
 
 import os
 import socket
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from calc.mod_cache import QCache
+from qutil import check_setting
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.management.commands.runserver import Command as StaticfilesRunserverCommand
 import logging
@@ -92,8 +95,6 @@ class Command(StaticfilesRunserverCommand):
     @staticmethod
     def _validate_cache_is_active():
         """Verify cache is properly configured and active."""
-        from calc import QCache
-        from qutil import check_setting
         logger.info(f"- Configured cache is [{settings.DEFAULT_CACHE_ALIAS}]")
         if QCache.isactive():
             return

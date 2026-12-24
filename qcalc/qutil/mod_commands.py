@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define calculator command names and the policies that govern them.
 """Calculator wire commands and the independent policies that use them."""
 
 from enum import StrEnum

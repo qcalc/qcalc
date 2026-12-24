@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build dynamic form classes and template context from saved values and user preferences.
 """Dynamic form contexts and request preference loading."""
 
 from qutil.mod_commands import PREPARED_INPUT_COMMANDS

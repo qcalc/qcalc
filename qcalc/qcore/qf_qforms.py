@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build and configure form fields from calculator input definitions.
 
 from django.template.defaultfilters import filesizeformat
 from django.utils.html import format_html

@@ -3,19 +3,18 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
+from qcore import qtable, QTable, field_show_zero, safe_objective_value, slack_table
 from calc import (
     CAPACITY_OBJECT_SCHEMA,
     PLACEMENT_OBJECT_SCHEMA,
     REDUNDANCY_OBJECT_SCHEMA,
     ROUTING_OBJECT_SCHEMA,
-    field_show_zero,
     table_capacity_object,
     table_placement_object,
     table_redundancy_object,
     table_routing_object,
 )
-from calc import safe_objective_value, solver, slack_table
+from calc import solver
 
 
 def optima_capacity(

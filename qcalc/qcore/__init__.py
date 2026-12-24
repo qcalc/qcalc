@@ -1,3 +1,4 @@
+# Responsibility: Expose shared calculator types, computational helpers and form components.
 from .qb_qtable import *
 from .qb_table_helper import *
 from .qb_df_proxy import *
@@ -13,7 +14,6 @@ from .qc_qty import Qty, QtyRegistry, load_qty, base2qty
 from .qc_units import UnitRegistry
 from .qc_units_subset import *
 
-from .qd_data import *
 from .qd_data import *
 from .qd_datetime import *
 from .qd_df import *
@@ -32,9 +32,17 @@ from .mod_qencode import QEncoderBase, QEncoderShort, qjson_dumps, qpretty_json,
     step2_pack_value, step2_unpack_for_run, QSerializer
 from .mod_qfile import QFile, qf2bio
 from .mod_qimage import QImage, qf2img, nparray_to_bio
-from .mod_qchart import QChart, color_schemes, legend_locations
+from .mod_qchart import auto_limit_bounds, QChart, color_schemes, legend_locations
 from .mod_qgeo import QGeo
 from .mod_qmap import QMap
 from .mod_fields import *
 from .mod_autil import *
 from .mod_qcalc import *
+from .qd_expression import (QFuncArgs, is_function_call, json_to_func_call, fxpr_from_json,
+                            serialize_scalar_input_or_none, val_de_quote, val_expression_path)
+from .qd_formula import formula_fields, formula_order, formula_reload
+from .qd_result import ResultCells, ResultCellsError, flatten_tables, result_values
+from .mod_qresults import QResults
+from .mod_scenario import postprocess_scenarios
+from .mod_feasible_region import feasible_region
+from .mod_optimization import safe_objective_value, optimization_status_description, slack_table

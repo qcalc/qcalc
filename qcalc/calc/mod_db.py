@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Store and retrieve user-owned calculator data through Django models.
 
 from qutil import HtmxHttpRequest, QThread, fid2owner, is_loggedin
 # | from .models import MyInput
@@ -109,7 +110,7 @@ class QDBTable:
                 # | register the function for the user (one off)
                 if not check_only:
                     self.mystuffs.update_or_create(user=user, object_id='othcal', item_id=func_id, item='')
-                    from .qcatalog.mod_ucals import register_shared_cal  # | late reference
+                    from .qcatalog.mod_ucals import register_shared_cal  # mod_ucals -> mod_cache -> mod_db
                     register_shared_cal(func_id, token)
                     result = "2"  # | saved
                 else:
@@ -117,7 +118,7 @@ class QDBTable:
         return result
 
     def delete_shared_cal(self, func_id):
-        from .qcatalog.mod_ucals import unregister_shared_cal  # | late reference
+        from .qcatalog.mod_ucals import unregister_shared_cal  # mod_ucals -> mod_cache -> mod_db
         unregister_shared_cal(func_id)
         user = self._get_authenticated_user()
         # | if current user is not owner of the function

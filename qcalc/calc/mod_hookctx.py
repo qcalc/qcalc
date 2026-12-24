@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Provide calculator hooks with field values, resolved arguments and button actions.
 
 import json
 

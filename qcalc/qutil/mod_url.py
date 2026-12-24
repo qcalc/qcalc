@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Validate public URLs, retrieve content and extract text from web pages.
 
 import io
 import ipaddress

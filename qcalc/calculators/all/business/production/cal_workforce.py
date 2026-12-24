@@ -3,15 +3,14 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable, css2set
+from qcore import qtable, QTable, css2set, field_show_zero, safe_objective_value, slack_table
 from calc import (
     WORKFORCE_SHIFT_DEMAND_SCHEMA,
     WORKFORCE_STAFF_SCHEMA,
-    field_show_zero,
     table_workforce_shift_demand,
     table_workforce_staff,
 )
-from calc import safe_objective_value, solver, slack_table
+from calc import solver
 
 
 def optima_workforce(
@@ -182,4 +181,3 @@ def optima_workforce__info():
         # 'out1': ['Summary', 'Decision Table', 'Coverage Table', 'Worker Utilization'],
         'tags': 'optimization, workforce, scheduling, staffing, mixed integer programming',
     }
-

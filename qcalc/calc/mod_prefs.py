@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve calculator preferences and persist request overrides.
 
 """Effective preference resolution.
 

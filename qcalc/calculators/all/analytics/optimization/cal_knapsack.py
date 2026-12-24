@@ -3,9 +3,9 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
-from calc import ITEMS_SCHEMA, field_show_zero, table_items
-from calc import safe_objective_value, solver, slack_table
+from qcore import qtable, QTable, field_show_zero, safe_objective_value, slack_table
+from calc import ITEMS_SCHEMA, table_items
+from calc import solver
 
 
 def optima_knapsack(

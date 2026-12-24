@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Prepare calculator inputs and forms for the current request.
 """Request-local input lifecycle orchestration."""
 
 import copy

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Plot linear constraints, feasible regions and candidate solutions.
 
 import itertools
 import re
 import numpy as np
 import sympy as sp
 from matplotlib.figure import Figure
-from qcore.mod_qchart import auto_limit_bounds, plot_implicit_line
+from .mod_qchart import auto_limit_bounds, plot_implicit_line
 
 from sympy.parsing.sympy_parser import (
     parse_expr,

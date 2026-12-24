@@ -9,16 +9,11 @@ from calc.quota.mod_qcalc_quota import QCalcApiQuota
 from django.conf import settings
 import logging
 import qconst
-from qcore import QScreen, quom, color_schemes, legend_locations, qtext, qinfo, qwarn
+from qcore import QScreen, quom, color_schemes, legend_locations, qtext, qinfo, qwarn, dict2options
 from qutil import nzs, css2strs, truncate, user_process, callback_button, QThread, is_loggedin, addcal_button, qaddr, \
     show_when
 from qvars import qc_gpref as gs
-from calc import (
-    OPENAI_MODEL_CHOICES,
-    dict2options,
-    StdJson,
-    normalize_openai_model,
-)
+from calc import OPENAI_MODEL_CHOICES, StdJson, normalize_openai_model
 
 MIN_EXECUTION_TIMEOUT = 1
 MAX_EXECUTION_TIMEOUT = 900

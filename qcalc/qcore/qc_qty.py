@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Construct quantities and register quantity types by dimension.
 
 import json
 from functools import lru_cache

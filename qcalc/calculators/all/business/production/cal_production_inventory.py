@@ -3,19 +3,17 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable
-from qcore import QTable
+from qcore import qtable, QTable, field_show_zero, safe_objective_value, slack_table
 
 from calc import (
     PRODINV_DEMAND_SCHEMA,
     PRODINV_ITEM_MASTER_SCHEMA,
     PRODINV_PRODUCTION_SCHEMA,
-    field_show_zero,
     table_prodinv_demand,
     table_prodinv_item_master,
     table_prodinv_production,
 )
-from calc import safe_objective_value, solver, slack_table
+from calc import solver
 
 
 def _period_sort_key(value):
@@ -230,4 +228,3 @@ def optima_production_inventory__info():
         # 'out1': ['Summary', 'Decision Table'],
         'tags': 'optimization, production planning, inventory, lot sizing, linear programming',
     }
-

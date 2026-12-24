@@ -17,7 +17,7 @@ import qsett
 
 qsett.init()
 
-from calc.mod_result_chart import QResults
+from qcore import QResults
 
 
 class TestResults2Chart(unittest.TestCase):

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Process submitted calculator fields into input values.
 """Posted input processing."""
 
 import logging

@@ -4,9 +4,9 @@
 import numpy as np
 import pandas as pd
 
-from qcore import Qty, quomx, qtexta, vals2css
+from qcore import Qty, quomx, qtexta, vals2css, QResults
 from qvars import qc_gpref as gs
-from calc import CalcSandbox, QResults
+from calc import CalcSandbox
 
 
 def valid_range(variation_start, variation_stop, variation_step):

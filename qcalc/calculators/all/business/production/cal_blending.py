@@ -3,10 +3,20 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable, is_blank, normalize_name, to_float, val2fraction
+from qcore import (
+    qtable,
+    QTable,
+    is_blank,
+    normalize_name,
+    to_float,
+    val2fraction,
+    field_show_zero,
+    safe_objective_value,
+    slack_table,
+)
 from calc import BLEND_MATERIALS_SCHEMA, BLEND_SPECS_SCHEMA
-from calc import field_show_zero, table_blend_materials, table_blend_specs
-from calc import safe_objective_value, solver, slack_table
+from calc import table_blend_materials, table_blend_specs
+from calc import solver
 
 
 def optima_blending(

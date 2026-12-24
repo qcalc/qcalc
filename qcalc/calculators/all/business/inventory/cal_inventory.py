@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty
+from qcore import Qty, QResults
 import numpy as np
-from calc import QResults, FLD_SHOW_CHOICE
+from calc import FLD_SHOW_CHOICE
 
 
 def purcost__info(): return {

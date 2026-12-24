@@ -1,3 +1,4 @@
+# Responsibility: Compute derived values on demand and cache them for reuse.
 # source: https://stackoverflow.com/questions/56482639/design-pattern-for-relational-and-optional-parameters
 from .qc_qty import Qty
 from qutil import css2strs

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty, qtexta, qchar
+from qcore import Qty, qtexta, qchar, dict2options
 from qutil import cal_link, page_link, calurl
-from calc import FLD_GENDER_CHOICE, dict2options
+from calc import FLD_GENDER_CHOICE
 # from calculators.all.general import pie
 from datetime import date
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Apply request and thread preferences to currency and value formatting.
 
 from qutil import replace_words, QThread
 from qcore.qc_qty import Qty

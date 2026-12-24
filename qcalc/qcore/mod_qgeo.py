@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve locations and provide geographic coordinates, time zones and elevation.
 
 from geopy.geocoders import Nominatim
 from django.template.loader import render_to_string

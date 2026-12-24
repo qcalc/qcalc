@@ -16,6 +16,7 @@ For imports from calc see inside the package itself (calc imports qapi, so qapi 
 """
 
 import datetime
+from qutil import mod_code_security as _security
 
 _API = {}  # group title -> exported names, in declaration order
 _TYPES = 'field types'  # the group exposed as __qtypes__; every other group is exposed through __evacon__
@@ -59,6 +60,19 @@ _api('tables', """
     QTable cref QList qdf demo_table csv2qtbl np2qtbl validated_col np
     DotDict dd_list
 """)
+
+from qcore import (
+    is_qtbl, is_column_based, is_row_based, is_row_lists, is_empty_data, qkv_to_qtbl, qtbl_to_dict,
+    join_column_title_uom, split_column_title_uom, is_number, valid_numq, keep_format, is_result_scalar,
+    dict2options, field_show_zero, auto_limit_bounds, optimization_status_description, is_function_call,
+    formula_fields, formula_order, result_values,
+)
+
+_api('data inspection', 'is_qtbl is_column_based is_row_based is_row_lists is_empty_data is_number is_result_scalar')
+_api('table conversion', 'qkv_to_qtbl qtbl_to_dict join_column_title_uom split_column_title_uom')
+_api('result helpers', 'valid_numq keep_format result_values')
+_api('field helpers', 'dict2options field_show_zero formula_fields formula_order is_function_call')
+_api('chart and optimization helpers', 'auto_limit_bounds optimization_status_description')
 
 # | Date and time
 from qcore import QDateTime, QTimezone, today, now, spellnow, time2float
@@ -154,8 +168,7 @@ def qtypes():
 
 def qmodules():
     """Return sorted module names allowed for calculator creation."""
-    from qutil.mod_code_security import allowed_modules
-    return sorted(allowed_modules)
+    return sorted(_security.allowed_modules)
 
 
 qlib_dict = {

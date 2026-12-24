@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Inspect calculator signatures, dispatch metadata hooks and execute calculator functions.
 
 from .qcatalog.mod_qcals import QCals
-from qcore import qfunc, qdict
+from qcore import qfunc, qdict, QFuncArgs
 import copy
 import inspect
 from qconst import (
@@ -136,50 +137,6 @@ def execute_calculator_function(func_id, unflat_args: dict, timeout, pref, reque
     else:
         return unflat_args
     # return result
-
-
-class QFuncArgs:
-    """A function's arguments in both shapes: `.nested` (chained qfunc/qdict args as sub-dicts)
-    and `.flat` (one level, keys joined by DICT_KEY_SEP). Each is derived lazily from the other."""
-
-    def __init__(self, nested: dict = None, *, flat: dict = None):
-        self._nested = nested
-        self._flat = flat
-
-    @property
-    def nested(self) -> dict:
-        if self._nested is None:
-            self._nested = self._unflatten(self._flat)
-        return self._nested
-
-    @property
-    def flat(self) -> dict:
-        if self._flat is None:
-            self._flat = self._flatten(self._nested)
-        return self._flat
-
-    @staticmethod
-    def _unflatten(flat: dict) -> dict:
-        nested = {}
-        for arg, val in flat.items():
-            *parents, name = arg.split(DICT_KEY_SEP)
-            node = nested
-            for parent in parents:
-                node = node.setdefault(parent, {})
-            node[name] = val
-        return nested
-
-    def _flatten(self, nested: dict, prefix='') -> dict:
-        flat = {}
-        for arg, val in nested.items():
-            # | only qfunc/qdict chained args are sentinel-tagged by get_fdef() and
-            # | meant to be split into subfields here - a plain dict (e.g. a qtbl default) must
-            # | stay a single opaque field value
-            if isinstance(val, dict) and next(iter(val), None) in (DICT_CLASS_FUNC, DICT_CLASS_PLAIN):
-                flat.update(self._flatten(val, prefix=prefix + arg + DICT_KEY_SEP))
-            else:
-                flat[prefix + arg] = val
-        return flat
 
 
 class QFuncInfo(QFuncArgs):

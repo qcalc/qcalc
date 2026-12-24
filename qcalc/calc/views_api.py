@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Authenticate HTTP API requests and return calculator listings, schemas and results as JSON.
 
 """JSON HTTP layer for /calc/api/v1/. Bearer-key auth only (no cookies, so no CSRF surface)."""
 

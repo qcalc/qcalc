@@ -1,3 +1,4 @@
+# Responsibility: Measure response performance for repeated requests to a URL.
 from django.core.management.base import BaseCommand
 import gzip
 import statistics

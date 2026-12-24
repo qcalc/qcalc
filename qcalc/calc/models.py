@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define database models and admin views for saved data, credentials and API usage.
 
 # from django.contrib.auth.models import User
 from django.db import models
@@ -9,6 +10,7 @@ from django.utils.crypto import get_random_string
 from qutil import fid2owner
 from .mod_redis import redis_publish_action
 from .qcatalog.mod_ucals import UCals
+from .qcatalog.mod_pubcals import PubCals
 import logging
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,6 @@ class MyStuff(models.Model):
 
     def save(self, *args, **kwargs):
         if self.object_id == 'mycal':
-            from calc import PubCals
             if self.is_public and self.item_id not in PubCals.cal_list:
                 code = self.item
                 if code:
@@ -62,7 +63,6 @@ class MyStuff(models.Model):
 
     def delete(self, *args, **kwargs):
         if self.object_id == 'mycal':
-            from calc import PubCals
             if self.is_public and self.item_id in PubCals.cal_list:
                 deleted = PubCals.delete_cal(self.item_id)
                 if deleted:

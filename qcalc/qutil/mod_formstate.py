@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Track input, output and navigation state across form submissions.
 
 import json
 from dataclasses import dataclass, field

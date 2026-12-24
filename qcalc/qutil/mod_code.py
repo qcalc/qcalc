@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Inspect and format calculator source and identify calculator functions.
 
 import autopep8
 import ast

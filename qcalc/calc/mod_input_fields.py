@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define reusable input specifications for analysis and simulation calculators.
 
 FLD_GENDER_CHOICE = {
     'type': 'choice',
@@ -31,10 +32,6 @@ FLD_RESULT_CELLS = {'help_text': (
     'chart_columns/chart_units then filter the combined columns; the other text columns of a row '
     '(e.g. an acronym) also work there as names'
 )}
-
-
-class ResultCellsError(Exception):
-    """Raised for result_cells problems that must not be swallowed as a failed trial."""
 
 
 FLD_INPUTS = {

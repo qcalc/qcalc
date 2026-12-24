@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Parse and normalize scalar values, quantities and delimited data.
 
 import json
 import math
@@ -564,3 +565,57 @@ def css2ints(cs_string, separator=','):
     if cs_string == '': return []
     list_ints = [to_int(x) for x in cs_string.split(separator)]
     return list_ints
+
+
+def is_result_scalar(value):
+    """Check whether a value is scalar for result collection and tabulation.
+
+    Strings are intentionally excluded: they may be valid serialized input
+    values, but scalar_results() must continue to treat text results as
+    non-scalar output rather than chart or simulation data.
+    """
+    return value is None or isinstance(value, (
+        Qty,
+        int,
+        float,
+        QDateTime,
+        date,
+        datetime,
+        dt_time,
+    ))
+
+
+def valid_numq(val, is_print=False):
+    """Parse numbers or quantities recursively in lists; invalid values become None."""
+    if isinstance(val, (float, int)):
+        return val
+    elif isinstance(val, Qty):
+        return str(val) if is_print else val
+    elif isinstance(val, str):
+        try:
+            return float(val.replace(',', ''))
+        except ValueError:
+            pass
+
+        try:
+            q = Qty(val)
+            return str(q) if is_print else q
+        except Exception:
+            pass
+
+    elif isinstance(val, list):
+        return [valid_numq(item, is_print) for item in val] if val else val
+
+    return None
+
+
+def keep_format(result):
+    """Collect numeric results, rendering quantities as text and retaining zero."""
+    to_be_kept = {}
+    if not isinstance(result, dict):
+        result = {"Result": result}
+    for key, val in result.items():
+        v = valid_numq(val, True)
+        if v is not None:
+            to_be_kept[key] = v
+    return to_be_kept

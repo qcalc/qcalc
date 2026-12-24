@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Load and serve shared JSON data for calculator fields and catalogs.
 
 import sys
 from qcore import UnitRegistry, QtyRegistry
@@ -38,12 +39,6 @@ calorie_formula_choice = {
             'K': 'Katch McArdle'
         },
 }
-
-
-def dict2options(lst, **kwargs):
-    for key, value in kwargs.items():
-        lst[key] = value
-    return lst
 
 
 class StdJson:

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Convert calculator images, arrays and file contents into image data and streams.
 
 import base64
 import numpy as np

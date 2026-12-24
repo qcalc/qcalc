@@ -49,3 +49,30 @@ def test_output_types_run_in_sandbox():
 def test_unsafe_helpers_are_unavailable_in_sandbox(name):
     with pytest.raises((UnsafeCodeError, NameError)):
         safe_execute(f"{name}")
+
+
+
+def test_core_helpers_in_sandbox():
+    result = safe_execute("""
+opts = {'initial': 1}
+updated = dict2options(opts, initial=2)
+data = {'zero': 0, 'amount': '1,200'}
+r = (opts['initial'], updated['initial'], keep_format(data), qtbl_to_dict(qkv_to_qtbl(data)),
+     formula_order({'b': 'a + 1', 'a': '2'}), is_result_scalar(0))
+""")['r']
+    assert result == (1, 2, {'zero': 0, 'amount': 1200.0}, {'zero': 0, 'amount': '1,200'}, ['a', 'b'], True)
+
+
+def test_results_and_table_headers_are_not_shared():
+    source = {'result': 5, 'table': [], 'chart': None}
+    assert qapi.result_values(source) == ({'result': 5}, {})
+    assert source == {'result': 5, 'table': [], 'chart': None}
+    table = qapi.qkv_to_qtbl({'a': 1})
+    table['columns'][0] = 'Changed'
+    assert qapi.qkv_to_qtbl(None)['columns'] == ['Key', 'Value']
+
+
+@pytest.mark.parametrize('values', [[], [float('nan')], [float('inf')]])
+def test_chart_limits_reject_invalid_data(values):
+    with pytest.raises(ValueError):
+        qapi.auto_limit_bounds(values)

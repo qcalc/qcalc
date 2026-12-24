@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve user identity, network addresses and login or staff status.
 import socket
+from django.conf import settings as _settings
 
 import qenv
 from .timed_thread import QThread
@@ -39,11 +41,10 @@ def user_ip(request=None):
     if configured, otherwise ``REMOTE_ADDR``. ``X-Forwarded-For`` is not used because a client can forge it.
     Returns ``''`` when no request is available.
     """
-    from django.conf import settings
     request = request or QThread.get_req()
     if request is None:
         return ''
-    header = getattr(settings, 'CLIENT_IP_HEADER', '') or ''
+    header = getattr(_settings, 'CLIENT_IP_HEADER', '') or ''
     ip = (request.META.get(header) if header else '') or request.META.get('REMOTE_ADDR') or ''
     return ip.strip()
 

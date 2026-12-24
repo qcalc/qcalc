@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Provide list operations and unit conversion for calculator values.
 
 import operator
 from .qd_data import qconvert, is_blank

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define supported calculator metadata keys and their descriptions.
 
 """Single source of truth for the keys of a calculator's ``info`` (``<name>__info()`` / qfunc_info.json).
 

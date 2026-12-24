@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve API calculators, describe inputs, enforce quotas and run calculations.
 
 """Transport-neutral core of the calculator API.
 

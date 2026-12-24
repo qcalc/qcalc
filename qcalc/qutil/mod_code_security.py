@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Validate code and expressions and execute them with restricted globals.
 
 import ast
+import builtins as _builtins
 import importlib
 from functools import lru_cache
 from .mod_func import to_python_expr
@@ -114,8 +116,6 @@ class UnsafeCodeError(Exception):
 
 
 def _prepare_safe_globals(gdict):
-    import builtins
-
     def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
         root = _root_module(name)
 
@@ -136,7 +136,7 @@ def _prepare_safe_globals(gdict):
         if level:
             raise ImportError("Relative imports are not supported.")
 
-        return builtins.__import__(name, globals, locals, fromlist, level)
+        return _builtins.__import__(name, globals, locals, fromlist, level)
 
     # Preload modules and the calculator API's explicit public names into globals.
     for module_name in preloaded_modules:

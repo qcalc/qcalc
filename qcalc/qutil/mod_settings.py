@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve application settings, domains and absolute URLs.
 
 from django.conf import settings
+from django.templatetags.static import static as _static
 from urllib.parse import urljoin
 
 
@@ -55,6 +57,4 @@ def abs_url(relative_url):
 
 def demo_url(file):
     """Return absolute URL for a file under the ``static/demo`` path."""
-    from django.templatetags.static import static
-
-    return abs_url(static(f'demo/{file}'))
+    return abs_url(_static(f'demo/{file}'))

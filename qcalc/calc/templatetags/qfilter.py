@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Provide Django template tags and filters for rendering calculator pages.
 
 from django import template
+from django.templatetags.static import static
 
 from qcore import qhtml, UnitRegistry, QtyRegistry, qjson_dumps, qpretty_json
 from qutil import href_url, is_debug, user_name, user_process, hx_target, fid2owner
@@ -308,8 +310,6 @@ def add_head(title: str, desc: str, name: str = '',
 
 @register.simple_tag
 def static_ver(path):
-    from django.templatetags.static import static
-
     # outside DEBUG serve the .min file made by setup/run_minify.bat, when it exists
     if not settings.DEBUG and not path.endswith('.min.js') and not path.endswith('.min.css'):
         min_path = re.sub(r'\.(js|css)$', r'.min.\1', path)
@@ -373,8 +373,6 @@ def deslash(uname_xpr, conv=0):
 
 @register.simple_tag
 def render_help_text(field):
-    from django.templatetags.static import static
-
     tooltip_text = getattr(field, 'help_text', '') or ''
     # help_inline is set on the form field (BoundField.field), not on the BoundField
     inline_text = getattr(getattr(field, 'field', None), 'help_inline', '') or ''

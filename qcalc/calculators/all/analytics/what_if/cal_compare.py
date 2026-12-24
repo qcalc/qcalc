@@ -6,9 +6,8 @@ import re
 import pandas as pd
 
 import qconst
-from qcore import qcode, qtbl
-from calc import QResults, scalar_results, FLD_SHOW_CHOICE, publish_shared_dataset, ResultCellsError, FLD_RESULT_CELLS, \
-    FLD_VARIATION_TARGET
+from qcore import qcode, qtbl, QResults, ResultCellsError
+from calc import scalar_results, FLD_SHOW_CHOICE, publish_shared_dataset, FLD_RESULT_CELLS, FLD_VARIATION_TARGET
 from qutil import QThread, parameter_values, step2_spec
 
 SHARED_SCENARIO_TYPE = 'scenario_table'

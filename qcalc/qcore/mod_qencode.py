@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Serialize and restore calculator values for JSON, API responses and multi-step workflows.
 
 import pandas as pd
 from .qd_datetime import QDateTime

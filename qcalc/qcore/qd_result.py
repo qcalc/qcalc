@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Extract scalar values, units and selected table cells from calculation results.
+
+import numpy as np
+import pandas as pd
+import datetime
+
+import qconst
+from qutil import title_to_variable, css2strs, specified_args
+from .qb_qtable import QTable
+from .qf_anno import is_qtbl
+from .qc_qty import Qty
+from .qd_datetime import QDateTime
+
+
+class ResultCellsError(Exception):
+    """Raised for result_cells problems that must not be swallowed as a failed trial."""
+
+
+def _cell_value(value):
+    """Return a numeric/Qty cell value, converting '8.28%' to 0.0828; None for anything else."""
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value != value:
+        return None
+    if isinstance(value, str):
+        match = qconst.PERCENT_PATTERN.match(value)
+        return float(match.group(1)) / 100.0 if match else None
+    if isinstance(value, (int, float, Qty)):
+        return value
+    return None
+
+
+def _unique_names(names):
+    seen = {}
+    unique = []
+    for name in names:
+        count = seen.get(name, 0) + 1
+        seen[name] = count
+        unique.append(name if count == 1 else f'{name} ({count})')
+    return unique
+
+
+def _result_tables(result) -> dict:
+    if isinstance(result, pd.DataFrame) or is_qtbl(result):
+        return {'Table': result}
+    if isinstance(result, dict):
+        return {str(key): value for key, value in result.items()
+                if isinstance(value, pd.DataFrame) or is_qtbl(value)}
+    return {}
+
+
+def _select_indexes(display_names, label_lists, valid_rows, part):
+    """Row indexes picked by one row part.
+
+    Row numbers, ranges and the display name (unique, e.g. 'Total (2)') address single rows.
+    Names and wildcards also match by value in every label column, selecting all rows sharing it.
+    """
+    negate = part.startswith('~')
+    token = part[1:].strip() if negate else part
+    if not token:
+        return set(valid_rows)
+    index_of = {name: i for i, name in enumerate(display_names)}
+    hit = {index_of[name] for name in specified_args(display_names, [token], empty_spec='*')}
+    if not qconst.ROW_INDEX_PATTERN.match(token):
+        for labels in label_lists:
+            values = list(dict.fromkeys(label for label in labels if label))
+            matched = set(specified_args(values, [token], empty_spec='*'))
+            hit.update(i for i, label in enumerate(labels) if label in matched)
+    return set(valid_rows) - hit if negate else hit & set(valid_rows)
+
+
+def _table_cells(table_name, df, row_part, column_part) -> tuple[dict, dict]:
+    """Extract the cells of one table as ({'Table: Row[: Column]': value}, {key: [alias keys]})."""
+    columns = [str(col) for col in df.columns]
+    col_values = [df.iloc[:, j].tolist() for j in range(len(columns))]
+    is_value = [any(_cell_value(v) is not None for v in values) for values in col_values]
+    value_idx = [j for j, flag in enumerate(is_value) if flag]
+    label_idx = [j for j, flag in enumerate(is_value) if not flag]
+    if not value_idx:
+        return {}, {}
+
+    nrows = len(df)
+
+    def label_of(j, i):
+        text = str(col_values[j][i]).strip() if col_values[j][i] is not None else ''
+        return '' if text.lower() in ('nan', 'none') else text
+
+    label_lists = [[label_of(j, i) for i in range(nrows)] for j in label_idx]
+    if label_lists:
+        display = [next((labels[i] for labels in label_lists if labels[i]), '') for i in range(nrows)]
+    else:
+        display = [str(i + 1) for i in range(nrows)]
+    valid_rows = [i for i in range(nrows) if display[i]]
+
+    # blank labels get unique placeholders so index lookups stay one-to-one
+    def name_list(labels):
+        return _unique_names([labels[i] if labels[i] else f'_blank_{i}' for i in range(nrows)])
+
+    display_names = name_list(display)
+    rows = sorted(_select_indexes(display_names, label_lists, valid_rows, row_part)) if row_part else valid_rows
+
+    value_names = _unique_names([columns[j] for j in value_idx])
+    picked_cols = specified_args(value_names, [column_part], empty_spec='*') if column_part else value_names
+    show_column = len(value_idx) > 1
+
+    cells = {}
+    aliases = {}
+    for i in rows:
+        alt_labels = [labels[i] for labels in label_lists if labels[i] and labels[i] != display[i]]
+        for col_name in picked_cols:
+            value = _cell_value(col_values[value_idx[value_names.index(col_name)]][i])
+            if value is None:
+                continue
+            suffix = f': {col_name}' if show_column else ''
+            key = f'{table_name}: {display_names[i]}{suffix}'
+            cells[key] = value
+            if alt_labels:
+                aliases[key] = [f'{table_name}: {label}{suffix}' for label in alt_labels]
+    return cells, aliases
+
+
+class ResultCells(dict):
+    """Result dict whose cell keys can also be referred to by alias (e.g. an acronym) in column filters."""
+
+    def __init__(self, *args, aliases=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.aliases = aliases or {}
+
+
+def flatten_tables(result, cells_spec: str, *, range_limit: int = 999):
+    """Turn tabular results into {'Table: Row[: Column]': value} scalars selected by cells_spec.
+
+    cells_spec is comma separated tokens of the form 'Table[: Row[: Column]]'. Each part is
+    resolved with specified_args (name, 1-based index, a-b range, * wildcard, ~ exclusion).
+    Rows are matched by any non-value (text) column, e.g. both line item and acronym.
+    Non-table entries of a dict result (e.g. scalar values) are kept, followed by the selected
+    cells; a cell whose name collides with an existing key gets a ' (2)' style suffix.
+    The returned ResultCells also records the other row labels (e.g. acronyms) as aliases of a
+    cell's column name. A blank spec, or a result without tables, is returned unchanged.
+    """
+    tokens = [token for token in css2strs(cells_spec or '') if token]
+    tables = _result_tables(result)
+    if not tokens or not tables:
+        return result
+
+    names = list(tables)
+    flat = {}
+    flat_aliases = {}
+    for token in tokens:
+        table_part, row_part, column_part = (css2strs(token, ':') + ['', '', ''])[:3]
+        for table_name in specified_args(names, [table_part], empty_spec='*'):
+            # validate=False: blank rows are kept so 1-based row specs stay aligned
+            cells, aliases = _table_cells(table_name, QTable(tables[table_name], validate=False).to_df(),
+                                          row_part, column_part)
+            flat.update(cells)
+            flat_aliases.update(aliases)
+        if len(flat) > range_limit:
+            raise ResultCellsError(f"Range limit of {range_limit} exceeded for result cells")
+
+    merged = ResultCells(
+        {key: value for key, value in result.items() if key not in tables} if isinstance(result, dict) else {})
+    for key, value in flat.items():
+        unique_key, n = key, 1
+        while unique_key in merged:
+            n += 1
+            unique_key = f'{key} ({n})'
+        merged[unique_key] = value
+        if key in flat_aliases:
+            merged.aliases[unique_key] = flat_aliases[key]
+    return merged
+
+
+def result_values(result):
+    """Return separate scalar value and unit mappings without modifying the result."""
+    ojson_data = {}  # data for form
+    ojson_uoms = {}
+
+    def rs_item(arg_name, value):
+        name = title_to_variable(arg_name)
+
+        if isinstance(value, Qty):
+            ojson_data[name] = value.val
+            ojson_uoms[name] = value.uom
+        elif isinstance(value, QDateTime):
+            ojson_data[name] = value.val
+        elif value is None or isinstance(value, (
+                int, float, datetime.datetime, datetime.date, datetime.time)):
+            ojson_data[name] = value
+
+    def process_result(result, name=''):  # v2
+        if isinstance(result, set):
+            result = list(result)
+        if name == '':
+            name = 'result'
+
+        if isinstance(result, tuple) or isinstance(result, list):  # result can be a list or tuple of values/qts
+            i = 0
+            for value in result:
+                process_result(value, name + '_' + str(i + 1))
+                i += 1
+        elif isinstance(result, dict):  # result can be a dictionary of values or quantities
+            i = 0
+            for name, value in result.items():
+                process_result(value, name)
+                i += 1
+        else:  # result can be simply a value or quantity
+            rs_item(name, result)
+
+    # Work on a copy so callers can reuse the original result.
+    if isinstance(result, dict):  # result can be also a dictionary of result/table/chart
+        result = result.copy()
+        if 'result' in result.keys():
+            rdata = result['result']
+            process_result(rdata)
+            del result['result']
+        if 'table' in result.keys():
+            del result['table']
+        if 'chart' in result.keys():
+            del result['chart']
+    process_result(result)  # after removing table and chart from the result dictionary
+    return ojson_data, ojson_uoms

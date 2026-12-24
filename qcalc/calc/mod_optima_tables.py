@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define optimization input schemas and build domain-specific example tables.
 
 """First-class optimization calculators with shared schema/default definitions.
 
@@ -135,14 +136,6 @@ def supplier_attribute(supplier_master, column, option):
     if None in values.values():
         raise Exception(f"supplier_master '{column}' must be filled for every supplier when {option} is used")
     return values
-
-
-def field_show_zero():
-    return {
-        'type': 'checkbox',
-        'initial': False,
-        'help_text': 'Show zero-valued decisions in output',
-    }
 
 
 def table_blend_materials(field_name):

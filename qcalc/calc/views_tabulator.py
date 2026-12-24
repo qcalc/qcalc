@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Serve and update tabular views of saved inputs, user data and favorites.
 
 from enum import StrEnum
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Group a compact selection of common units by dimension.
 
 """Minimal subset of qCalc units by category.
 

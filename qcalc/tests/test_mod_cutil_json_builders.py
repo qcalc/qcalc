@@ -11,15 +11,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from calc.mod_cutil import (
-    furl_from_json,
-    fxpr_from_json,
-    is_scalar,
-    is_result_scalar,
-    json_to_func_call,
-    scalar_or_none,
-    serialize_scalar_input_or_none,
-)
+from qcore import fxpr_from_json, is_result_scalar, json_to_func_call, serialize_scalar_input_or_none
+from calc.mod_cutil import furl_from_json
 
 """
 furl_from_json() builds URL paths from scalar inputs
@@ -39,7 +32,6 @@ class TestScalarHelpers(unittest.TestCase):
         self.assertTrue(is_result_scalar(2.5))
         self.assertTrue(is_result_scalar(True))
         self.assertFalse(is_result_scalar("text"))
-        self.assertIs(is_scalar, is_result_scalar)
 
     def test_scalar_or_none_serializes_strings_with_limit(self):
         self.assertEqual(
@@ -47,7 +39,6 @@ class TestScalarHelpers(unittest.TestCase):
             "A!B",
         )
         self.assertIsNone(serialize_scalar_input_or_none("x" * 512, "text"))
-        self.assertIs(scalar_or_none, serialize_scalar_input_or_none)
 
 
 class TestFurlFromJson(unittest.TestCase):

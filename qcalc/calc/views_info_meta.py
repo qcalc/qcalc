@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve calculator display metadata, layout blocks and template selection.
 
 import qconst
 import qutil as ut

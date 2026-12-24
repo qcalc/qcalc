@@ -4,10 +4,10 @@
 import numpy as np
 import pandas as pd
 
-from qcore import Qty
+from qcore import Qty, dict2options
 from fitness_tools.composition.bodyfat import DurninWomersley, \
     JacksonPollock3Site, JacksonPollock4Site, JacksonPollock7Site
-from calc import dict2options, FLD_GENDER_CHOICE
+from calc import FLD_GENDER_CHOICE
 from .cal_bmi import bmi
 from math import log10
 

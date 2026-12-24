@@ -140,7 +140,7 @@ def test_undefined_ratios_show_na():
 
 
 def test_group_headings_are_not_result_cells():
-    from calc import flatten_tables
+    from qcore import flatten_tables
     cells = flatten_tables(finstate2(), 'Ratios')
     assert not any('LIQUIDITY' in key for key in cells)
     assert cells['Ratios: Current Ratio: Company A'] == pytest.approx(7.0)
@@ -158,7 +158,7 @@ def test_finstate2_groups_and_values_per_column():
     assert row.loc['Interest Coverage', 'Company A'] == pytest.approx(7.5)
 
 def test_balance_sheet_has_section_headings():
-    from calc import flatten_tables
+    from qcore import flatten_tables
     expected = ['=== ASSETS ===', '=== LIABILITIES ===', '=== EQUITY ===']
     for sheet in (finstate()['Balance Sheet'], finstate2()['Balance Sheet']):
         items = sheet['Line Item'].tolist()
@@ -171,7 +171,7 @@ def test_balance_sheet_has_section_headings():
     assert cells['Balance Sheet: Total Assets'] == 11300
 
 def test_balance_sheet_has_acronym_column():
-    from calc import flatten_tables
+    from qcore import flatten_tables
     for sheet in (finstate()['Balance Sheet'], finstate2()['Balance Sheet']):
         assert list(sheet.columns)[:2] == ['Line Item', 'Acronym']
         assert sheet.set_index('Line Item')['Acronym'].loc[['Accounts Receivable', 'Accounts Payable']].tolist() == ['AR', 'AP']

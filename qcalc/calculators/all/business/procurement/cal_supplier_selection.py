@@ -3,17 +3,16 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, as_float, QTable
+from qcore import qtable, as_float, QTable, field_show_zero, safe_objective_value, slack_table
 from calc import (
     MATERIAL_DEMAND_SCHEMA,
     SUPPLIER_ITEM_COST_SCHEMA,
     SUPPLIER_MASTER_SCHEMA,
-    field_show_zero,
     table_material_demand,
     table_supplier_item_cost,
     table_supplier_master,
 )
-from calc import safe_objective_value, solver, slack_table, supplier_attribute
+from calc import solver, supplier_attribute
 
 
 def _rounded(value):

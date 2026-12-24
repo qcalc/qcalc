@@ -3,9 +3,9 @@
 
 import pandas as pd
 
+from qcore import valid_numq, qhtml, qtable, QFormatter
 from calc import (
     QKeep,
-    valid_numq,
     publish_shared_dataset,
     get_shared_dataset,
     QCost,
@@ -15,7 +15,6 @@ from calc import (
 )
 import json
 from qutil import action_button, step2_button, step2_spec
-from qcore import qhtml, qtable, QFormatter
 
 SHARED_RATES_TYPE = 'item_rates'
 SHARED_RATES_KEY = 'rates_master'

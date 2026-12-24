@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Listen for Redis messages and dispatch calculator actions.
 
 import json
 from django.conf import settings

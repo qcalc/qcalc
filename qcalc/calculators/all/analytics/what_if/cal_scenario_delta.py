@@ -3,9 +3,8 @@
 
 import pandas as pd
 
-from qcore import qtbl, qerror, nzv
+from qcore import qtbl, qerror, nzv, postprocess_scenarios
 from calc import FLD_SHOW_CHOICE, get_shared_dataset
-from calc.mod_result_post import postprocess_scenarios
 from qutil import action_button, addcal_button, show_when
 from calculators.all.analytics.what_if import SHARED_SCENARIO_TYPE, SHARED_SCENARIO_KEY
 

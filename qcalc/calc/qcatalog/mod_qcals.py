@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Resolve calculator identifiers and maintain the calculator registry.
 
 from qutil import variable_to_title, TreeNode, \
     QThread, create_category_node, user_name, fid2owner, fid_separator

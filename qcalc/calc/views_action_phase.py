@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Dispatch calculator form actions and prepare arguments for execution.
 """Calculator action validation, dispatch, argument conversion, and execution."""
 
 import json
@@ -13,13 +14,13 @@ from qutil.mod_commands import CalcCommand, EXECUTION_COMMANDS, EXPLICIT_ACTION_
 from calc import QInput, QMem, QSave
 from django.conf import settings
 from qconst import TOK_INDEX_SEP
-from qcore import cell_count, qerror, qinfo, qtbl_to_dict, qwarn
+from qcore import cell_count, qerror, qinfo, qtbl_to_dict, qwarn, fxpr_from_json, QFuncArgs
 from qutil import is_loggedin, user_ip, user_name
 from qvars import qc_gpref as gs
 
-from .mod_cutil import fxpr_from_json, furl_from_json, xpr2loop
+from .mod_cutil import furl_from_json, xpr2loop
 from .mod_hookctx import ButtonAction
-from .mod_mfunc import hook_available, QFuncArgs, call_meta_function, execute_calculator_function
+from .mod_mfunc import hook_available, call_meta_function, execute_calculator_function
 from .mod_prefs import apply_persistent_request_prefs
 from .qcatalog.mod_qcals import QCals
 from .views_step2 import Step2Cache

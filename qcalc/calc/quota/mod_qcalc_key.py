@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Issue and validate keys for the qCalc API.
 
 """Bearer API keys for /calc/api/. Only a SHA-256 of the key is stored, so a lost key must be replaced."""
 

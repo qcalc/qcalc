@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Check uploaded files against size limits.
 
 from django.core.exceptions import ValidationError
 from qutil.mod_settings import max_file_mb

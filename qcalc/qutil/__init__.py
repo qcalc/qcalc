@@ -1,3 +1,4 @@
+# Responsibility: Expose shared utilities used by calculator and application modules.
 from .mod_basic import *
 from .mod_showhide import show_when, showhide_condition, when_show, show_fields
 from .mod_views import *

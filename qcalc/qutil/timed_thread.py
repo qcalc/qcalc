@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Run functions in worker threads with a timeout.
 
 # ---------------------------------------------------------------------
 # KThread.py: A killable Thread implementation.

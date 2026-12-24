@@ -5,9 +5,9 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from qcore import qlist, qtext, QChart
+from qcore import qlist, qtext, QChart, optimization_status_description
 from calculators.all.general.chart import surface_contour3d_chart
-from calc import optimization_status_description, CalcSandbox
+from calc import CalcSandbox
 
 
 _NONLINEAR_EVAL_GLOBALS = {

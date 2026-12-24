@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026
+# Responsibility: Resolve column references, row lookups and unit-aware table headings.
 
 import re
 import qconst

@@ -6,15 +6,9 @@ import logging
 
 import qsett
 import pytest
-from qcore import qfunc
+from qcore import qfunc, QFuncArgs
 from qcalc.calc import mod_mfunc
-from qcalc.calc.mod_mfunc import (
-    call_meta_mapping,
-    func_meta,
-    QFuncArgs,
-    get_fdef,
-    get_fhelp,
-)
+from qcalc.calc.mod_mfunc import call_meta_mapping, func_meta, get_fdef, get_fhelp
 # from qvars import qfunc_info
 from calculators.all.health import bodyfat
 from calculators.all.family import gold

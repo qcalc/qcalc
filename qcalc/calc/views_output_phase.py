@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Prepare calculation results for display and retention.
 """Request-local output lifecycle orchestration."""
 
 import json
@@ -25,10 +26,9 @@ from qcore import (
     qpage, qwarn, qvstr, wrap_actions,
     TableAttrs,
 )
-from qcore import QTable, numeric_columns
+from qcore import QTable, numeric_columns, keep_format
 
 from .mod_cache import QMem
-from .mod_cutil import keep_format
 from .mod_layout_dynamic import QLayoutPlanner
 from .mod_prefs import PREF_OPTIONS, _request_overrides
 from .views_form_data import build_dynamic_form_context

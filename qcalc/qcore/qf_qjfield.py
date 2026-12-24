@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Interpret field specifications and infer calculator value types.
 
 from qcore.qf_anno import *
 from datetime import date, time as dt_time, datetime

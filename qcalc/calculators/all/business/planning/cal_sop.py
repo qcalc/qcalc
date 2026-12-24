@@ -4,8 +4,17 @@
 import pandas as pd
 import pulp
 
-from calc import QResults
-from qcore import qhtml, qtable, QTable, to_bool
+from qcore import (
+    QResults,
+    qhtml,
+    qtable,
+    QTable,
+    to_bool,
+    field_show_zero,
+    optimization_status_description,
+    safe_objective_value,
+    slack_table,
+)
 from qutil import when_show
 from calc import (
     SOP_CAPACITY_SCHEMA,
@@ -17,10 +26,6 @@ from calc import (
     SOP_SCENARIOS_SCHEMA,
     SUPPLIER_ITEM_COST_SCHEMA,
     SUPPLIER_MASTER_SCHEMA,
-    field_show_zero,
-    optimization_status_description,
-    safe_objective_value,
-    slack_table,
     solver,
     supplier_attribute,
     table_sop_capacity,
@@ -1333,4 +1338,3 @@ def optima_sop__info():
         },
         'tags': 'planning, sop, optimization, production, inventory, overtime, procurement, mixed integer programming',
     }
-

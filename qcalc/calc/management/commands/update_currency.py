@@ -1,3 +1,4 @@
+# Responsibility: Refresh exchange rates from the command line.
 from django.core.management.base import BaseCommand
 
 from calc import cur_loader, redis_publish_action

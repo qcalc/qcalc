@@ -1,8 +1,9 @@
+# Responsibility: Assemble application services and initialize calculator catalogs and search indexes.
 from .mod_cache import (QMem, QPref, QCache, QTemp, QKeep, QSave, QIO, QData,
                         QRam, QMeta, QFav, QCalAlias, QMyCalAI, QOpenAIChat)
-from .mod_cutil import valid_numq, ancestors, get_help_path
+from .mod_cutil import ancestors, get_help_path
 from .mod_db import QInput
-from .mod_result_chart import QResults
+import qcore
 from .mod_head import *
 from .mod_init import *
 # mfunc
@@ -17,7 +18,7 @@ from .mod_qjson import *
 from .mod_currency import *
 from .mod_redis import *
 from .mod_redis_act import *
-from .mod_result import *
+from .mod_result import scalar_results
 from .qcatalog.mod_ucals import UCals
 from .qcatalog.mod_whoosh import QSearch, print_search_result, search_result_nodes
 from .mod_shared_data import (
@@ -30,8 +31,7 @@ from .mod_cost import (
     save_rates,
     load_rates,
 )
-from .mod_feasible_region import *
-from .mod_optima_core import *
+from .mod_optima_core import solver
 from .mod_optima_tables import *
 from .mod_equation_solver import *
 from .mod_input_fields import *
@@ -45,7 +45,7 @@ from qapi import qlib_dict, _qapis
 calc_dict = {
     # 'QCals': QCals, 'UCals': UCals, 'QFav': QFav,
     'call': QCals.addr,
-    'QResults': QResults,
+    'QResults': qcore.QResults,
     'CalculatorDefinition': CalculatorDefinition,
 }
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Discover calculators in packages and build catalog entries.
 
 import importlib.util
 import inspect

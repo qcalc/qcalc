@@ -1,3 +1,4 @@
+# Responsibility: Record system key usage.
 from django.db import migrations, models
 
 

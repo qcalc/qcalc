@@ -4,10 +4,9 @@
 import re
 
 from calc import FLD_SHOW_CHOICE
-from qcore import qchar
+from qcore import qchar, QResults, qcode
 from calculators.all.general.utility import valid_range
-from calc import QResults, scalar_results, FLD_RESULT_CELLS, FLD_VARIATION_TARGET
-from qcore import qcode
+from calc import scalar_results, FLD_RESULT_CELLS, FLD_VARIATION_TARGET
 
 
 def redo__info():

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build navigation for the current calculator.
 """Calculator opening, adding, and help-navigation workflows."""
 
 import json
+from django.http import QueryDict
 
 import catalog.views
 from calc import QCalAlias
@@ -58,7 +60,6 @@ class CalculatorNavigation:
     def add(self):
         request = self.request
         if request.method == 'POST':
-            from django.http import QueryDict
             request.GET = QueryDict(mutable=True)
             for key in ('fname', 'path', 'fargs'):
                 if key in request.POST:

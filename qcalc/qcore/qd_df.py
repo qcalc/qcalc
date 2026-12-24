@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Convert CSV and DataFrame data to calculator tables and inspect numeric columns.
 
 import io
 import numbers

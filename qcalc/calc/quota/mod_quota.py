@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Define quota scopes and count usage against limits.
 
 """Database backed usage counters (``SystemKeyUsage`` rows) shared by the system key and the API key quotas.
 

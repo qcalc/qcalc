@@ -3,8 +3,7 @@
 
 import math
 
-from qcore import Qty, qdf
-from calc import QResults
+from qcore import Qty, qdf, QResults
 from calculators.all.finance import circ
 
 

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty, qtbl, qdf, as_float
-from calc import QResults
+from qcore import Qty, qtbl, qdf, as_float, QResults
 from calculators.all.finance import circ
 
 # keyword -> row label match (case-insensitive substring) for the standard cost categories

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Enforce usage limits for qCalc API clients.
 
 """Rate limits for /calc/api/ run calls (database backed, shares the SystemKeyUsage counters).
 

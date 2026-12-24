@@ -4,10 +4,10 @@ qsett.init()
 
 import pytest
 
-from calc.mod_formula import evaluate_formulas, formula_order, formula_reload
+from qcore import formula_order, formula_reload, Qty, qt
+from calc.mod_formula import evaluate_formulas
 from calc.mod_calculator import CalculatorDefinition
 from calc.mod_hookctx import HookContext
-from qcore import Qty, qt
 
 
 def _ctx(values):

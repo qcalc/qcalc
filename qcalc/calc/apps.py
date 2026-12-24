@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Configure the Django calculator application and its startup hooks.
 
 from django.apps import AppConfig
 from calc import StdJson, listen_to_qcalc_channel, w2_initialize_py_catalog_once_per_worker, \

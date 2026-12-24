@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Format powers and exponents in unit expressions.
 
 """Dependency-light formatting helpers for unit exponent expressions."""
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build page header HTML, JavaScript and structured metadata.
 
 from qutil import qdomain, qaddr, iif
 from qsite import STATIC_VERSION

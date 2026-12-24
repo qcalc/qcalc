@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Coordinate the phases of a calculator request.
 """Request-owned calculator preparation and lifecycle orchestration."""
 
 import time

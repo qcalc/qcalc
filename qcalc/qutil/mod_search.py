@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Match search terms and variable names using patterns, similarity and synonyms.
 
 from fuzzywuzzy import fuzz
 import re

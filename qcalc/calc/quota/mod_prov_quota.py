@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Enforce usage limits for external provider services.
 
 """Usage quotas for system-owned API keys (database backed).
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Fetch a single model instance or return None for missing or ambiguous matches.
 
 def get_object(model_class, **filters):
     try:

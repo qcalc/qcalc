@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Expose selected DataFrame operations through a restricted calculator interface.
 
 import qconst
 from .qf_anno import is_qtbl

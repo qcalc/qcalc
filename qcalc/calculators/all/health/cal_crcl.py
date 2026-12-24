@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty
-from calc import dict2options, FLD_GENDER_CHOICE
+from qcore import Qty, dict2options
+from calc import FLD_GENDER_CHOICE
 
 
 def crcl__info():

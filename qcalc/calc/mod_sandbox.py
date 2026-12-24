@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Configure restricted execution for calculator code and expressions.
 
 import logging
 import warnings

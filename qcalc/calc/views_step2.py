@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Map arguments and cache results between steps of a calculator workflow.
 """Step2 pipeline and IO helpers.
 
 This module owns:

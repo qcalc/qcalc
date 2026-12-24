@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Infer calculator metadata from Python source without executing it.
 
 """Draft generator for calculator ``<name>__info()`` metadata.
 
@@ -33,6 +34,7 @@ from dataclasses import dataclass, field
 import qconst
 from .qd_data import css2list
 from .qd_data import is_blank, to_bool
+from .qf_qjfield import type_of_value
 from qutil.mod_showhide import showhide_condition
 from qutil.mod_func import variable_to_title
 from .mod_info_keys import INTERNAL_KEYS, LEGACY_KEYS, PUBLIC_KEYS
@@ -787,7 +789,6 @@ class InfoBuilder:
             field_type, initial = self._infer_type(arg, has_value, default)
             field_type = override.get('type') or field_type
             if not field_type and override_initial is not _MISSING and arg.annotation is None:
-                from .qf_qjfield import type_of_value  # imported here: it pulls in qvars and pandas
                 field_type = type_of_value(override_initial)
             if field_type:
                 entry['type'] = field_type
@@ -839,7 +840,6 @@ class InfoBuilder:
             return None, _MISSING
         if has_value:
             if self.explicit and isinstance(default, (bool, int, float)):
-                from .qf_qjfield import type_of_value  # imported here: it pulls in qvars and pandas
                 return type_of_value(default), default
         elif arg.is_toggle:
             return 'checkbox', False

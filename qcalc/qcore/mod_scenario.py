@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Filter, rank, score and compare scenarios using selected metrics.
 
 import pandas as pd
-from qcore import as_float, to_float
-from qcore import QTable, join_column_title_uom, split_column_title_uom
+from .qd_data import as_float, to_float
+from .qb_qtable import QTable
+from .qb_table_helper import join_column_title_uom, split_column_title_uom
 from qutil import css2strs, specified_args
-from .mod_result_chart import QResults
+from .mod_qresults import QResults
 
 
 def _select_metric_columns(df, metric_columns: str, metric_units: str,

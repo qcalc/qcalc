@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Maintain personal calculator trees and register shared calculators.
 
 from ..mod_cache import QMeta, QMyCal, QFav, QMem, QCache
 from .mod_scope import CalScope

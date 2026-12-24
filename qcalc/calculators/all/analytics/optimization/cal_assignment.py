@@ -3,10 +3,10 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
+from qcore import qtable, QTable, field_show_zero, safe_objective_value, slack_table
 from calc import AGENTS_SCHEMA, ASSIGN_COST_SCHEMA, TASKS_SCHEMA
-from calc import field_show_zero, table_agents, table_assign_cost, table_tasks
-from calc import safe_objective_value, solver, slack_table
+from calc import table_agents, table_assign_cost, table_tasks
+from calc import solver
 
 
 def optima_assignment(

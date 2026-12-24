@@ -9,10 +9,9 @@ import qsett
 
 qsett.init()
 
-from calc import flatten_tables, ResultCellsError
+from qcore import flatten_tables, ResultCellsError
 from calculators.all.analytics import redo, compare, monte_carlo, monte_carlo2
 from calculators.all.business.finance import finstate
-from qvars import qc_gpref as gs
 
 
 def _tables():
@@ -68,10 +67,9 @@ def test_unknown_table_yields_no_cells():
     assert flatten_tables(_tables(), 'Nope: Sales') == {}
 
 
-def test_cell_count_is_capped_by_range_limit(monkeypatch):
-    monkeypatch.setitem(gs, 'range_limit', 2)
+def test_cell_count_is_capped_by_range_limit():
     with pytest.raises(ResultCellsError):
-        flatten_tables(_tables(), 'Income Statement')
+        flatten_tables(_tables(), 'Income Statement', range_limit=2)
 
 
 FIN_XPR = "finstate(sales_period=x)"
@@ -267,7 +265,7 @@ def test_aliases_survive_flatten_and_collisions():
 
 
 def test_shared_text_value_alias_selects_all_matching_columns_in_filters():
-    from calc import QResults, flatten_tables as _flatten
+    from qcore import QResults, flatten_tables as _flatten
     goods = pd.DataFrame(
         [['sugar', 130, 'medium', 13], ['tea', 50, 'large', 10],
          ['condensed milk', 90, 'large', 2], ['milk', 80, 'small', 5]],

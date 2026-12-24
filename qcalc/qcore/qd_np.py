@@ -1,3 +1,4 @@
+# Responsibility: Convert NumPy arrays to DataFrames and calculator tables.
 import numpy
 import pandas as pd
 

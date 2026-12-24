@@ -3,7 +3,7 @@
 
 from qcore import qtable, qtexta, QScreen, QChart, QTable
 from qutil import css2strs
-from calc import is_debug
+from qutil import is_debug
 import pandas as pd
 import pulp
 import math
@@ -454,4 +454,3 @@ def facility_opt(
         'Facility Table': facility_table,
         'Allocation Table': allocation_table,
     }
-

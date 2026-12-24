@@ -1,3 +1,4 @@
+# Responsibility: Build conditions that control when calculator fields are visible.
 import qconst
 from .mod_basic import js_string
 

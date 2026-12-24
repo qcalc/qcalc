@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Combine repeated calculation results into tables, charts and histograms.
 
 import pandas as pd
-from .mod_result import result_values
-from qcore import Qty, QChart, QDateTime, join_column_title_uom
+from .qd_result import result_values
+from .qc_qty import Qty
+from .mod_qchart import QChart
+from .qd_datetime import QDateTime
+from .qb_table_helper import join_column_title_uom
 from qutil import css2strs, variable_to_title, title_to_variable, specified_args
 
 

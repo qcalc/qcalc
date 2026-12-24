@@ -1,3 +1,4 @@
+# Responsibility: Provide common string, collection, sorting and parameter substitution helpers.
 import re
 import sys
 import os

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Render custom input controls for quantities, tables, code and other calculator fields.
 
 from django import forms
+from django.templatetags.static import static as _static
+from qutil.mod_links import button_attrs as _button_attrs
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.forms import Widget
@@ -229,8 +232,7 @@ class ButtonWidget(Widget):
     def render(self, name, value, attrs=None, renderer=None):
         v = self.get_variant()
         if self.button:
-            from qutil import button_attrs  # lazy: qutil must not be imported while qcore loads
-            v['xdef'] = button_attrs(self.button, self.func)
+            v['xdef'] = _button_attrs(self.button, self.func)
         clk = f' onclick="{v['onclick']}"' if v['onclick'] else ""
         ico = f'<i class="{v['icon']}"></i>' if v['icon'] else ""
         button_html = (f'<button type="{v['type']}" name="{name}" id="{self.btnid}" '
@@ -250,26 +252,24 @@ class HtmlWidget(Widget):
 class CodeWidget_codemirror(Widget):
     @property
     def media(self):
-        from django.templatetags.static import static
-
         return forms.Media(
             css={'all': [
-                static("vendor/codemirror/5.65.5/codemirror.min.css"),
-                static("vendor/codemirror/5.65.5/dracula.min.css"),
-                static("vendor/codemirror/5.65.5/dialog.min.css"),
+                _static("vendor/codemirror/5.65.5/codemirror.min.css"),
+                _static("vendor/codemirror/5.65.5/dracula.min.css"),
+                _static("vendor/codemirror/5.65.5/dialog.min.css"),
             ]},
-            js=[static("vendor/codemirror/5.65.5/codemirror.min.js"),
-                static("vendor/codemirror/5.65.5/mode/python.min.js"),
-                static("vendor/codemirror/5.65.5/mode/xml.js"),
-                static("vendor/codemirror/5.65.5/mode/javascript.js"),
-                static("vendor/codemirror/5.65.5/mode/css.js"),
-                static("vendor/codemirror/5.65.5/mode/htmlmixed.js"),
-                static("vendor/codemirror/5.65.5/mode/markdown.js"),
-                static("vendor/codemirror/5.65.5/matchbrackets.min.js"),
-                static("vendor/codemirror/5.65.5/closebrackets.min.js"),
-                static("vendor/codemirror/5.65.5/dialog.min.js"),
-                static("vendor/codemirror/5.65.5/searchcursor.min.js"),
-                static("vendor/codemirror/5.65.5/search.min.js"),
+            js=[_static("vendor/codemirror/5.65.5/codemirror.min.js"),
+                _static("vendor/codemirror/5.65.5/mode/python.min.js"),
+                _static("vendor/codemirror/5.65.5/mode/xml.js"),
+                _static("vendor/codemirror/5.65.5/mode/javascript.js"),
+                _static("vendor/codemirror/5.65.5/mode/css.js"),
+                _static("vendor/codemirror/5.65.5/mode/htmlmixed.js"),
+                _static("vendor/codemirror/5.65.5/mode/markdown.js"),
+                _static("vendor/codemirror/5.65.5/matchbrackets.min.js"),
+                _static("vendor/codemirror/5.65.5/closebrackets.min.js"),
+                _static("vendor/codemirror/5.65.5/dialog.min.js"),
+                _static("vendor/codemirror/5.65.5/searchcursor.min.js"),
+                _static("vendor/codemirror/5.65.5/search.min.js"),
                 ]
         )
 

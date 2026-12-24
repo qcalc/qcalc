@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Initialize requests and sessions and build HTMX responses and notifications.
 
 import random
 import json

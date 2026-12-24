@@ -8,7 +8,7 @@ import qsett
 
 qsett.init()
 
-from calc import flatten_tables
+from qcore import flatten_tables
 
 
 def _tables():

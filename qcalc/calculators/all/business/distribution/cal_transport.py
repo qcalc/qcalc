@@ -3,10 +3,10 @@
 
 import pandas as pd
 import pulp
-from qcore import qtable, QTable
+from qcore import qtable, QTable, field_show_zero, safe_objective_value, slack_table
 from calc import DEMAND_SCHEMA, SHIP_COST_SCHEMA, SUPPLY_SCHEMA
-from calc import field_show_zero, table_demand, table_ship_cost, table_supply
-from calc import safe_objective_value, solver, slack_table
+from calc import table_demand, table_ship_cost, table_supply
+from calc import solver
 
 
 def optima_transport(

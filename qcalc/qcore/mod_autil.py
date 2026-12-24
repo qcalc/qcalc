@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Discover calculator API symbols and format signatures and documentation.
 
 import numpy as _np
 import pandas as _pd

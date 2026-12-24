@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Implement arithmetic and conversion for measured quantities.
 
 """A compact quantity implementation for qCalc."""
 

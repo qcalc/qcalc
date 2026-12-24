@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
+# Responsibility: Build charts, calculate axis bounds and plot implicit lines.
 
 import matplotlib.pyplot as plt
 import matplotlib as mpl
+from matplotlib.sankey import Sankey
+from matplotlib.patches import FancyArrowPatch
+from math import sin, cos
 import io
 import base64
 import numpy as np
@@ -57,6 +61,8 @@ def auto_limit_bounds(
 ) -> tuple[float, float]:
     """Return padded plot limits that tightly frame the supplied values."""
     values = np.asarray(values, dtype=float)
+    if not values.size or not np.isfinite(values).all():
+        raise ValueError("Plot limits require non-empty, finite values")
     min_value = float(np.min(values))
     max_value = float(np.max(values))
 
@@ -815,7 +821,6 @@ class QChart:
     def render_sankey(self, flows, labels, orientations=None, title='Sankey Diagram'):
         """Render a Sankey diagram."""
         fig, ax = self.create_figure()
-        from matplotlib.sankey import Sankey
         if orientations is None:
             orientations = [0] * len(labels)
         sankey = Sankey(ax=ax, unit=None)
@@ -940,9 +945,6 @@ class QChart:
 
     def render_chord_diagram(self, matrix, labels, title='Chord Diagram'):
         """Render a chord diagram based on the matrix of connections."""
-        from matplotlib.patches import FancyArrowPatch
-        from math import sin, cos
-
         fig, ax = self.create_figure()
 
         # Normalize matrix and labels

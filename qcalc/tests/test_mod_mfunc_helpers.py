@@ -6,7 +6,8 @@ import logging
 
 import qsett
 import pytest
-from qcore import qfunc, QFuncArgs
+from qcore import qfunc, QFunc, QFuncArgs
+from calc import QCals
 from qcalc.calc import mod_mfunc
 from qcalc.calc.mod_mfunc import call_meta_mapping, func_meta, get_fdef, get_fhelp
 # from qvars import qfunc_info
@@ -18,29 +19,58 @@ DO_PRINT = False
 @pytest.mark.parametrize('output', [{'total': 10}, 10, 'gold', [1, 2], None])
 def test_chained_result(monkeypatch, output):
     tag = mod_mfunc.DICT_CLASS_FUNC
+    calls = []
 
     def child(values):
+        calls.append('child')
         values.append(2)
         return output
 
     def parent(x):
+        x = QFunc(x)
         assert x.inputs == {'values': [1]}
+        assert not calls
         assert x.outputs is output
-        if isinstance(output, dict):
-            assert x['total'] == 10
+        assert x.outputs is output
+        assert calls == ['child']
+        assert x.inputs == {'values': [1]}
         return 'done'
 
     def root(y):
+        assert y[tag] == 'parent'
+        y = QFunc(y)
         assert y.inputs['x']['values'] == [1]
         assert y.outputs == 'done'
         return y.outputs
 
     functions = {'root': root, 'parent': parent, 'child': child}
+    monkeypatch.setattr(QCals, 'addr', functions.__getitem__)
     monkeypatch.setattr(mod_mfunc.QCals, 'addr', functions.__getitem__)
     monkeypatch.setattr(mod_mfunc, 'gs', {'execution_mode': '0'})
     monkeypatch.setattr(mod_mfunc.QThread, 'set_pref', lambda pref: None)
     args = {'y': {tag: 'parent', 'x': {tag: 'child', 'values': [1]}}}
     assert mod_mfunc.execute_calculator_function('root', args, 0, None, None) == 'done'
+    assert args['y']['x']['values'] == [1]
+
+
+def test_qfunc_callable_defaults_and_overrides():
+    def area(width=3, height=4):
+        return width * height
+
+    result = QFunc(area, width=5)
+    assert result.inputs == {'width': 5, 'height': 4}
+    assert result.outputs == 20
+
+
+def test_unused_qfunc_is_not_resolved(monkeypatch):
+    def parent(x):
+        return x['@']
+
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', {'parent': parent}.__getitem__)
+    monkeypatch.setattr(mod_mfunc, 'gs', {'execution_mode': '0'})
+    monkeypatch.setattr(mod_mfunc.QThread, 'set_pref', lambda pref: None)
+    args = {'x': {'@': 'unused'}}
+    assert mod_mfunc.execute_calculator_function('parent', args, 0, None, None) == 'unused'
 
 
 def test_flatten_and_dictify_roundtrip_simple():

@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from datetime import datetime
+from qcore import QFunc
 from qcore import qfunc
 from calculators.all.general.file import csv_reader
 from qutil import demo_url
@@ -58,7 +59,7 @@ def ipbal__info():
 
 def ipbal(csv_file: qfunc = csv_reader,
           initial_balance=0.0, debit_interest_rate=9.0, credit_interest_rate=3.0, date_format="%d-%b-%y"):
-    df = csv_file['table']
+    df = QFunc(csv_file).outputs['table']
     return calculate_periodic_interest(df, initial_balance, debit_interest_rate, credit_interest_rate, date_format)
 
 if __name__ == '__main__':

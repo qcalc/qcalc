@@ -53,7 +53,7 @@ def test_form_binding_policy(monkeypatch, method, cmd, mode, valid):
     form_class.return_value.is_valid.return_value = valid
     form_class.return_value.cleaned_data = {'x': 1}
     monkeypatch.setattr(vfd, 'create_dynamic_form_class', lambda *args: form_class)
-    monkeypatch.setattr(vfd, 'QFile', lambda name, upload: 'wrapped')
+    monkeypatch.setattr(vfd.FileInput, 'from_upload', lambda name, upload: 'wrapped')
     context = vfd.build_dynamic_form_context(request, [], initial, [], doc, 'card', mode)
     if valid is None:
         form_class.assert_called_once_with(initial)

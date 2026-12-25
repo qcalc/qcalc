@@ -3,7 +3,8 @@
 # Responsibility: Inspect calculator signatures, dispatch metadata hooks and execute calculator functions.
 
 from .qcatalog.mod_qcals import QCals
-from qcore import qfunc, qdict, QFuncArgs, QFuncResult
+from qcore import qfunc, qdict, QFuncArgs
+from qcore.qd_func import prepare_arguments
 import copy
 import inspect
 from qconst import (
@@ -83,19 +84,7 @@ def func_meta(func_addr, func_id):
 
 
 def execute_calculator_function(func_id, unflat_args: dict, timeout, pref, request):
-    for arg, val in unflat_args.items():
-        if isinstance(val, dict):
-            dict_class = next(iter(val))
-            if dict_class == DICT_CLASS_FUNC:
-                csfunc = val.pop(dict_class)
-                inputs = copy.deepcopy(val)
-                outputs = execute_calculator_function(csfunc, val, timeout, pref, request)
-                unflat_args[arg] = QFuncResult(inputs, outputs)
-            elif dict_class == DICT_CLASS_PLAIN:
-                _ = val.pop(dict_class)
-                unflat_args[arg] = execute_calculator_function(None, val, timeout, pref, request)
-            else:
-                unflat_args[arg] = val
+    unflat_args = prepare_arguments(unflat_args)
     if func_id:
         func_addr = QCals.addr(func_id)
         exec_mode = gs['execution_mode']

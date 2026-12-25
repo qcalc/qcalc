@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore import Qty, qfunc, qtc2, qtc, qt, qtx
 
 
@@ -91,7 +92,7 @@ def demo_sh2__info():  # func (val+callback)
 
 def demo_sh2(shf: qfunc = demo_showhide):
     '''if shf--x=empty show y,z,t else hide y,z,t'''
-    return shf.outputs
+    return QFunc(shf).outputs
 
 
 def demo_sh3__info():
@@ -102,4 +103,4 @@ def demo_sh3__info():
 
 def demo_sh3(shf: qfunc = demo_sh0):
     '''if shf--x>2 show y,z,t else hide y,z,t'''
-    return shf.outputs
+    return QFunc(shf).outputs

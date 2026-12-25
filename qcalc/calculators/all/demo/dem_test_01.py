@@ -9,6 +9,7 @@ from calculators.all.mathematics.geometry import circle
 from calculators.all.health import bmi
 from calc import QJson
 from qutil import cal_link, callback_button, calurl
+from qcore import QFile, QFunc
 from qcore import resize_df, csv2df
 import time
 from calculators.all.general import conv2
@@ -196,7 +197,7 @@ def demo_conv3__info():
 
 
 def demo_conv3(f: qfunc = conv2):
-    return f.outputs
+    return QFunc(f).outputs
 
 
 def demo_cntry__info():
@@ -216,7 +217,7 @@ def demo_rfunc__info():
 
 
 def demo_rfunc(sfunc: qfunc = 'gold'):
-    return sfunc.outputs
+    return QFunc(sfunc).outputs
 
 
 def demo_hide__info():
@@ -239,8 +240,8 @@ def demo_cal2__info():
 def demo_cal2(c: qfunc = circle, r: qfunc = rectland, b: qfunc = bmi, r2: qfunc = 'sunrise',
               anyfile: qfile = None, anytext: qtexta = "Hi'ya there"):
     # print(c, r)
-    area = c['Area'] + r['Area']
-    return {'Combined Area': area, 'BMI': b['BMI'], 'sunsrise': r2.outputs, 'anytext': anytext}
+    area = QFunc(c).outputs['Area'] + QFunc(r).outputs['Area']
+    return {'Combined Area': area, 'BMI': QFunc(b).outputs['BMI'], 'sunsrise': QFunc(r2).outputs, 'anytext': anytext}
 
 
 def demo_out__info():
@@ -424,8 +425,8 @@ def demo_xtable__info():
 
 def demo_xtable(csv1: qfile, csv2: qfile):
     x = 5
-    q1 = csv2df(csv1.txt_buf())
-    q2 = csv2df(csv2.txt_buf())
+    q1 = csv2df(QFile(csv1).txt_buf())
+    q2 = csv2df(QFile(csv2).txt_buf())
     return {
         'tbl1': q1,
         'tbl2': q2,

@@ -7,7 +7,7 @@ import qconst
 from qutil import css2strs, nzs, HtmxHttpRequest, check_setting, QThread, fid2owner, get_object, is_loggedin
 from django.core.cache import caches
 from django.conf import settings
-from qcore import QFile
+from qcore import FileInput, QFile
 # | from .models import MyStuff
 # | lazily imported within myobjects() to avoid application initialization issue
 from typing import Optional, Any
@@ -323,7 +323,7 @@ class QMem:
             return
         limit = cls.file_limit_bytes()
         for key, val in mem_dict.items():
-            if isinstance(val, QFile):
+            if isinstance(val, (FileInput, QFile)):
                 # | the whole session is one cache item (memcached default max 1 MB), so large files are not kept
                 if len(val.file_bytes) > limit:
                     mem_dict[key] = ''

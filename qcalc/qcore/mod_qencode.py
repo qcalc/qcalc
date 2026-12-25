@@ -5,7 +5,7 @@
 import pandas as pd
 from .qd_datetime import QDateTime
 from .qc_qty import Qty
-from .mod_qfile import QFile
+from .mod_qfile import FileInput, QFile
 from django.core.serializers.json import DjangoJSONEncoder
 from .mod_qimage import QImage
 from .mod_qchart import QChart
@@ -198,7 +198,7 @@ class QSerializer:
         if isinstance(value, datetime.timedelta):
             return value.total_seconds()
 
-        if isinstance(value, (QFile, QImage, QChart)):
+        if isinstance(value, (FileInput, QFile, QImage, QChart)):
             return str(value) if policy['q_object_mode'] == 'string' else None
 
         if policy['allow_type_name'] and isinstance(value, type):
@@ -314,7 +314,7 @@ class QSerializer:
         if isinstance(value, QChart):
             return self._pack_chart(value, seen)
 
-        if isinstance(value, (QFile, QImage)):
+        if isinstance(value, (FileInput, QFile, QImage)):
             return {_TAG: 'image' if isinstance(value, QImage) else 'file', 'text': str(value)}
 
         parts = self._table_parts(value)

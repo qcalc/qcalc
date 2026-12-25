@@ -3,7 +3,7 @@
 
 import pandas as pd
 from titlecase import titlecase
-from qcore import qtexta, QScreen, qchar, qtable, QTable, qfile, qurl, qhtml, validated_col
+from qcore import QFile, qtexta, QScreen, qchar, qtable, QTable, qfile, qurl, qhtml, validated_col
 from functools import partial
 import math
 import re
@@ -206,7 +206,8 @@ def text_stats(upload_text: qfile = None, text_url: qurl = demo_url('demo.txt'),
             raise Exception('Error (TS): A valid URL is not found')
         text_content = url2text(text_url)
     elif mode == 'FILE':
-        if upload_text is None:
+        upload_text = QFile(upload_text)
+        if not upload_text:
             raise Exception('Error (TS): A valid Text File is not found')
         text_content = upload_text.text()
     else:

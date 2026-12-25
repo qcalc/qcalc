@@ -9,7 +9,7 @@ from typing import get_args
 from django.core.exceptions import ValidationError
 from django.forms import CheckboxInput
 from qconst import TOK_INDEX_SEP
-from qcore import QFile, convert_to_type, qerror, qinfo, qkv, qtable, qtbl, qwarn, qlist_types, csv2df
+from qcore import FileInput, QFile, convert_to_type, qerror, qinfo, qkv, qtable, qtbl, qwarn, qlist_types, csv2df
 from qutil.mod_commands import CalcCommand, PREPARED_INPUT_COMMANDS
 from qutil import fchoices
 from calc import QKeep
@@ -229,7 +229,7 @@ class PostedInputProcessor:
                     continue
                 finally:
                     uploaded_file.seek(0)
-                value = QFile(name, uploaded_file)
+                value = FileInput.from_upload(name, uploaded_file)
             elif name not in request.POST:
                 continue
             elif ftype in _POSTED_TEXT_TYPES:

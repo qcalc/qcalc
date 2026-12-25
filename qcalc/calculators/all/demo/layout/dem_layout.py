@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore.qf_anno import *
 
 
@@ -343,4 +344,4 @@ def demo_layout_tabbed(
     textarea_input = 'Some more text',
     typedmultiplechoice_input = ['A', 'C'],
 ):
-    return {**locals(), 'qfunc_input': qfunc_input.outputs}
+    return {**locals(), 'qfunc_input': QFunc(qfunc_input).outputs}

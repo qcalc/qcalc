@@ -119,23 +119,30 @@ def item_costs(items: qtbl = {
 
 ## Example 4: Nested calculator, `qfunc`
 
-Reuse one calculator inside another.
+Use the `circle` calculator to find the area, then multiply it by the pressure to get the total load.
 
 ```python
 def total_load__info():
     return {"title": "Total Load on a circular area"}
 
 
-def total_load(area_calc: qfunc = circle, pressure="5 kN/m^2"):
-    area_q = area_calc["Area"]
+def total_load(area_calc: qfunc = "circle", pressure="5 kN/m^2"):
+    area_calc = QFunc(area_calc)
+    area_q = area_calc.outputs["Area"]
     pr_q = q(pressure)
     force_q = area_q * pr_q
     return {"Total Load": force_q.to("kN")}
 ```
-* qCalc has a powerful feature that allows you to reuse the interface and calculations of another calculator.
-* `area_calc` is a `qfunc` that allows you to assign another calculator, `circle`, to it. The `circle` calculator returns a result titled `"Area"`, and this quantity is assigned to `area_q` by the statement `area_q = area_calc["Area"]`.
-* Run the calculator to see how the `circle` calculator's interface and the variables from this calculator are presented together on the screen.
-* The circle's area will be calculated based on the input provided by the user on this screen.
+
+qCalc shows the circle fields alongside the pressure field. Inside the parent, wrap the raw
+argument with `QFunc`. Reading `inputs` does not run the child. Reading `outputs` runs it
+once and caches its result on that instance.
+
+* `area_calc.inputs["radius"]` is the value passed to the child's `radius` parameter.
+* `area_calc.outputs["Radius"]` is the radius returned by `circle`.
+
+Try entering only a diameter. The radius input has no numeric value, but the radius output
+is half the diameter. Use the exact parameter names for inputs and the exact return keys for outputs.
 
 ## Example 5: Dynamic metadata with `__schema()`
 

@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import math
+from qcore import QFunc
 from qcore import Qty, qfunc, QDateTime
 from datetime import timedelta
 from calculators.all.science.astronomy import sunrise
@@ -183,6 +184,7 @@ def golden_hours__info():
 
 
 def golden_hours(sun_rise: qfunc = sunrise):
+    sun_rise = QFunc(sun_rise).outputs
     sunrise_dt = QDateTime(sun_rise['sunrise']).val
     sunset_dt = QDateTime(sun_rise['sunset']).val
     golden_hour_start_morning = sunrise_dt

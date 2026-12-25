@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore import Qty, qfunc, QGeo, QScreen, qhtml, pretty_json
 from django.conf import settings
 import math
@@ -235,6 +236,7 @@ def weather(location: qfunc = geo_location, show_data=False):
             f"</pre>"
         )
 
+    location = QFunc(location).outputs
     location_str = location['Location']
     geo = QGeo.from_str(location_str)
     json_data = get_weather_data(geo.latitude, geo.longitude)
@@ -250,7 +252,7 @@ def weather(location: qfunc = geo_location, show_data=False):
         out.write(pretty_json(json_data))
         toret.update({'Weather Data': out.flush()})
 
-    if 'Map' in location.outputs:
+    if 'Map' in location:
         toret.update({'Map': location['Map']})
     return toret
 

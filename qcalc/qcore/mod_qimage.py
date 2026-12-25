@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 import io
 import cv2
-from .mod_qfile import QFile, qf2bio
+from .mod_qfile import FileInput, QFile, qf2bio
 import qconst
 
 class QImage:
@@ -73,8 +73,8 @@ def nparray_to_bio(np_array, format_='PNG'):
     return byte_io
 
 
-def qf2img(qf: QFile, url=''):
-    """Create a ``QImage`` from an uploaded ``QFile`` or an image URL.
+def qf2img(qf: QFile | FileInput | None, url=''):
+    """Create a ``QImage`` from a raw upload, a ``QFile`` or an image URL.
 
     When both are supplied, the URL takes precedence.
     """

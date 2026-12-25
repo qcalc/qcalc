@@ -164,6 +164,38 @@ def test_format_does_not_add_missing_metadata():
     assert "Missing metadata function: 'add__info'" in validation['error']
 
 
+def test_validation_wraps_optional_file():
+    result = MyCalTools.validate_calculator(
+        "def notes(f: qfile = None):\n"
+        "    f = QFile(f)\n"
+        "    return f.text() if f else 'Choose a file'\n"
+        "def notes__info():\n"
+        "    return {'title': 'Read notes'}\n"
+    )
+    assert result['valid'], result
+
+
+def test_validation_resolves_user_qfunc(monkeypatch):
+    from types import SimpleNamespace
+    from calc import QCals
+    from qutil import QThread
+
+    request = SimpleNamespace(ufunc_dict={}, is_public=True)
+    monkeypatch.setattr(QThread.local, 'request', request, raising=False)
+    QCals._load_cal(request, 'area-jirtoz', 'def area(width=3, height=4): return width * height',
+                    'load-user-cal', 'jirtoz', 'created')
+    result = MyCalTools.validate_calculator(
+        "def area2(x: qfunc = 'area-jirtoz', z=0):\n"
+        "    x = QFunc(x)\n"
+        "    assert x.outputs == 12 and x.inputs['width'] == 3\n"
+        "    return x.outputs, x.inputs, z\n"
+        "def area2__info():\n"
+        "    return {'title': 'Add Two Lengths'}\n"
+    )
+    assert result['valid'], result
+    assert request.is_public is True
+
+
 def test_validation_allows_additional_metadata_functions():
     result = MyCalTools.validate_calculator(
         "def projectile_motion(speed=10):\n"

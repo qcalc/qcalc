@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore.qf_anno import *
 
 
@@ -169,4 +170,4 @@ def demo_fxpr(
     typedmultiplechoice_input = ['A', 'C'],
     # | uuid_input = '12345678-1234-5678-1234-567812345678',
 ):
-    return {**locals(), 'qfunc_input': qfunc_input.outputs}
+    return {**locals(), 'qfunc_input': QFunc(qfunc_input).outputs}

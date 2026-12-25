@@ -7,7 +7,7 @@ from qconst import delimiter_help_text
 from qcore import csv2df
 from qutil import nzs, demo_url, md2html, md_math_script, md_mermaid_script, action_spec, fetch_url, code2html, when_show
 from qcore.qf_anno import *
-from qcore import QTable
+from qcore import QFile, QTable
 
 
 def is_text_content(data: bytes):
@@ -82,7 +82,7 @@ def binary_file_info(upload_file):
         'Value': [
             upload_file.file_name,
             upload_file.file_type,
-            upload_file.file_mem.content_type or 'unknown',
+            upload_file.content_type or 'unknown',
             detect_format(data),
             human_size(len(data)),
             hashlib.sha256(data).hexdigest(),
@@ -109,6 +109,7 @@ def file_reader__info():
 def file_reader(
     upload_file: qfile,
 ):
+    upload_file = QFile(upload_file)
     if not upload_file:
         raise Exception(f'Error (FR): A valid File or URL is not found')
     file_type = upload_file.file_type
@@ -194,7 +195,8 @@ print("Hello, World!")
             raise Exception(f'Error (MR): A valid Markdown Text is not found')
         md_text = markdown_text
     elif mode == 'FILE':
-        if upload_markdown is None:
+        upload_markdown = QFile(upload_markdown)
+        if not upload_markdown:
             raise Exception(f'Error (MR): A valid Markdown File is not found')
         md_text = upload_markdown.text()
     else:
@@ -236,7 +238,8 @@ def csv_reader(upload_csv: qfile = None, csv_url: qurl = demo_url('closing.csv')
             raise Exception(f'Error (CR): A valid CSV URL is not found')
         df = csv2df(csv_url, delimiter, quoting)
     elif mode == 'FILE':
-        if upload_csv is None:
+        upload_csv = QFile(upload_csv)
+        if not upload_csv:
             raise Exception(f'Error (CR): A valid CSV File is not found')
         df = csv2df(upload_csv.txt_buf(), delimiter, quoting)
     else:
@@ -293,7 +296,8 @@ def csv_editor(upload_csv: qfile = None, csv_url: qurl = demo_url('emp.csv'),
             raise Exception(f'Error (CR): A valid CSV URL is not found')
         df = csv2df(csv_url, delimiter, quoting)
     elif mode == 'FILE':
-        if upload_csv is None:
+        upload_csv = QFile(upload_csv)
+        if not upload_csv:
             raise Exception(f'Error (CR): A valid CSV File is not found')
         df = csv2df(upload_csv.txt_buf(), delimiter, quoting)
     else:
@@ -392,7 +396,8 @@ def html_reader(upload_html: qfile = None, html_url: qurl = demo_url('demo.html'
             raise Exception(f'Error (HR): A valid HTML Text is not found')
         html = html_text
     elif mode == 'FILE':
-        if upload_html is None:
+        upload_html = QFile(upload_html)
+        if not upload_html:
             raise Exception(f'Error (HR): A valid HTML File is not found')
         html = upload_html.text()
     else:
@@ -457,7 +462,8 @@ console.log(squares);
             raise Exception(f'Error (JR): A valid JavaScript Text is not found')
         js = js_text
     elif mode == 'FILE':
-        if upload_js is None:
+        upload_js = QFile(upload_js)
+        if not upload_js:
             raise Exception(f'Error (JR): A valid JavaScript File is not found')
         js = upload_js.text()
     else:

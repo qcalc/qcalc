@@ -5,8 +5,9 @@
 import io
 import uuid
 import os
+from dataclasses import dataclass, field
 from django.conf import settings
-from django.core.files.uploadedfile import InMemoryUploadedFile
+from django.core.files.uploadedfile import UploadedFile
 import base64
 import json
 from qutil.mod_url import fetch_url
@@ -17,20 +18,57 @@ from qutil.mod_file import decode_text
 # nginx client_max_body_size
 
 
+@dataclass(frozen=True)
+class FileInput:
+    """Transport a validated upload without retaining a request or open stream."""
+
+    field_name: str
+    file_name: str
+    file_bytes: bytes = field(repr=False)
+    content_type: str | None = None
+    charset: str | None = None
+
+    @classmethod
+    def from_upload(cls, name: str, upload: UploadedFile):
+        position = upload.tell()
+        try:
+            upload.seek(0)
+            return cls(name, upload.name, upload.read(), upload.content_type, upload.charset)
+        finally:
+            upload.seek(position)
+
+    def __str__(self):
+        return f'File {self.file_name}'
+
+
 class QFile:
     """Represent a file supplied to a calculator through a file input.
 
-    You normally receive a ``QFile`` from a ``qfile`` field rather than creating
-    one yourself. Use ``text()`` for decoded text, ``txt_buf()`` for a text
+    Wrap a ``qfile`` or ``qimage`` argument with ``QFile(value)``. Missing uploads
+    produce a falsey wrapper. Use ``text()`` for decoded text, ``txt_buf()`` for a text
     buffer, or ``bin_buf()`` for a binary buffer. ``file_name``, ``file_bytes``
     and ``file_type`` provide information about the upload.
     """
 
-    def __init__(self, field_name, file_data: InMemoryUploadedFile):
-        self.field_name: str = field_name
-        self.file_name: str = file_data.name
-        self.file_mem: InMemoryUploadedFile = file_data
-        self.file_bytes = self.file_mem.read()
+    def __init__(self, field_name=None, file_data: UploadedFile | None = None):
+        value = FileInput.from_upload(field_name, file_data) if file_data is not None else field_name
+        if isinstance(value, dict):
+            value = FileInput(value.get('field_name', ''), value['name'], base64.b64decode(value['file']),
+                              value.get('content_type'), value.get('charset'))
+        if value is None or value == '':
+            value = FileInput('', '', b'')
+        if not isinstance(value, (FileInput, QFile)):
+            raise TypeError('QFile expects a file or image field, saved file dictionary, or None.')
+        self.field_name = value.field_name
+        self.file_name = value.file_name
+        self.file_bytes = value.file_bytes
+        # Sessions saved before FileInput stored metadata on the Django upload.
+        metadata = getattr(value, 'file_mem', value)
+        self.content_type = metadata.content_type
+        self.charset = metadata.charset
+
+    def __bool__(self):
+        return bool(self.file_name)
 
     @classmethod
     def from_request(cls, request, field_name: str):
@@ -47,16 +85,7 @@ class QFile:
 
         ``sfunc`` is the field name to use when the content has no field name.
         """
-        raw_bytes = base64.b64decode(content['file'])
-        fdata = InMemoryUploadedFile(
-            file=io.BytesIO(raw_bytes),
-            field_name=content.get('field_name', sfunc),
-            name=content['name'],
-            content_type=content['content_type'],
-            size=len(raw_bytes),
-            charset=None  # content['charset']
-        )
-        return cls(sfunc, fdata)
+        return cls({'field_name': sfunc, **content})
 
     def __str__(self):
         return f'File {self.file_name}'
@@ -91,7 +120,7 @@ class QFile:
         ext = os.path.splitext(self.file_name)[1].lower().lstrip('.')
         if ext in ('md', 'markdown'):  # browsers often send .md as text/plain
             return ext
-        ct = self.file_mem.content_type
+        ct = self.content_type
         if ct in ctypes:
             return ctypes[ct]
         return ext or 'unknown'
@@ -111,10 +140,11 @@ class QFile:
             'file': base64.b64encode(self.file_bytes).decode('utf-8'),
             'field_name': self.field_name,
             'name': self.file_name,
-            'content_type': self.file_mem.content_type,
-            'size': self.file_mem.size,
-            # 'charset': self.file_mem.charset
+            'content_type': self.content_type,
+            'size': len(self.file_bytes),
         }
+        if self.charset is not None:
+            content['charset'] = self.charset
         return content
 
     def to_json(self):
@@ -122,16 +152,16 @@ class QFile:
         return json.dumps(self.to_dict())  # | simple json dumps
 
 
-def qf2bio(qf: QFile, url=''):
+def qf2bio(qf: QFile | FileInput | None, url=''):
     """Return a binary buffer containing an uploaded file or downloaded resource.
 
-    Pass a ``QFile`` as ``qf``, or a non-empty ``url``. When both are supplied,
+    Pass a raw upload, a ``QFile``, or a non-empty ``url``. When both are supplied,
     the URL takes precedence. An error is raised when neither source is valid.
     """
     if url != '':  # url precedence
         bio = io.BytesIO(fetch_url(url).content)
-    elif qf is not None:
-        bio = qf.bin_buf()
+    elif qf:
+        bio = QFile(qf).bin_buf()
     else:
         raise Exception('Error (QF2BIO): A valid file or URL is not found')
     return bio

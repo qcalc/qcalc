@@ -146,7 +146,7 @@ class TestFxprFromJson(unittest.TestCase):
 
         result = fxpr_from_json("outer", json_data, json_data_type)
 
-        self.assertEqual(result, "outer(x=7, f=inner(p='3!4'))")
+        self.assertEqual(result, "outer(x=7, f={'@': 'inner', 'p': '3!4'})")
 
     def test_complex_expression_type_keeps_function_call_like_string(self):
         json_data = {

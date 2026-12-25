@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 # Responsibility: Transform nested calculator arguments and serialize input values into call expressions.
-from dataclasses import dataclass
 from datetime import date, datetime, time as dt_time
-from typing import Any
 
 import pandas as pd
 
@@ -11,17 +9,6 @@ import qconst
 from qconst import DICT_CLASS_FUNC, DICT_CLASS_PLAIN, DICT_KEY_SEP
 from .qd_datetime import QDateTime
 from .qf_anno import complex_input_xpr
-
-
-@dataclass
-class QFuncResult:
-    """Inputs supplied to a chained calculator and its unmodified return value."""
-
-    inputs: dict
-    outputs: Any
-
-    def __getitem__(self, key):
-        return self.outputs[key]
 
 
 class QFuncArgs:
@@ -146,9 +133,7 @@ def fxpr_from_json(func_id, json_data, json_data_type, forced=False):
             })
         elif isinstance(val, dict):
             if qconst.DICT_CLASS_FUNC in val:
-                nested = dict(val)
-                cfname = nested.pop(qconst.DICT_CLASS_FUNC)
-                json_data_copy[name] = fxpr_from_json(cfname, nested, jdata_type)
+                json_data_copy[name] = plain_value(val)
             elif qconst.DICT_CLASS_PLAIN in val:
                 nested = dict(val)
                 cfname = nested.pop(qconst.DICT_CLASS_PLAIN)

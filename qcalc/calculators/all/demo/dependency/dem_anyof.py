@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore import Qty, qfunc
 
 
@@ -24,7 +25,7 @@ def demo_any2__info():
 
 def demo_any2(any: qfunc = demo_any):
     '''any of any--x,any--y,any--z'''
-    return any.outputs
+    return QFunc(any).outputs
 
 
 def demo_anyof__info():

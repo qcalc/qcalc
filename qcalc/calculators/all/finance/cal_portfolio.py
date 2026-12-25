@@ -3,6 +3,7 @@
 
 import pandas as pd
 import numpy as np
+from qcore import QFunc
 from qcore import qfunc, QScreen
 from calculators.all.general.file import csv_reader
 from scipy.optimize import minimize
@@ -22,7 +23,7 @@ def portf__info():
 
 
 def portf(csv_file: qfunc = csv_reader, target_return=0.3, show_input=False):
-    df: pd.DataFrame = csv_file['table']
+    df: pd.DataFrame = QFunc(csv_file).outputs['table']
     df_orig = df
 
     # https://medium.com/@ethan.duong1120/python-powered-portfolio-optimization-achieving-target-returns-through-weight-optimization-fc5163e5c9c6

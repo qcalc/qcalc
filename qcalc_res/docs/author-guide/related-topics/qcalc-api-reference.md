@@ -122,9 +122,23 @@ def bmi(weight: qfl, height_cm: qfl, note: qtexta = ""):
 
 Example:
 ```python
-def my_calc(op: qfunc, token: qhide = "", internal: qhidex = ""):
-    ...
+def my_calc(x: qfunc = "gold", token: qhide = "", internal: qhidex = ""):
+    x = QFunc(x)
+    return {"Price": x.inputs["gold_price"], "Total": x.outputs["grand_total"]}
 ```
+
+Set the `qfunc` default to a registered calculator ID (`"gold"`) or the function itself
+(`gold`, if imported). For a saved user calculator, use its accessible owner-qualified ID,
+for example `"area-jirtoz"`. The annotation builds the form; it does not run the child.
+Use `QFunc(x)` inside the parent for both default validation and submitted form values.
+
+* `x.inputs` is a snapshot of the child's arguments before execution. Use local names
+  such as `gold_price`, not the prefixed form field name `x--gold_price`.
+* `x.outputs` is the child's return value, whether it is a dictionary, list, scalar, or `None`.
+  The first read runs the child and caches the result on that instance. Use
+  `return x.outputs` to forward it unchanged or `x.outputs[key]` to read a dictionary entry.
+
+For a programmatic call, supply overrides by name: `QFunc("gold", vat_pct=7).outputs`.
 
 ### 10.3 Units and quantities
 
@@ -148,14 +162,24 @@ def totals(rows: qtbl):
 
 ### 10.5 File/image input
 
-`qfile`, `qimage`
+`qfile` and `qimage` declare upload fields. The form passes upload data, not a
+`QFile` instance. Wrap the argument in the calculator body before reading it:
 
-Example:
 ```python
-def upload_photo(photo: qimage):
-    img = qf2img(photo)
-    ...
+def read_notes(notes: qfile = None):
+    f = QFile(notes)
+    if not f:
+        return "Choose a file"
+    return {"Name": f.file_name, "Text": f.text()}
+
+
+def upload_photo(photo: qimage = None):
+    return qf2img(photo) if photo else "Choose an image"
 ```
+
+`QFile(None)` and `QFile("")` are false in a condition. A named file with zero
+bytes still counts as supplied. Use `f.txt_buf()` or `f.bin_buf()` for fresh streams.
+The helpers `qf2bio` and `qf2img` accept either raw uploads or wrapped files.
 
 ### 10.6 Display/output-oriented types
 

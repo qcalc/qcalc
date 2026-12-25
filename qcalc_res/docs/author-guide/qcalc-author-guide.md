@@ -164,6 +164,10 @@ Common examples:
 - `quom`, `quomx`, `quom2`
 - `qtable`, `qlist[...]`, `qfunc`, `qhide`
 
+For a nested calculator such as `x: qfunc = "gold"`, write `x = QFunc(x)` inside the
+calculator body. Then read the supplied arguments from
+`x.inputs` and the return value from `x.outputs`. See [Example 4](create-calculators-examples.md#example-4-nested-calculator-qfunc).
+
 Example:
 
 ```python

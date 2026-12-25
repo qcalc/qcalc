@@ -3,6 +3,7 @@
 
 from datetime import datetime, date
 from calculators.all.general.map import geo_location
+from qcore import QFunc
 from qcore import Qty, qfunc, QGeo, qhtml
 from math import fmod, radians, degrees, sqrt, ceil, acos
 from .cal_coord import *
@@ -100,6 +101,7 @@ def sunrise__info():
 
 
 def sunrise(location: qfunc = geo_location, on_date=date.today(), consider_elevation=False):
+    location = QFunc(location).outputs
     location_str = location['Location']
     time_zone = location['Time Zone']
     geo = QGeo.from_str(location_str)

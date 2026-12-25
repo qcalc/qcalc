@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 # Responsibility: Build and configure form fields from calculator input definitions.
 
+import qconst
 from django.template.defaultfilters import filesizeformat
 from django.utils.html import format_html
 from .qc_units import UnitRegistry
@@ -37,7 +38,7 @@ class RangeWidget(forms.NumberInput):
 
 class RememberedFileInput(forms.FileInput):
     # A browser never pre-fills a file input, so the name of a file remembered
-    # on the server (QFile restored from QMem) is shown next to the input instead.
+    # on the server (FileInput restored from QMem) is shown next to the input instead.
     def render(self, name, value, attrs=None, renderer=None):
         html = super().render(name, value, attrs, renderer)
         file_name = getattr(value, 'file_name', None)
@@ -277,7 +278,7 @@ class QFieldHandler:
 
     # noinspection PyMethodMayBeStatic
     def create_char_field(self, field_meta, options):  # tested
-        options['max_length'] = int(field_meta.get('max_length', '50'))
+        options['max_length'] = int(field_meta.get('max_length', qconst.CHAR_MAX_LENGTH))
         return forms.CharField(**options)
 
     # def create_editor_field(self, field_meta, options):
@@ -290,24 +291,24 @@ class QFieldHandler:
 
     # noinspection PyMethodMayBeStatic
     def create_read_field(self, field_meta, options):  # tested
-        options['max_length'] = int(field_meta.get('max_length', '50'))
+        options['max_length'] = int(field_meta.get('max_length', qconst.CHAR_MAX_LENGTH))
         options['widget'] = field_meta.get('widget', forms.TextInput(attrs={'readonly': True}))
         return forms.CharField(**options)
 
     # noinspection PyMethodMayBeStatic
     def create_text_field(self, field_meta, options):  # tested
-        options['max_length'] = int(field_meta.get('max_length', '255'))
+        options['max_length'] = int(field_meta.get('max_length', qconst.TEXT_MAX_LENGTH))
         return forms.CharField(**options)  # ok
 
     # noinspection PyMethodMayBeStatic
     def create_textarea_field(self, field_meta, options):  # tested
-        options['max_length'] = int(field_meta.get('max_length', "65536"))
+        options['max_length'] = int(field_meta.get('max_length', qconst.TEXTAREA_MAX_LENGTH))
         options['widget'] = field_meta.get('widget', forms.Textarea())
         return forms.CharField(**options)  # ??
 
     # noinspection PyMethodMayBeStatic
     def create_textedit_field(self, field_meta, options):  # tested
-        options['max_length'] = int(field_meta.get('max_length', "65536"))
+        options['max_length'] = int(field_meta.get('max_length', qconst.TEXTAREA_MAX_LENGTH))
         options['widget'] = field_meta.get('widget', forms.Textarea())
         return forms.CharField(**options)  # ??
 

@@ -7,7 +7,7 @@ from qutil.mod_commands import PREPARED_INPUT_COMMANDS
 from calc import QPref, QSave
 from django.forms import forms
 from django.http import JsonResponse
-from qcore import QFile, QEncoderBase, QFieldHandler
+from qcore import FileInput, QEncoderBase, QFieldHandler
 from qutil import HtmxHttpRequest
 
 
@@ -36,7 +36,7 @@ def build_dynamic_form_context(request, json_schema, json_data, json_s2f, json_d
         if json_doc['clean']:
             data = form.cleaned_data
             for name, upload in request.FILES.items():
-                data[name] = QFile(name, upload)
+                data[name] = FileInput.from_upload(name, upload)
     else:
         form = form_class(data)
     context = {

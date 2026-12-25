@@ -18,7 +18,8 @@ import calc.views_posted_input as vfd
 from calc.mod_hookctx import HookContext
 from calc.views_posted_input import PostedInputProcessor
 from calc.views_action_phase import ActionPhase
-from qcore import QFile, Qty, qlist, qt, qerror, qwarn
+from qcore import FileInput, Qty, qlist, qt, qerror, qwarn
+from qcore.qf_anno import convert_to_type, qlist_types, quom, quom2, quomx
 from qutil import FormFlowState, InputFormState
 
 
@@ -82,6 +83,17 @@ def _modify(monkeypatch, post, arg_name, sig_type):
 
     assert len(seen) == 1
     return values[arg_name]
+
+
+@pytest.mark.parametrize('annotation', [quom, quom2, quomx])
+def test_unit_only_fields_preserve_strings_and_missing_values(annotation):
+    assert convert_to_type('kg', annotation, strict=True) == 'kg'
+    assert convert_to_type(None, annotation, strict=True) is None
+
+
+@pytest.mark.parametrize('annotation', [list[int], qlist[int]])
+def test_integer_list_uses_integer_fields_for_every_item(annotation):
+    assert qlist_types[annotation][:2] == ('integer', int)
 
 
 def test_modify_gets_a_quantity_joined_from_its_value_and_unit(monkeypatch):
@@ -433,7 +445,7 @@ def test_structural_actions_remember_a_new_upload(cmd, extra):
     preserve_posted_form_values(req)
 
     remembered = _initial(req, 'upload')
-    assert isinstance(remembered, QFile)
+    assert isinstance(remembered, FileInput)
     assert remembered.file_name == 'fresh.txt'
     assert remembered.file_bytes == b'fresh contents'
 

@@ -2,6 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from calculators.all.family import gold
+from qcore import QFunc
 from qcore import qfunc
 
 
@@ -16,4 +17,4 @@ def demo_exclude__info():
 
 
 def demo_exclude(gld: qfunc = gold):
-    return gld.outputs
+    return QFunc(gld).outputs

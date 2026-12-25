@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
+from qcore import QFunc
 from qcore import Qty, qtable, QFormatter, quom2, qhtml, qfunc, QTable
 import pandas as pd
 from qcore import QChart
@@ -24,7 +25,7 @@ def irg_landimg__info():
 
 
 def irg_landimg(land_image: qfunc = image_reader):
-    qimg = land_image['image']
+    qimg = QFunc(land_image).outputs['image']
     with Image.open(qimg.bio) as img_arr:
         # Convert the image to black and white
         bw_img_arr = img_arr.convert("1")

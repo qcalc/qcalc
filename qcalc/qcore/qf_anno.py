@@ -7,213 +7,140 @@ import json
 import logging
 from collections.abc import Mapping
 import pandas as pd
-from .mod_qfile import QFile
 from .qc_qty import Qty
 from .qd_data import to_bool
 
 logger = logging.getLogger(__name__)
 
 
-# Short character input field up to 50 characters.
-class qchar(str):  # char 50
-    def __init__(self):
-        pass
+class qchar(str):
+    """Short text field. Default maximum length: 50 characters."""
 
 
-# Floating-point short input field
-class qfl(float):  # float short field width
-    def __init__(self):
-        pass
+class qfl(float):
+    """Compact floating-point field."""
 
 
-# Integer short input field
-class qin(int):  # int short field width
-    def __init__(self):
-        pass
+class qin(int):
+    """Compact integer field."""
 
 
-# Date input field.
 class qdate(str):
-    def __init__(self):
-        pass
+    """Date field. Use QDateTime(value) for date operations."""
 
 
-# Date-and-time input field.
-class qdatetime(str):
-    def __init__(self):
-        pass
-
-
-# Email address input field.
-class qemail(str):
-    def __init__(self):
-        pass
-
-
-# File upload field; per-file limit is QCALC_MAX_FILE_MB (a field's 'max_mb' overrides it).
-class qfile(QFile):
-    pass
-
-
-# Image upload field; per-file limit is QCALC_MAX_FILE_MB (a field's 'max_mb' overrides it).
-class qimage(QFile):
-    pass
-
-
-# qCalc function field.
-# for specified layout use output name as: qfunc_result_filed1, qfunc_result_field2 ..
-class qfunc(str):  # qcalc function
-    """QCALC passes a QFuncResult with .inputs and .outputs to the parent."""
-
-    def __init__(self):
-        pass
-
-
-# Hidden field, pass the value to function call but do not display the field, e.g. func, __info
-class qhide(str):
-    def __init__(self):
-        pass
-
-
-# Hidden field whose value is omitted from the function call.
-# Do not pass the value to function call and do not display the field, e.g. --#
-class qhidex(str):
-    def __init__(self):
-        pass
-
-
-# Read-only text input field up to 50 characters.
-class qread(str):  # read 50
-    def __init__(self):
-        pass
-
-
-# Regular-expression input field.
-class qregex(str):
-    def __init__(self):
-        pass
-
-
-# Text input field with a 255-character limit.
-class qtext(str):  # text 255
-    def __init__(self):
-        pass
-
-
-# Multi-line text input field with a 65535-character limit.
-class qtexta(str):  # textarea 65535
-    def __init__(self):
-        pass
-
-
-# Rich text editor input field with a 65535-character limit.
-class qtexte(str):  # textedit 65535
-    def __init__(self):
-        pass
-
-
-# Source-code editor input field.
-# Language can be set with schema attrs, e.g. {"attrs": {"data-lang": "markdown"}}.
-# Supported values: python (default), html, markdown, javascript.
-class qcode(str):
-    def __init__(self):
-        pass
-
-
-# Time input field.
 class qtime(str):
-    def __init__(self):
-        pass
+    """Time field. Use QDateTime(value) for time operations."""
 
 
-# Compatible unit input for a specific dimension such as length, weight, or pressure.
-# No search and select drop-down is provided; the unit must be entered manually.
-class quom(str):  # ft
-    def __init__(self):
-        pass
+class qdatetime(str):
+    """Date and time field. Use QDateTime(value) for date and time operations."""
 
 
-# Unit input accepting any valid unit such as ft, kg, or m2.
-# No search and select drop-down is provided; the unit must be entered manually.
+class qemail(str):
+    """Email address field."""
+
+
+class qfile:
+    """File field. Use QFile(value) inside the calculator. The max_mb field option overrides QCALC_MAX_FILE_MB."""
+
+
+class qimage:
+    """Image field. Use QFile(value) or qf2img(value) inside the calculator. The max_mb field option overrides QCALC_MAX_FILE_MB."""
+
+
+class qfunc:
+    """Nested calculator field. Use QFunc(value) to access inputs and lazy outputs."""
+
+
+class qhide(str):
+    """Hidden field passed to the calculator."""
+
+
+class qhidex(str):
+    """Hidden field omitted from the calculator call."""
+
+
+class qread(str):
+    """Read-only text field. Default maximum length: 50 characters."""
+
+
+class qregex(str):
+    """Regular-expression field."""
+
+
+class qtext(str):
+    """Text field. Default maximum length: 255 characters."""
+
+
+class qtexta(str):
+    """Multi-line text field. Default maximum length: 65,536 characters."""
+
+
+class qtexte(str):
+    """Rich text editor. Default maximum length: 65,536 characters."""
+
+
+class qcode(str):
+    """Source editor. Set data-lang to python (default), html, markdown or javascript."""
+
+
+class quom(str):
+    """Compatible unit field. The uom_v2 preference selects the interface. Use quantity.to(value)."""
+
+
 class quomx(str):
-    def __init__(self):
-        pass
+    """Any valid unit. Use quantity.to(value) for conversion."""
 
 
-# URL input field up to 255 characters.
-class qurl(str):  # read 255
-    def __init__(self):
-        pass
+class qurl(str):
+    """URL input field."""
 
 
-# Text input field, search and select from drop-down
 class qsel2(str):
-    def __init__(self):
-        pass
+    """Searchable text selection field."""
 
 
-# Unit input field, search and select from drop-down
-# Only compatible units for a specific dimension such as length, weight, or pressure are displayed in the drop-down.
 class quom2(str):
-    def __init__(self):
-        pass
+    """Compatible unit field with Select2. Use quantity.to(value) for conversion."""
 
 
-# Quantity input accepting value and any valid unit.
-class qtx(str):  # val+any uom
-    def __init__(self):
-        pass
+class qtx(str):
+    """Quantity with any valid unit. Use Qty(value) for arithmetic."""
 
 
-# Quantity input containing a value and a valid unit using simple interface.
-# Could be single or multipart quantity input.
-# If explicitly not specified, the default unit selection interface is select2 (improved selection) unless otherwise changed by the global preference setting uom_v2
-class qt(str):  # val+uom
-    def __init__(self):
-        pass
+class qt(str):
+    """Quantity field. The uom_v2 preference selects the interface. Use Qty(value) for arithmetic."""
 
 
-# Quantity input using the select2 (improved selection) unit interface.
-# Could be single or multipart quantity input.
-# If explicitly not specified, the default unit selection interface is select2 (improved selection) unless otherwise changed by the global preference setting uom_v2
-class qt2(str):  # val+uom2
-    def __init__(self):
-        pass
+class qt2(str):
+    """Quantity field with Select2. Use Qty(value) for arithmetic."""
 
 
-# Composite quantity input containing a value and a valid unit.
-# Could be single or multipart quantity input.
-# Experimental, use the 'qt' type instead.
-class qtc(str):  # composite qty field with choice widget
-    def __init__(self):
-        pass
+class qtc(str):
+    """Experimental composite quantity. Prefer qt. Use Qty(value) for arithmetic."""
 
 
-# Composite quantity input using select2 (improved selection) interface.
-# Experimental, use the 'qt2' type instead.
-class qtc2(str):  # composite qty field with select2 widget
-    def __init__(self):
-        pass
+class qtc2(str):
+    """Experimental composite quantity with Select2. Prefer qt2. Use Qty(value) for arithmetic."""
 
 
 # Dynamic list input allowing item addition and deletion.
 # List values can be of type float, int, str, qtexta, or qchar.
 class qlist(list):  # dynamic addition/deletion possible
-    pass
-    # def __init__(self):
-    #     pass
+    """List field. Use the list directly or wrap it with QList(value) for list helpers."""
 
 
 qlist_types = {
     qlist: ('float', float, 'val'),
     qlist[float]: ('float', float, 'val'),
-    qlist[int]: ('integer', float, 'val'),
+    qlist[int]: ('integer', int, 'val'),
     qlist[str]: ('char', qchar, 'inp'),
     qlist[qtexta]: ('textarea', qtexta, 'texta'),
     qlist[qchar]: ('char', qchar, 'chr'),
     list: ('char', qchar, 'chr'),  # | ('float', float, 'val'), to allow for qcalc() receiving lib functions
     list[float]: ('float', float, 'val'),
-    list[int]: ('integer', float, 'val'),
+    list[int]: ('integer', int, 'val'),
     list[str]: ('char', qchar, 'inp'),
     list[qtexta]: ('textarea', qtexta, 'texta'),
     list[qchar]: ('char', qchar, 'chr'),
@@ -223,27 +150,22 @@ qlist_types = {
 # Fixed dictionary field whose items cannot be added or deleted.
 # for specified layout use output name as: name_key1, name_key2
 class qdict(dict):  # dynamic addition/deletion not possible
-    pass
-    # def __init__(self):
-    #     pass
+    """Fixed fields. Access values directly with value[key]; no wrapper is needed."""
 
 
-# Editable table input backed by a DataFrame. Not available for front-end calculator
-
+# Backend only; use qtbl in front-end calculators.
 class qtable(pd.DataFrame):  # pd.DataFrame
-    pass
-    # def __init__(self):
-    #     pass
+    """DataFrame field. Use the frame directly or QTable(value) for table operations."""
 
 
 # Safe table field represented by columns and row data without exposing the DataFrame API.
 class qtbl(dict):  # {'columns': [...], 'data': [[...]]} - safe table, no DataFrame API exposed
-    pass
+    """Safe table field. Use QTable(value) inside the calculator for table operations."""
 
 
 # Key/Value table input that gives the function a plain dict; a dict or dict[K, V] annotation becomes this.
 class qkv(dict):
-    pass
+    """Key/value table. Use the resulting dictionary directly; no wrapper is needed."""
 
 
 KV_COLUMNS = ['Key', 'Value']
@@ -404,9 +326,9 @@ def convert_to_type(value, target_type, strict=False):
             qread, qcode, qurl, qsel2
         ]:
             return str(value)
-        elif target_type in [
-            quom, quomx, quom2, qtx, qt, qt2, qtc, qtc2
-        ]:
+        elif target_type in (quom, quomx, quom2):
+            return str(value) if value is not None else None
+        elif target_type in (qtx, qt, qt2, qtc, qtc2):
             return Qty(value)
         else:
             return value
@@ -434,47 +356,6 @@ def wrap_actions(html_element, wrapper_class=''):
 # json data type doesn't have q-prfix, refer to qf_qjfield.py
 complex_input_xpr = ['codeedit', 'file', 'image', 'regex', 'duration', 'decimal', 'uuid']  #
 complex_input_url = complex_input_xpr + ['table']  # +list
-
-"""
-anno_ostrings = ['html', 'qhtml', 'qvstr', 'qpage', 'qinfo', 'qwarn',
-                 'qerror']  # anno_ostrings var not used yet
-anno_otypes = [qhtml, qvstr, qpage, qinfo, qwarn, qerror]  # anno_otypes var not used yet
-
-anno_strings = [  # anno_strings var not used yet
-    'bool', 'float', 'int', 'qchar', 'qcode', 'qdate', 'qdatetime', 'qdict', 'qemail', 'qfile',
-    'qfl', 'qfunc', 'qimage', 'qin', 'qlist', 'qread', 'qregex', 'qsel2', 'qt', 'qt2', 'qtable',
-    'qtbl', 'qtc', 'qtc2', 'qtext', 'qtexta', 'qtime', 'qtx', 'quom', 'quom2', 'quomx', 'qurl',
-    'str', 'checkbox', 'checkboxselectmultiple', 'choice', 'decimal', 'duration',
-    'multiplechoice', 'nullboolean', 'radio', 'range', 'rchoice', 'slug', 'textarea',
-    'typedmultiplechoice', 'uuid', 'typedchoice', 'combo', 'multivalue',
-    # alternative names
-    'boolean', 'char', 'date', 'time', 'datetime', 'email', 'file', 'image', 'integer',
-    'regex', 'text', 'select2', 'textarea', 'codeedit', 'uom', 'uomx', 'uom2', 'url'
-]
-
-anno_types = [  # anno_types not used yet
-    bool, float, int, qchar, qcode, qdate, qdatetime, qdict, qemail, qfile,
-    qfl, qfunc, qimage, qin, qlist, qread, qregex, qsel2, qt, qt2, qtable,
-    qtbl, qtc, qtc2, qtext, qtexta, qtime, qtx, quom, quom2, quomx, qurl,
-    str, range,
-]
-
-
-def _test():
-    x = qhtml(2)
-    print(type(x) is qhtml)
-    print(type(x), isinstance(x, qhtml))
-    print(x + '2')
-
-    x = qpage('hello')
-    print(type(x) is qpage)
-    print(type(x), isinstance(x, qpage))
-    print(x)
-
-
-if __name__ == '__main__':
-    _test()
-"""
 
 
 def dict2options(options, **kwargs):

@@ -24,7 +24,7 @@
     * [Recommended use](#recommended-use)
 * [11. Nested dictionaries](#11-nested-dictionaries)
 * [12. Nested lists and tuples](#12-nested-lists-and-tuples)
-* [13. Returning a qCalc table (`qtbl`)](#13-returning-a-qcalc-table-qtbl)
+* [13. Returning a qCalc table (`qtable`)](#13-returning-a-qcalc-table-qtable)
     * [Recommendation](#recommendation)
 * [14. Returning a `QChart`](#14-returning-a-qchart)
 * [15. Returning a `QMap`](#15-returning-a-qmap)
@@ -263,7 +263,7 @@ A `qpage` result also causes qCalc to disable normal result looping for that out
 
 ## 8. Returning a Pandas DataFrame
 
-A `pandas.DataFrame`, which is available to backend calculators, is displayed as an HTML table. Frontend calculators should use a `qtbl` dictionary (section 13).
+A `pandas.DataFrame`, which is available to backend calculators, is displayed as an HTML table. Frontend calculators should use a `qtable` dictionary (section 13).
 
 For example:
 
@@ -484,7 +484,7 @@ If the intended result is actually a table, a `DataFrame` is usually clearer and
 
 ---
 
-# 13. Returning a qCalc table (`qtbl`)
+# 13. Returning a qCalc table (`qtable`)
 
 qCalc also accepts a dictionary representing a table:
 
@@ -514,7 +514,7 @@ and:
 "columns"
 ```
 
-qCalc interprets it as a **qCalc table (`qtbl`)**.
+qCalc interprets it as a **qCalc table (`qtable`)**.
 
 An optional:
 
@@ -668,7 +668,7 @@ As a general rule, calculator authors should choose the return structure accordi
 | Multiple named results            | `dict`                                  |
 | Ordered sequence of simple values | `list` / `tuple`                        |
 | Tabular data                      | `DataFrame`                             |
-| Table data without a DataFrame    | `qtbl` (`data` + `columns`)             |
+| Table data without a DataFrame    | `qtable` (`data` + `columns`)             |
 | Formatted HTML                    | `qhtml`                                 |
 | Formatted text page               | `qpage`                                 |
 | Chart                             | `QChart`                                |
@@ -777,7 +777,7 @@ Use:
 * a **scalar** for one result;
 * a **dictionary** for several named results;
 * a **list/tuple** for an ordered sequence;
-* a **DataFrame or qtbl** for tabular data;
+* a **DataFrame or qtable** for tabular data;
 * qCalc's **special output classes** when the result is intended to be rendered as HTML, a page, chart, map, or image.
 
-When the intended output is tabular, prefer a `DataFrame` (backend) or `qtbl` (frontend). When the results have meaningful names, prefer a dictionary so that those names are preserved in the result form.
+When the intended output is tabular, prefer a `DataFrame` (backend) or `qtable` (frontend). When the results have meaningful names, prefer a dictionary so that those names are preserved in the result form.

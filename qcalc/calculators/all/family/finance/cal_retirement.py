@@ -3,7 +3,7 @@
 
 import math
 
-from qcore import Qty, qdf, QResults
+from qcore import Qty, QTable, QResults
 from calculators.all.finance import circ
 
 
@@ -123,7 +123,7 @@ def retirement_sustainability(
         ],
     }
 
-    df = qdf(projection)
+    df = QTable(projection).to_qdf()
 
     chart = QResults.df2chart(
         df,

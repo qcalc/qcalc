@@ -265,7 +265,7 @@ Use `qsel2` for searchable long lists:
 }
 ```
 
-For tables and repeated lists, use annotations `qtbl` and `qlist`.
+For tables and repeated lists, use annotations `qtable` and `qlist`.
 user can resize these input controls during data entry. For tables, user can specify number of columns and rows.
 For list user can add and remove rows.
 
@@ -288,13 +288,13 @@ def material_cost__info():
     }
 
 
-def material_cost(items: qtbl):
+def material_cost(items: qtable):
     return items
 ```
 
-* `qtbl` is the safer table annotation and accepts a plain `{'columns': ..., 'data': ...}` dictionary.
-* Backend calculators can also use a full pandas DataFrame-compatible table with the `qtable` annotation.
-* For frontend calculators, use `qtbl`, which is a lightweight version that mimics a pandas DataFrame.
+* `qtable` is the safer table annotation and accepts a plain `{'columns': ..., 'data': ...}` dictionary.
+* Trusted backend calculators can obtain pandas frames with `QTable(data).to_df()`.
+* For frontend calculators, use `qtable`, which is a lightweight version that mimics a pandas DataFrame.
 
 ### 3.4 Info Key: `formula`
 

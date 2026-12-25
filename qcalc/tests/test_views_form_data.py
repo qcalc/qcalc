@@ -111,7 +111,7 @@ def test_a_dataframe_above_the_limit_is_large_and_one_at_the_limit_is_not():
     assert not _has_large_dataframe({'t': df}, 4)
 
 
-def test_a_qtbl_dict_counts_its_data_cells():
+def test_a_qtable_dict_counts_its_data_cells():
     table = {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4], [5, 6]]}
 
     assert _has_large_dataframe({'t': table}, 5)
@@ -210,33 +210,31 @@ def test_list_items_are_gathered_under_the_list_name():
     assert request.json_d4f == {'items': [1, 2, 3], 'after': 'x'}
 
 
-def test_a_table_json_text_becomes_a_dataframe():
+def test_a_table_json_text_becomes_a_payload():
     payload = json.dumps({'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]})
     request = _d4f_request({'t': payload}, [{'type': 'table'}])
 
     build_calculator_arguments(request)
 
-    df = request.json_d4f['t']
-    assert list(df.columns) == ['a', 'b']
-    assert df.values.tolist() == [[1, 2], [3, 4]]
+    assert request.json_d4f['t'] == json.loads(payload)
 
 
-def test_a_dataframe_is_kept_as_it_is():
+def test_a_dataframe_becomes_a_payload():
     df = pd.DataFrame({'a': [1]})
     request = _d4f_request({'t': df}, [{'type': 'table'}])
 
     build_calculator_arguments(request)
 
-    assert request.json_d4f['t'] is df
+    assert request.json_d4f['t'] == {'columns': ['a'], 'data': [[1]]}
 
 
-@pytest.mark.parametrize('value', ['', 'null', 'None', '  ', 'not json'])
-def test_an_empty_or_invalid_table_text_becomes_an_empty_dataframe(value):
+@pytest.mark.parametrize('value', ['', 'null', 'None', '  '])
+def test_an_empty_table_text_becomes_an_empty_payload(value):
     request = _d4f_request({'t': value}, [{'type': 'table'}])
 
     build_calculator_arguments(request)
 
-    assert request.json_d4f['t'].empty
+    assert request.json_d4f['t'] == {'columns': [], 'data': []}
 
 
 def test_a_missing_table_stays_none():
@@ -247,14 +245,14 @@ def test_a_missing_table_stays_none():
     assert request.json_d4f['t'] is None
 
 
-def test_a_qtbl_stays_a_plain_dict():
+def test_a_qtable_stays_a_plain_dict():
     table = {'columns': ['a'], 'data': [[1]]}
-    request = _d4f_request({'t': json.dumps(table), 'u': table, 'v': None}, [{'type': 'tbl'}] * 3)
+    request = _d4f_request({'t': json.dumps(table), 'u': table, 'v': None}, [{'type': 'table'}] * 3)
 
     build_calculator_arguments(request)
 
     assert request.json_d4f['t'] == table
-    assert request.json_d4f['u'] is table
+    assert request.json_d4f['u'] == table
     assert request.json_d4f['v'] is None
 
 
@@ -274,13 +272,11 @@ def test_a_key_value_row_without_a_key_is_an_error():
         build_calculator_arguments(request)
 
 
-@pytest.mark.parametrize('value', ['', 'null', 'bad json', '[1, 2]'])
-def test_an_empty_invalid_or_non_dict_qtbl_text_becomes_an_empty_table_dict(value):
-    request = _d4f_request({'t': value}, [{'type': 'tbl'}])
-
-    build_calculator_arguments(request)
-
-    assert request.json_d4f['t'] == {'columns': [], 'data': []}
+@pytest.mark.parametrize('value', ['bad json', '[1, 2]'])
+def test_invalid_table_input_is_rejected(value):
+    request = _d4f_request({'t': value}, [{'type': 'table'}])
+    with pytest.raises((ValueError, TypeError)):
+        build_calculator_arguments(request)
 
 
 def test_file_fields_are_passed_on_and_unknown_types_are_omitted():

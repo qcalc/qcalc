@@ -5,7 +5,7 @@
 
 QTable provides case-insensitive column access, unit-aware value handling,
 and flexible data manipulation using ordinary Python lists and dictionaries
-in qtbl shape. qdf remains the separate, restricted pandas computation facade.
+in qtable shape. qdf remains the separate, restricted pandas computation facade.
 """
 from collections.abc import Mapping
 from qutil import safe_eval, QThread
@@ -15,8 +15,8 @@ import ast
 from copy import deepcopy
 import pandas as pd
 from .qd_data import is_blank
-from .qb_df_proxy import qdf
-from .qf_anno import is_qtbl, is_row_based, is_row_lists, is_column_based, is_empty_data
+from .qb_df_proxy import _Df
+from .qf_anno import KV_COLUMNS, is_table_payload, is_row_based, is_row_lists, is_column_based, is_empty_data
 from .qc_units import UnitRegistry as ur
 from .qc_qty import Qty
 from .qb_qlist import QList
@@ -38,7 +38,7 @@ class QTable():
 
     QTable provides case-insensitive column access, unit-aware value handling,
     and flexible data manipulation using ordinary Python lists and dictionaries
-    in qtbl shape. qdf remains the separate, restricted pandas computation facade.
+    in qtable shape. qdf remains the separate, restricted pandas computation facade.
 
     ``data`` can be a dictionary with ``'columns'`` and ``'data'`` entries, a
     list of row dictionaries, a column dictionary, or a list of row lists
@@ -99,7 +99,7 @@ class QTable():
             df = pd.DataFrame(data)
             qt = QTable(df)
 
-            # 5. Create a table from a qtbl dictionary
+            # 5. Create a table from a qtable dictionary
             data = {
                 'columns': ['Product', 'Price', 'Stock'],
                 'data': [
@@ -159,13 +159,12 @@ class QTable():
 
         _missing_cols = []  # local
 
-        if isinstance(data, dict) and is_qtbl(data):
+        if is_table_payload(data):
             schema = data.get('schema') if schema is None else schema
             primary_key = data.get('primary_key') if primary_key is None else primary_key
             unique = data.get('unique') if unique is None else unique
 
-        if is_qtbl(data):
-            # | If the data is a dictionary, it should represent a qtbl with 'columns' and 'data' keys.
+            # | If the data is a dictionary, it should represent a qtable with 'columns' and 'data' keys.
             # | The dictionary should have 'columns' and 'data' keys, and may optionally include 'schema', 'primary_key', and 'unique'.
             # | If columns are supplied, select and reorder the corresponding data.
             # | Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
@@ -203,6 +202,8 @@ class QTable():
 
         # elif isinstance(data, (list, tuple)) and data and isinstance(data[0], dict):
         elif is_row_based(data):
+            if not all(isinstance(row, Mapping) for row in data):
+                raise TypeError('Expected a mapping for every table row')
             # | Convert a list of row dictionaries into a list of row lists.
             # | Infer columns from the union of keys across all rows when not supplied.
             # | Match dictionary keys case-insensitively when columns are specified.
@@ -249,6 +250,8 @@ class QTable():
                     values = [data[col] for col in _columns]
 
             if not _missing_cols:
+                if not all(isinstance(col, (list, tuple)) for col in values):
+                    raise TypeError('Expected a sequence for every table column')
                 lengths = {len(col) for col in values}
                 if len(lengths) > 1:
                     raise ValueError(
@@ -261,6 +264,8 @@ class QTable():
             # | Shorter rows are padded with None; longer rows are rejected.
             # | If columns are supplied, their count must match the row width.
             # | Example: [[1, 2], [3]] with columns ['a', 'b'] becomes [[1, 2], [3, None]]
+            if not all(isinstance(row, (list, tuple)) for row in data):
+                raise TypeError('Expected a sequence for every table row')
             width = len(data[0])
             _columns = list(range(width)) if columns is None else list(columns)
 
@@ -601,7 +606,7 @@ class QTable():
         raise TypeError(f'{self.name}: invalid assignment key: {key!r}')
 
     def to_dict(self, full=False) -> dict:
-        """Return a detached qtbl-compatible {columns, data} payload."""
+        """Return a detached qtable-compatible {columns, data} payload."""
         out = {
             'columns': self.columns,
             'data': deepcopy(self._data),
@@ -1444,9 +1449,9 @@ class QTable():
 
         return list(master_lookup.values())
 
-    def to_qdf(self) -> 'qdf':
+    def to_qdf(self) -> _Df:
         """Return qCalc's restricted qdf facade (never a raw DataFrame); safe for user calculators."""
-        return qdf(self.to_dict())
+        return _Df(deepcopy(self._data), self.columns)
 
     def to_df(self) -> pd.DataFrame:
         """Return a new pandas DataFrame of the table (trusted, built-in calculators only).
@@ -1625,22 +1630,42 @@ class QTable():
         self.format_column_names(proper_case=proper_case)
         return self
 
-    @staticmethod
-    def payload(value) -> dict | None:
-        """Return a ``{'columns', 'data', ...}`` dict from a posted JSON string, DataFrame or qtbl, else None."""
+    @classmethod
+    def from_kv(cls, mapping=None) -> 'QTable':
+        """Build a two-column table without interpreting mapping keys as headers."""
+        if mapping is not None and not isinstance(mapping, Mapping):
+            raise TypeError('Expected a key/value mapping')
+        return cls(list((mapping or {}).items()), columns=KV_COLUMNS, validate=False)
+
+    def to_kv(self) -> dict:
+        """Read key/value pairs, ignoring completely blank editor rows."""
+        if len(self._columns) != 2:
+            raise ValueError('Expected exactly two columns for key/value data')
+        result = {}
+        for key, value in self._data:
+            if key in ('', None):
+                if value in ('', None):
+                    continue
+                raise ValueError('Error (QMP): every value needs a key')
+            result[key] = value
+        return result
+
+    @classmethod
+    def payload(cls, value) -> dict:
+        """Normalize table defaults and posted JSON without coercing cell values."""
         if isinstance(value, str):
-            try:
-                value = json.loads(value)
-            except ValueError:
-                return None
-        if isinstance(value, list) and value and all(isinstance(r, dict) for r in value):
-            value = pd.DataFrame(value)
+            value = None if value.strip() in ('', 'None') else json.loads(value)
+        if isinstance(value, cls):
+            return value.to_dict(full=True)
         if isinstance(value, pd.DataFrame):
-            return {'columns': [str(c) for c in value.columns],
-                    'data': [["" if pd.isna(c) else c for c in row] for row in value.values.tolist()]}
-        if is_qtbl(value):
-            return dict(value, columns=list(value['columns']), data=[list(r) for r in value['data']])
-        return None
+            value = value.astype(object).where(value.notna(), '')
+        if is_table_payload(value):
+            if not all(isinstance(value[k], (list, tuple)) for k in ('columns', 'data')):
+                raise TypeError('Table columns and data must be sequences')
+            # Keep editor metadata separate from domain validation.
+            table = cls({'columns': value['columns'], 'data': value['data']}, validate=False)
+            return {**value, **table.to_dict()}
+        return cls(value, validate=False).to_dict()
 
     def modify_row(self, index, expression, *args, skip_blank: bool = True, **kwargs) -> None:
         """Modify each cell in a row using a formula or callable.

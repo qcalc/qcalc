@@ -41,7 +41,7 @@ from .mod_info_keys import INTERNAL_KEYS, LEGACY_KEYS, PUBLIC_KEYS
 
 __all__ = ['InfoResult', 'build_info']
 
-TABLE_ANNOTATIONS = {'qtable', 'qtbl'}
+TABLE_ANNOTATIONS = {'qtable'}
 SKIP_ANNOTATIONS = {'qfunc', 'qhide', 'qhidex'}
 TOGGLE_NAME = re.compile(r'(?:enable_|use_|show_|is_|has_|allow_|include_)|(?:_enabled|_enable|_flag)$')
 CONTROLLER_PATTERNS = (

@@ -147,7 +147,7 @@ def test_help_symbol_lookup_is_case_insensitive_when_unique(request_):
 
 
 def test_help_class_shows_init_signature(request_):
-    result, _ = qeval(request_, "help Qtable")
+    result, _ = qeval(request_, "help QTable")
 
     assert "Constructor: QTable(self, data=None, columns=None, schema=None," in result
 

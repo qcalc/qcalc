@@ -6,6 +6,8 @@ from bs4 import BeautifulSoup
 from qconst import delimiter_help_text
 from qcore import csv2df
 from qutil import nzs, demo_url, md2html, md_math_script, md_mermaid_script, action_spec, fetch_url, code2html, when_show
+import json
+import pandas as pd
 from qcore.qf_anno import *
 from qcore import QFile, QTable
 
@@ -289,6 +291,7 @@ def csv_editor(upload_csv: qfile = None, csv_url: qurl = demo_url('emp.csv'),
                csv_table: qtable = pd.DataFrame(columns=[]),
                normalize_units: bool = False, mode='URL'):
     mode = str(mode).strip().upper()
+    csv_table = QTable(csv_table).to_df()
     if len(csv_table) != 0:
         df = csv_table
     elif mode == 'URL':

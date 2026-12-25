@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import qtbl
+from qcore import qtable
 from qutil import cal_link, calurl
 
 from .mod_building_cost_detailed import default_materials_table, estimate_materials
@@ -150,7 +150,7 @@ def building_cost_detailed(plot_length='37 ft', plot_width='27 ft', floors=1, co
                            joint_thickness='10 mm', masonry_mortar='1:4', plaster_mortar='1:4',
                            mortar_dry_factor=1.33, concrete_dry_factor=1.54, cement_bag_volume='1.225 ft^3/bag',
                            brick_wastage='5 pct', labour_productivity='100 pct',
-                           materials_table: qtbl = default_materials_table()):
+                           materials_table: qtable = default_materials_table()):
     return estimate_materials(
         plot_length=plot_length, plot_width=plot_width, coverage=coverage, floors=floors, soil=soil,
         materials_table=materials_table, method=method, structure_density=structure_density,

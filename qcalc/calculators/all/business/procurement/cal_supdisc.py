@@ -3,7 +3,7 @@
 
 import numpy as np
 
-from qcore import Qty, qtbl, QTable, qdf
+from qcore import Qty, qtable, QTable
 
 
 def supdisc__info():
@@ -24,7 +24,7 @@ def supdisc(
     demand='12000 unit/yr',
     transaction_cost='100 USD',
     cost_of_capital='0.2 peryr',
-    discount_tiers: qtbl = {
+    discount_tiers: qtable = {
         'columns': ['Discount Tier', 'Minimum Order Quantity', 'Unit Price'],
         'data': [
             ['No discount', 0, 10.00],
@@ -48,8 +48,7 @@ def supdisc(
 
     discount_tiers_qt = QTable(discount_tiers, name='discount_tiers')
     discount_tiers_qt.assert_columns(['Discount Tier', 'Minimum Order Quantity', 'Unit Price'])
-    discount_tiers['columns'] = discount_tiers_qt.columns
-    df = qdf(discount_tiers)
+    df = discount_tiers_qt.to_qdf()
     if not len(df):
         raise ValueError('Discount Tier Table needs at least one tier.')
 

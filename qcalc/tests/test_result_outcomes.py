@@ -12,7 +12,7 @@ import qsett
 qsett.init()
 
 from calc.views_output_phase import OutputPhase
-from qcore import Qty, qchat, qkv
+from qcore import Qty, qchat, QTable
 from qutil import FormFlowState, OutputFormState
 
 
@@ -113,8 +113,8 @@ def test_out_schema_rejects_an_unknown_type():
         _titles({'Spices': {'a': 1}}, {'Spices': {'type': 'mapp'}})
 
 
-def test_a_qkv_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key():
-    rendered = _render_table(qkv({'Cement': 5, 'Sand': '7 kg'}))
+def test_from_kv_is_one_key_value_table_while_a_plain_dict_is_one_result_per_key():
+    rendered = _render_table(QTable.from_kv({'Cement': 5, 'Sand': '7 kg'}))
 
     assert '<th>Key</th>' in rendered and 'Value</th>' in rendered
     assert 'Cement' in rendered and 'Sand' in rendered

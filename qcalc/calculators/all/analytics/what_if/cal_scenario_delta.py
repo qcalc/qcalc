@@ -3,7 +3,7 @@
 
 import pandas as pd
 
-from qcore import qtbl, qerror, nzv, postprocess_scenarios
+from qcore import qtable, qerror, nzv, postprocess_scenarios
 from calc import FLD_SHOW_CHOICE, get_shared_dataset
 from qutil import action_button, addcal_button, show_when
 from calculators.all.analytics.what_if import SHARED_SCENARIO_TYPE, SHARED_SCENARIO_KEY
@@ -149,7 +149,7 @@ def scenario__info():
 
 
 def scenario(
-    scenarios: qtbl = {
+    scenarios: qtable = {
         'columns': ['Variation', 'x', 'y', 'Result 1'],
         'data': [['V1', 1, 2, 3], ['V2', 2, 3, 4], ['V3', 3, 4, 5]],
     },

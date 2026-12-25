@@ -6,7 +6,7 @@ import inspect
 import pandas as pd
 
 from qcore import QTable
-from qcore import qtbl
+from qcore import qtable
 from qutil import md2html
 
 
@@ -509,7 +509,7 @@ The result has the same income statement, balance sheet, and ratio tables as
 
 def finstate2(
     figures_in='1000 USD',  # information only
-    inputs: qtbl = _fin2_default_inputs(['Company A', 'Company B']),
+    inputs: qtable = _fin2_default_inputs(['Company A', 'Company B']),
     same_basis=True,
 ):
     rows = _fin2_rows()

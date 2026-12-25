@@ -3,7 +3,6 @@
 # Responsibility: Expose selected DataFrame operations through a restricted calculator interface.
 
 import qconst
-from .qf_anno import is_qtbl
 import pandas as _pd
 from .mod_autil import to_plain
 
@@ -48,7 +47,7 @@ def qdf_names():
 
 
 class _Df:
-    """Safe DataFrame facade used by :func:`qdf`.
+    """Safe DataFrame facade used by QTable.to_qdf().
 
     A pandas DataFrame is created and kept internal. Public operations always
     return plain Python values so DataFrame objects/method surfaces are never
@@ -143,7 +142,7 @@ del _name
 
 
 def demo_table():
-    """Return a small sample table for trying ``qdf()`` operations.
+    """Return a small sample table for trying ``QTable.to_qdf()`` operations.
 
     The result is a dictionary with ``Name``, ``Salary``, ``Dob`` and
     ``Height`` columns and four example rows.
@@ -158,39 +157,3 @@ def demo_table():
                 [5, 'Tina', 23000, '2005-01-01', '5.6 ft', None, '10 pct', False, 'Production'],
                 [6, 'Lisa', 30500, '2001-12-17', '5.67 ft', '58 kg', '10 pct', False, 'Sales'],
             ]}
-
-
-def qdf(tbl):
-    """Create a table for data analysis from a qcalc table dictionary.
-
-    ``tbl`` must contain a ``'columns'`` list and a ``'data'`` list of rows.
-    The returned object supports a focused set of familiar DataFrame-style
-    operations and returns plain calculator values where appropriate.
-
-    ``TypeError`` reports an invalid input type. ``ValueError`` reports an
-    invalid table shape or duplicate column names.
-
-    Example:
-        ``table = qdf(demo_table())``
-    """
-    if not isinstance(tbl, dict):
-        raise TypeError("qdf() expects a qtbl dictionary")
-
-    if not is_qtbl(tbl):
-        raise ValueError(
-            "qdf() expects a qtbl with 'columns' and 'data'"
-        )
-
-    columns = tbl["columns"]
-    data = tbl["data"]
-
-    if not isinstance(columns, list):
-        raise TypeError("qtbl 'columns' must be a list")
-
-    if not isinstance(data, list):
-        raise TypeError("qtbl 'data' must be a list")
-
-    if len(set(columns)) != len(columns):
-        raise ValueError("qtbl column names must be unique")
-
-    return _Df(data, columns)

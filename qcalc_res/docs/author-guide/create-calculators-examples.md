@@ -3,7 +3,7 @@
 * [Create Calculators - Learn by Examples](#create-calculators---learn-by-examples)
   * [Example 1: Dealing with quantities with `Qty()` or `q()`](#example-1-dealing-with-quantities-with-qty-or-q)
   * [Example 2: Normalize, calculate, and return quantities](#example-2-normalize-calculate-and-return-quantities)
-  * [Example 3: Input and output table, `qtbl` and `qdf()`](#example-3-input-and-output-table-qtbl-and-qdf)
+  * [Example 3: Input and output table, `qtable` and `QTable.to_qdf()`](#example-3-input-and-output-table-qtable-and-qtableto_qdf)
   * [Example 4: Nested calculator, `qfunc`](#example-4-nested-calculator-qfunc)
   * [Example 5: Dynamic metadata with `__info`](#example-5-dynamic-metadata-with-__info)
   * [Example 6: Autofill fields from a `choice` selection](#example-6-autofill-fields-from-a-choice-selection)
@@ -66,7 +66,7 @@ def rebar_weight(diameter="12 mm", length="6 m", count=10,
 * Change the **Calculate** button caption to **"Estimate"** using `"calculate": "Estimate"`.
 * `count=10` (a number without a decimal point) makes the field an integer field. Try entering a fractional value—it will not be accepted.
 
-## Example 3: Input and output table, `qtbl` and `qdf()`
+## Example 3: Input and output table, `qtable` and `QTable.to_qdf()`
 
 ```python
 def item_costs__info():
@@ -75,7 +75,7 @@ def item_costs__info():
     }
 
 
-def item_costs(items: qtbl = {
+def item_costs(items: qtable = {
     "columns": ["Item", "Quantity", "Unit Cost"],
     "data": [
         ["Brick", "3650 nos", "0.01 USD/nos"],
@@ -83,7 +83,7 @@ def item_costs(items: qtbl = {
         ["Cement", "20 bag", "7.2 USD/bag"],
     ]
 }):
-    df = qdf(items)
+    df = QTable(items).to_qdf()
     cost = QList(df["Quantity"]).mul(df["Unit Cost"])
     df["cost"] = cost
     total_cost = cost.sum()
@@ -94,8 +94,8 @@ def item_costs(items: qtbl = {
     }
 ```
 
-* Use a dict with `"columns"` and `"data"` to represent an input data table using the `qtbl` annotation.
-* `qdf()` provides safe and lightweight DataFrame-like functionality in Python.
+* Use a dict with `"columns"` and `"data"` to represent an input data table using the `qtable` annotation.
+* `QTable.to_qdf()` provides safe and lightweight DataFrame-like functionality in Python.
 * `.to_dict()` displays a table in the output.
 * `QList()` is a list of values in which strings such as `"3650 nos"` are converted to quantities; `.mul()` multiplies two columns element-wise with units.
 * `QList.sum()` totals a list of quantities with units.

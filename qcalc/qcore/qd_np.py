@@ -11,8 +11,8 @@ def np2df(np_arr):
         return np_arr
 
 
-def np2qtbl(np_arr):
-    """Convert a numpy array to qtbl format with generated ``C1..Cn`` columns."""
+def np2qtable(np_arr):
+    """Convert a numpy array to qtable format with generated ``C1..Cn`` columns."""
     if isinstance(np_arr, numpy.ndarray):
         cols = [f'C{j + 1}' for j in range(np_arr.shape[1])]
         return {'columns': cols, 'data': np_arr}

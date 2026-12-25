@@ -46,7 +46,7 @@ class QFuncArgs:
         flat = {}
         for arg, val in nested.items():
             # | only qfunc/qdict chained args are sentinel-tagged by get_fdef() and
-            # | meant to be split into subfields here - a plain dict (e.g. a qtbl default) must
+            # | meant to be split into subfields here - a plain dict (e.g. a qtable default) must
             # | stay a single opaque field value
             if isinstance(val, dict) and next(iter(val), None) in (DICT_CLASS_FUNC, DICT_CLASS_PLAIN):
                 flat.update(self._flatten(val, prefix=prefix + arg + DICT_KEY_SEP))

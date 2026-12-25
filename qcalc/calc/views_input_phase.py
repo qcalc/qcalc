@@ -9,7 +9,7 @@ import json
 from qutil.mod_commands import CalcCommand
 from calc import QMem, QPref
 from qconst import TOK_UOM, TOK_PART_UOM, TOK_ID_PREFIX, TOK_FIELD_SEP, TOK_INDEX_SEP
-from qcore import QJField, qhidex, qkv, qtable, qtbl
+from qcore import QJField, qhidex, qkv, qtable
 import qutil as ut
 
 from .mod_calculator import CalculatorDefinition
@@ -167,7 +167,7 @@ class InputPhase:
             inf_class = field_metadata['class']
             arg_type = sig_type if sig_type else inf_type
             arg_value = arg_value if arg_value is not None else inf_initial
-            if arg_type in [qtable, 'qtable', qtbl, 'qtbl', qkv, 'qkv']:
+            if arg_type in [qtable, 'qtable', qkv, 'qkv']:
                 if request.fs.cmd == CalcCommand.EDIT_TABLE:
                     inf_class = 'table-in'
                 elif request.fs.cmd == CalcCommand.DISPLAY_TABLE:

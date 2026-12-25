@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from qcore import qchar, qcode, qtbl, QChart, QTable, as_float, QResults, result_values, ResultCellsError
+from qcore import qchar, qcode, qtable, QChart, QTable, as_float, QResults, result_values, ResultCellsError
 from calc import scalar_results, FLD_SHOW_CHOICE, FLD_RESULT_CELLS, FLD_VARIATION_TARGET, FLD_INPUTS
 from qutil import css2strs
 from qvars import qc_gpref as gs
@@ -170,7 +170,7 @@ def monte_carlo2__info():
 def monte_carlo2(
     variation_target='v',
     xpr: qcode = MC_DEFAULT_XPR,
-    inputs: qtbl = MC_DEFAULT_INPUTS,
+    inputs: qtable = MC_DEFAULT_INPUTS,
     trials: int = 100,
     bin_count=20,
     correlated_variables: str = '',
@@ -409,7 +409,7 @@ def sensitivity__info():
 def sensitivity(
     variation_target='v',
     xpr: qcode = MC_DEFAULT_XPR,
-    inputs: qtbl = MC_DEFAULT_INPUTS,
+    inputs: qtable = MC_DEFAULT_INPUTS,
     trials: int = 500,
     method='both',
     target_column: str = '',

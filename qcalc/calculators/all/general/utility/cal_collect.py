@@ -3,7 +3,7 @@
 
 import pandas as pd
 
-from qcore import valid_numq, qhtml, qtable, QFormatter
+from qcore import valid_numq, qhtml, qtable, QTable, QFormatter
 from calc import (
     QKeep,
     publish_shared_dataset,
@@ -59,7 +59,7 @@ def collect(output: qtable = pd.DataFrame({"SL": [1, 2], "Value": [
     if clear:
         values = []
     else:
-        values = output['Value'].tolist()
+        values = QTable(output).to_df()['Value'].tolist()
 
     cnt = len(values)
     # | update collection if edited from qtable
@@ -179,7 +179,7 @@ def cost__info():
 
 def cost(items: qtable = pd.DataFrame({'Item': ['Brick'], 'Quantity': ['1000 nos'], 'Unit Cost': ['0.10 UNC/nos']}),
          rate_domain='construction'):
-    qcost = QCost.from_frame(items)
+    qcost = QCost.from_frame(QTable(items).to_df())
     items2 = qcost.frame(costs=True)
     # | apply formatting as a last action, because formatted values may have commas
     fmt = QFormatter()
@@ -221,6 +221,7 @@ def rates__input(ctx):
 
 def rates(rate_schedule: qtable = default_rate_schedule(), rate_domain='construction'):
     rate_domain = str(rate_domain or DEFAULT_RATE_DOMAIN).strip().lower()
+    rate_schedule = QTable(rate_schedule).to_df()
     cost_schedule = QCost(schedule=rate_schedule, rate_domain=rate_domain).unit_costs()
     save_rates(rate_schedule, rate_domain=rate_domain)
     # Keep a session-shared copy for calculators (for example cost()) that still use the

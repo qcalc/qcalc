@@ -13,7 +13,7 @@ import logging
 import time
 
 from qcore import (
-    api_pack_value, api_unpack_value, QJField, qerror, qtable, qtbl, qlist, qdict, qkv, QTable, is_qtbl,
+    api_pack_value, api_unpack_value, QJField, qerror, qtable, qlist, qdict, qkv, QTable,
 )
 from qcore import to_bool
 from qvars import qc_gpref as gs
@@ -143,15 +143,11 @@ def _coerce(name, value, parameter):
     default = parameter.default
 
     try:
-        if annotation is qtable:
-            return QTable(value).to_df()
-        if annotation is qtbl:
-            if not is_qtbl(value):
-                raise TypeError("Expected {'columns': [...], 'data': [[...]]}")
-            return value
+        if annotation in (qtable, 'qtable'):
+            return None if value is None else QTable.payload(value)
         if annotation in (qlist, list) and not isinstance(value, list):
             raise TypeError('Expected a list')
-        if annotation in (qdict, qkv) and not isinstance(value, dict):
+        if annotation in (qdict, qkv, 'qkv') and not isinstance(value, dict):
             raise TypeError('Expected an object')
         if value is None or default is inspect.Parameter.empty or default is None:
             return value

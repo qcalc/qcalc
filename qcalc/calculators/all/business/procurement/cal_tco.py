@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import Qty, qtbl, qdf, as_float, QResults
+from qcore import Qty, qtable, QTable, as_float, QResults
 from calculators.all.finance import circ
 
 # keyword -> row label match (case-insensitive substring) for the standard cost categories
@@ -68,7 +68,7 @@ def tco(
     # upfront, higher running cost) are deliberately close competitors -
     # a small change in analysis_period or discount_rate flips the winner
     # between them. Supplier B is a clearly-worse third option for contrast.
-    costs: qtbl = {
+    costs: qtable = {
         'columns': ['Cost Component', 'Supplier A', 'Supplier B', 'Supplier C'],
         'data': [
             ['Purchase Price', 80000, 70000, 75000],
@@ -86,7 +86,7 @@ def tco(
     cost_escalation_rate='0 pct/yr',
     usage='2000 hr/yr',
 ):
-    df = qdf(costs)
+    df = QTable(costs).to_qdf()
     labels = df['Cost Component']
     row_idx = {name: _row_index(labels, kw) for name, kw in _ROW_KEYWORDS.items()}
 
@@ -145,7 +145,7 @@ def tco(
     }
 
     chart = QResults.df2chart(
-        qdf({'columns': ['Supplier', 'TCO'], 'data': [[s, t] for s, t in zip(suppliers, tco_values)]}),
+        QTable({'columns': ['Supplier', 'TCO'], 'data': [[s, t] for s, t in zip(suppliers, tco_values)]}).to_qdf(),
         x_column='Supplier',
         y_columns=['TCO'],
         chart_title='Total Cost of Ownership by Supplier',

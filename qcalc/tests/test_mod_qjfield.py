@@ -13,8 +13,9 @@ import pytest
 
 from qconst import TOK_UOM, TOK_PART, TOK_PART_UOM, TOK_INDEX_SEP
 from qcore.qf_anno import (
-    qchar, qcode, qdict, qfunc, qhide, qhidex, qlist, qtable, qtbl, qtexta, qhtml, qkv,
+    qchar, qcode, qdict, qfunc, qhide, qhidex, qlist, qtable, qtexta, qhtml, qkv,
 )
+from qcore.qb_qtable import QTable
 from qcore.qf_qjfield import QJField
 import qcore.qf_qjfield as mqj
 
@@ -389,10 +390,49 @@ def test_a_table_is_a_table_field_that_reports_the_table_input():
     assert qjf.doc_info == {'url': False, 'table_in': True}
 
 
-def test_a_qtbl_is_a_plain_table_field():
-    qjf = _jf('t', qtbl, {'columns': ['a'], 'data': [[1]]})
+def test_a_qtable_is_a_plain_table_field():
+    qjf = _jf('t', qtable, {'columns': ['a'], 'data': [[1]]})
 
     assert qjf.jf['type'] == 'table'
-    assert qjf.s2f == {'type': 'tbl'}
+    assert qjf.s2f == {'type': 'table'}
     assert qjf.doc_info['table_in'] is True
     assert qjf.jf['attrs']['class'] == ''
+
+
+@pytest.mark.parametrize('value', [
+    {'columns': ['a', 'b'], 'data': [[1, 2]]},
+    {'a': [1], 'b': [2]},
+    [{'a': 1, 'b': 2}],
+    pd.DataFrame({'a': [1], 'b': [2]}),
+    QTable([[1, 2]], columns=['a', 'b']),
+    '{"columns":["a","b"],"data":[[1,2]]}',
+])
+def test_table_defaults_share_one_editor_payload(value):
+    field = _jf('t', qtable, value)
+    payload = field.jf['initial']
+    assert payload['columns'] == ['a', 'b']
+    assert payload['data'] == [[1, 2]]
+    assert QTable(payload).to_qdf()['a'] == [1]
+
+
+def test_unnamed_rows_and_empty_editor():
+    assert _jf('t', 'qtable', [[1, 2], [3]]).jf['initial'] == {
+        'columns': ['0', '1'], 'data': [[1, 2], [3, None]]}
+    assert QTable.payload(None) == {'columns': [], 'data': []}
+
+
+def test_table_metadata_and_key_value_round_trip():
+    payload = {'columns': ['a'], 'data': [['01']], 'shape': [2, 1], 'schema': {'a': 'int'}}
+    normalized = QTable.payload(payload)
+    assert normalized == payload
+    normalized['data'][0][0] = 2
+    assert payload['data'] == [['01']]
+    mapping = {'columns': 1, 'data': 2}
+    assert QTable.from_kv(mapping).to_kv() == mapping
+    assert QTable(_jf('pairs', qkv, mapping).jf['initial']).to_kv() == mapping
+
+
+@pytest.mark.parametrize('value', [[{'a': 1}, 2], [[1], 'x'], {'a': [1], 'b': 'x'}])
+def test_mixed_table_shapes_raise_type_error(value):
+    with pytest.raises(TypeError):
+        QTable.payload(value)

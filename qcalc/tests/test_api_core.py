@@ -53,7 +53,7 @@ def test_schema_lists_arguments_with_defaults():
 
 def test_schema_marks_table_arguments():
     args = {a['name']: a for a in get_schema('production_mix_profit')['arguments']}
-    assert args['products']['annotation'] == 'qtbl'
+    assert args['products']['annotation'] == 'qtable'
     assert args['products']['default']['__qcalc_type'] == 'table'
 
 
@@ -115,14 +115,14 @@ def test_decode_inputs_required_and_coercion():
 
 
 def test_decode_inputs_tables_and_lists():
-    from qcore import qtbl, qtable, qlist
+    from qcore import qtable, qlist
 
-    def sample(t: qtbl = None, df: qtable = None, items: qlist = None):
+    def sample(t: qtable = None, df: qtable = None, items: qlist = None):
         return t
 
     table = {'columns': ['A'], 'data': [[1]]}
-    out = decode_inputs(sample, {'t': table, 'df': table, 'items': [1]})
+    out = decode_inputs(sample, {'t': table, 'df': [{'A': 1}], 'items': [1]})
     assert out['t'] == table
-    assert list(out['df'].columns) == ['A']
+    assert out['df'] == table
     assert _err(decode_inputs, sample, {'t': [1]}).field == 't'
     assert _err(decode_inputs, sample, {'items': 'x'}).field == 'items'

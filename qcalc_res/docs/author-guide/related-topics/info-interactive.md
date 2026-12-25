@@ -24,7 +24,7 @@ When interactive is enabled:
 - Triggering is debounced to reduce rapid repeated submits.
 
 ## Table Inputs
-For table-capable calculators (qtable/qtbl):
+For table-capable calculators (qtable):
 
 - Table Update is interactive-compatible.
 - Interactive is temporarily suspended during table payload sync.

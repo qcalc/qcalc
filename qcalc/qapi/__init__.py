@@ -29,16 +29,14 @@ def _api(group, names):
 # | Calculator field types (annotations)
 from qcore import (
     qchar, qcode, qdate, qdict, qdatetime, qemail, qchat, qfl, qfile, qfunc, qhide,
-    qhidex, qhtml, qin, qimage, qlist, qpage, qread, qregex, qsel2, qtbl, qtc,
+    qhidex, qhtml, qin, qimage, qlist, qpage, qread, qregex, qsel2, qtable, qtc,
     qtc2, qtext, qtexta, qtexte, qtime, qt, qt2, qtx, quom, quom2, quomx,
     qurl, qvstr, qerror, qwarn, qinfo, qkv,
 )
 
-# qtable (real pd.DataFrame) is deliberately excluded: safe_execute()'s AST check doesn't block attribute calls
-# like .eval()/.query()/.to_pickle() on it - use qtbl instead
 _api(_TYPES, """
     qchar qcode qdate qdict qdatetime qemail qchat qfl qfile qfunc qhide qhidex qhtml qin qimage qlist qpage
-    qread qregex qsel2 qtbl qtc qtc2 qtext qtexta qtexte qtime qt qt2 qtx quom quom2 quomx qurl qvstr
+    qread qregex qsel2 qtable qtc qtc2 qtext qtexta qtexte qtime qt qt2 qtx quom quom2 quomx qurl qvstr
     qerror qwarn qinfo qkv
 """)
 
@@ -53,23 +51,23 @@ _api('units', """
 """)
 
 # | Tables and containers
-from qcore import QTable, cref, QList, qdf, demo_table, csv2qtbl, np2qtbl, validated_col, qnp as np
+from qcore import QTable, cref, QList, demo_table, csv2qtable, np2qtable, validated_col, qnp as np
 from qutil import DotDict, dd_list
 
 _api('tables', """
-    QTable cref QList qdf demo_table csv2qtbl np2qtbl validated_col np
+    QTable cref QList demo_table csv2qtable np2qtable validated_col np
     DotDict dd_list
 """)
 
 from qcore import (
-    is_qtbl, is_column_based, is_row_based, is_row_lists, is_empty_data, qkv_to_qtbl, qtbl_to_dict,
+    is_table_payload, is_column_based, is_row_based, is_row_lists, is_empty_data,
     join_column_title_uom, split_column_title_uom, is_number, valid_numq, keep_format, is_result_scalar,
     dict2options, field_show_zero, auto_limit_bounds, optimization_status_description, is_function_call,
     formula_fields, formula_order, result_values,
 )
 
-_api('data inspection', 'is_qtbl is_column_based is_row_based is_row_lists is_empty_data is_number is_result_scalar')
-_api('table conversion', 'qkv_to_qtbl qtbl_to_dict join_column_title_uom split_column_title_uom')
+_api('data inspection', 'is_table_payload is_column_based is_row_based is_row_lists is_empty_data is_number is_result_scalar')
+_api('table conversion', 'join_column_title_uom split_column_title_uom')
 _api('result helpers', 'valid_numq keep_format result_values')
 _api('field helpers', 'dict2options field_show_zero formula_fields formula_order is_function_call')
 _api('chart and optimization helpers', 'auto_limit_bounds optimization_status_description')

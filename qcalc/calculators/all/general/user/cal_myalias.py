@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 
-from qcore import qtbl, QTable
+from qcore import qtable, QTable
 from calc import QCals, QCalAlias
 import pandas as pd
 import re
@@ -52,7 +52,7 @@ def _table_to_pairs(aliases):
     return rows
 
 
-def _pairs_to_qtbl(pairs):
+def _pairs_to_qtable(pairs):
     return {'columns': ['Alias', 'Calculator'], 'data': [[alias, target] for alias, target in pairs]}
 
 
@@ -66,7 +66,7 @@ def myalias__input(_ctx):
         ],
         key=lambda x: x[0],
     )
-    return {'aliases': _pairs_to_qtbl(pairs)}
+    return {'aliases': _pairs_to_qtable(pairs)}
 
 
 def myalias__info():
@@ -86,7 +86,7 @@ def myalias__info():
     }
 
 
-def myalias(aliases: qtbl = {'columns': ['Alias', 'Calculator'], 'data': [['mybmi', 'bmi']]}):
+def myalias(aliases: qtable = {'columns': ['Alias', 'Calculator'], 'data': [['mybmi', 'bmi']]}):
     pairs = _table_to_pairs(aliases)
     alias_map = {}
     for alias, target in pairs:
@@ -99,5 +99,5 @@ def myalias(aliases: qtbl = {'columns': ['Alias', 'Calculator'], 'data': [['mybm
     saved_pairs = sorted(alias_map.items(), key=lambda x: x[0])
     return {
         'Saved Aliases': len(saved_pairs),
-        'Aliases': _pairs_to_qtbl(saved_pairs),
+        'Aliases': _pairs_to_qtable(saved_pairs),
     }

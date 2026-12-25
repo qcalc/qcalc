@@ -3,7 +3,7 @@
 
 import pulp
 
-from qcore import Qty, qtbl, QTable
+from qcore import Qty, qtable, QTable
 from qutil import is_debug
 
 
@@ -22,7 +22,7 @@ def production_mix_profit__info():
 
 
 def production_mix_profit(
-    products: qtbl = {
+    products: qtable = {
         'columns': [
             'Product',
             'Selling Price | USD/unit',

@@ -5,21 +5,21 @@ create, inspect, select, aggregate, validate, and transform tabular data
 with `QTable`.
 
 `QTable` is qCalc's small in-memory table model. It stores ordinary
-Python lists and dictionaries in **qtbl** form. `qdf` is a separate,
+Python lists and dictionaries in **qtable** form. `qdf` is a separate,
 restricted pandas computation facade; use `QTable.to_qdf()` when a
 calculator needs that interface.
 
-> The examples use the public `QTable` API and the qtbl payload shape
+> The examples use the public `QTable` API and the qtable payload shape
 > supported by the current `QTable` implementation.
 
 ------------------------------------------------------------------------
 
-## 1. The qtbl data structure
+## 1. The qtable data structure
 
-A qtbl is a dictionary with two required entries:
+`qtable` is an input annotation, not a dictionary constructor. The editor exchanges a table payload with two required entries:
 
 ``` python
-qtbl = {
+payload = {
     'columns': ['ID', 'Name', 'Department', 'Salary'],
     'data': [
         [101, 'Alice', 'IT', 65000],
@@ -33,16 +33,16 @@ qtbl = {
 -   `data` is a list of rows.
 -   Each row is a list whose values follow the order in `columns`.
 -   The number of values in each row must match the number of columns.
--   A qtbl may also carry optional `schema`, `primary_key`, and `unique`
+-   A qtable may also carry optional `schema`, `primary_key`, and `unique`
     metadata.
 
 Create a table:
 
 ``` python
-employees = QTable(qtbl, primary_key='ID', name='Employees')
+employees = QTable(payload, primary_key='ID', name='Employees')
 ```
 
-The examples below use this table unless another qtbl is shown.
+The examples below use this table unless another qtable is shown.
 
 ### Employee table
 
@@ -69,10 +69,10 @@ employees = QTable(
 
 ## 2. Initializing a QTable
 
-`QTable` accepts several input formats. For calculator authors, qtbl is
+`QTable` accepts several input formats. For calculator authors, qtable is
 usually the clearest format because its column order is explicit.
 
-### 2.1 From qtbl data (recommended)
+### 2.1 From qtable data (recommended)
 
 ``` python
 employee_data = {
@@ -331,11 +331,11 @@ columns = employees.columns
 ### 3.2 Row data
 
 Use `raw()` or `to_dict()` to export row data. `raw()` copies row
-lists, and `to_dict()` returns a detached qtbl-compatible payload:
+lists, and `to_dict()` returns a detached qtable-compatible payload:
 
 ``` python
 rows = employees.raw()
-qtbl = employees.to_dict()
+payload = employees.to_dict()
 ```
 
 Changing the exported row structure does not change the table:
@@ -384,7 +384,7 @@ print(employees)
 print(repr(employees))
 ```
 
-`str(table)` displays its qtbl-compatible dictionary representation.
+`str(table)` displays its qtable-compatible dictionary representation.
 `repr(table)` displays the table name and shape.
 
 ------------------------------------------------------------------------
@@ -683,10 +683,10 @@ column.
 
 ### 8.1 `to_dict(full=False)`
 
-Returns a detached qtbl-compatible dictionary:
+Returns a detached qtable-compatible dictionary:
 
 ``` python
-qtbl = employees.to_dict()
+payload = employees.to_dict()
 ```
 
 The basic result has this shape:
@@ -721,30 +721,31 @@ schema = employees.schema_dict()
 Python types are represented by labels such as `'integer'`, `'number'`,
 `'string'`, and `'boolean'`. `cast` and `validator` entries are omitted.
 
-### 8.3 `payload(value)` (static method)
+### 8.3 `payload(value)`, `from_kv(mapping)` and `to_kv()`
 
-Converts supported posted input into a qtbl-compatible dictionary. It
-accepts: - a JSON string representing qtbl data; - a list of row
-dictionaries; - a pandas DataFrame; - an existing qtbl dictionary.
+Declare a table with `qtable` and construct `QTable` inside the calculator.
+The editor normalizes column dictionaries, row dictionaries, row lists,
+table payloads, and trusted DataFrame or QTable defaults. Unnamed columns
+are numbered from zero. JSON is decoded before normalization. Missing
+defaults yield an empty editor; invalid shapes raise an error.
 
-``` python
-posted = '{"columns": ["Code", "Qty"], "data": [["A", 10], ["B", 20]]}'
+```python
+def totals(rows: qtable = [{'Amount': 10}, {'Amount': 20}]):
+    table = QTable(rows)
+    return sum(table.column('Amount'))
 
-qtbl = QTable.payload(posted)
-if qtbl is not None:
-    table = QTable(qtbl)
+payload = QTable.payload({'Amount': [10, 20]})
 ```
 
-List of row dictionaries:
+Use `qkv` for a mapping. The calculator receives a dictionary, not a table.
+Convert explicitly when table operations or key/value output are needed:
 
-``` python
-qtbl = QTable.payload([
-    {'Code': 'A', 'Qty': 10},
-    {'Code': 'B', 'Qty': 20},
-])
+```python
+def properties(values: qkv = {'Density': 7850}):
+    table = QTable.from_kv(values)
+    assert table.to_kv() == values
+    return table
 ```
-
-Unsupported values and invalid JSON strings return `None`.
 
 ### 8.4 `to_qdf()`
 
@@ -859,7 +860,7 @@ Checks required headers and returns a mapping from expected names to
 resolved names. It may rename headers in-place to canonical names.
 
 ``` python
-qtbl = {
+payload = {
     'columns': ['employee id', 'employee name', 'department'],
     'data': [
         [101, 'Alice', 'IT'],
@@ -867,7 +868,7 @@ qtbl = {
     ],
 }
 
-table = QTable(qtbl)
+table = QTable(payload)
 
 resolved = table.assert_columns(
     required_cols=['Employee ID', 'Employee Name'],
@@ -879,12 +880,12 @@ Use `required_col_uoms` when unitized column headers are intentionally
 supported:
 
 ``` python
-qtbl = {
+payload = {
     'columns': ['Flow | m3/hr', 'Pressure | bar'],
     'data': [[120, 2.5], [150, 2.8]],
 }
 
-process = QTable(qtbl)
+process = QTable(payload)
 
 resolved = process.assert_columns(
     required_cols=['Flow', 'Pressure'],
@@ -1473,7 +1474,7 @@ def calculate_payroll(employee_input):
     return employees.sum_by('Department', 'Salary')
 ```
 
-The caller can pass qtbl data directly:
+The caller can pass qtable data directly:
 
 ``` python
 employee_input = {
@@ -1543,7 +1544,7 @@ expenses.assert_foreign_key(
 totals = expenses.sum_by('ProjectID', 'Amount')
 ```
 
-### 14.4 Return qtbl data from a calculator
+### 14.4 Return qtable data from a calculator
 
 ``` python
 def department_summary(employee_input):
@@ -1562,7 +1563,7 @@ def department_summary(employee_input):
     return result
 ```
 
-Or return a QTable's detached qtbl representation:
+Or return a QTable's detached qtable representation:
 
 ``` python
 summary_table = QTable({
@@ -1580,7 +1581,7 @@ return summary_table.to_dict()
 
 ## 15. Important behavior and author notes
 
-1.  **Prefer qtbl for calculator inputs and outputs.** Its explicit
+1.  **Prefer qtable for calculator inputs and outputs.** Its explicit
     `columns` and `data` make the row structure unambiguous.
 2.  **Column order matters.** Each row's values correspond positionally
     to the `columns` list.
@@ -1600,7 +1601,7 @@ return summary_table.to_dict()
 9.  **Blank aggregation keys are rejected.** Blank values in `sum_by()`
     contribute zero.
 10. **`to_dict()` returns detached data.** It is suitable for returning
-    or serializing a qtbl payload.
+    or serializing a qtable payload.
 11. **Use `raw()` or `to_dict()` for detached row data.** Neither export
     changes the table's internal rows.
 12. **`deep=True` copies input cell values.** With the default
@@ -1623,7 +1624,7 @@ return summary_table.to_dict()
   ------------------------------------------------------------------------
   API                                  Purpose
   ------------------------------------ -----------------------------------
-  `QTable(data, ...)`                  Construct a table from qtbl, row
+  `QTable(data, ...)`                  Construct a table from qtable, row
                                        dictionaries, row lists, column
                                        dictionaries, DataFrame, or empty
                                        input
@@ -1657,7 +1658,7 @@ return summary_table.to_dict()
 
   `sum_by(key, value)`                 Group and sum a value column
 
-  `to_dict(full=False)`                Export qtbl data, optionally with
+  `to_dict(full=False)`                Export qtable data, optionally with
                                        metadata
 
   `schema_dict()`                      JSON-friendly schema metadata
@@ -1730,8 +1731,10 @@ return summary_table.to_dict()
   `to_df()`                            Convert to pandas DataFrame
                                        (trusted built-ins)
 
+  `from_kv(mapping)`, `to_kv()`        Convert between mappings and Key/Value rows
+
   `payload(value)`                     Normalize supported posted values
-                                       into qtbl payload
+                                       into qtable payload
 
   `str(table)`, `repr(table)`,         String representation and
   iteration                            row-dictionary iteration
@@ -1741,5 +1744,5 @@ return summary_table.to_dict()
 
 **Authoring principle:** Use `QTable` to make tabular input explicit,
 validate it at the calculator boundary, use its selection and
-aggregation methods for ordinary table work, and return qtbl
+aggregation methods for ordinary table work, and return qtable
 dictionaries when a calculator needs to expose tabular results.

@@ -263,7 +263,7 @@ def test_assert_columns_rejects_incompatible_header_unit():
         )
 
 
-def test_assert_columns_qtbl_validates_and_normalizes_header_uom_spacing():
+def test_assert_columns_qtable_validates_and_normalizes_header_uom_spacing():
     table = {
         'columns': ['Product', 'Machine Time   |   min/unit'],
         'data': [['A', 5]],
@@ -762,7 +762,7 @@ def test_init_trims_dataframe_column_edges():
     assert list(out.columns) == ['Opening Inventory', 'Product']
 
 
-def test_init_trims_qtbl_dict_column_edges():
+def test_init_trims_qtable_dict_column_edges():
     table = {
         'columns': [' Product ', ' Opening Inventory   '],
         'data': [['A', 10]],

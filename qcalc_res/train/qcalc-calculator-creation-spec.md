@@ -68,7 +68,7 @@ Rules:
 - Frontend calculators use a limited safe set of functionalities as it is written within browser
 - Do not import modules at module levels. Only importing inside function is allowed.
 e.g. you do not ever require "from qcore import Qty" statement for frontend calculator.
-- For tabular input and out put do not use `qtable` annotation, use `qtbl` instead. Within the body of the function do not use DataFrame. Instead use qdf() and related helper functions.
+- Declare tables with `qtable`, then construct `QTable(data)` inside the calculator.
 - Following functions and classes are globally exposed and do not require any import statement:
 
     Qty or q, QDateTime or qdt, DotDict or dd, UnitRegistry, QtyRegistry,
@@ -80,8 +80,8 @@ e.g. you do not ever require "from qcore import Qty" statement for frontend calc
     table_columns_validator,
     QFormatter, QCurrency,
     iif, joinx, css2floats, css2ints, css2values, css2strs, vals2css, css2set,
-    np, qdf, QList,
-    qconvert, qdf_demo_data,
+    np, QTable, QList,
+    qconvert, demo_table,
     qtypes, qmodules, qsymbols, qsymstat, qsymhelp,
     QFile, qf2bio, dd_list,
     QImage, qf2img, nparray_to_bio,
@@ -93,7 +93,7 @@ e.g. you do not ever require "from qcore import Qty" statement for frontend calc
     to_cast,
     to_bool, parameter_values, as_float, specified_args, preprocess_expression, time2float,
     variable_to_title, title_to_variable, replace_variables, replace_parameter_values,
-    csv2qtbl, np2qtbl,
+    csv2qtable, np2qtable,
 
     QResults
 
@@ -102,7 +102,7 @@ e.g. you do not ever require "from qcore import Qty" statement for frontend calc
   `assert_complete_cross_join`, and `assert_columns_match_domain`.
 - Typical input handling is one line per table: declare the schema and validate, e.g.
   `supply = QTable(supply, name='supply', schema={'Plant': str, 'Capacity': float}, validate=True)`.
-  This accepts a DataFrame or a qtbl dict, matches headers case/space-insensitively,
+  This accepts a DataFrame or a qtable dict, matches headers case/space-insensitively,
   trims text, converts numbers and drops the spare blank rows the input grid adds.
   Every schema column is required (a blank cell raises an error) unless it is declared
   `{'type': float, 'required': False}` (the column may then be absent, and blank
@@ -318,7 +318,7 @@ Notes:
 
 Representative supported types:
 
-`qchar, qcode, qdate, qdatetime, qemail, qfile, qfl, qfunc, qhide, qhidex, qhtml, qimage, qin, qpage, qread, qsel2, qt, qt2, qtbl, qtc, qtc2, qtext, qtexta, qtime, qtx, qurl, float, int, bool, str, qtable (backend), qlist[...]`
+`qchar, qcode, qdate, qdatetime, qemail, qfile, qfl, qfunc, qhide, qhidex, qhtml, qimage, qin, qpage, qread, qsel2, qt, qt2, qtable, qtc, qtc2, qtext, qtexta, qtime, qtx, qurl, float, int, bool, str, qlist[...]`
 
 Do not invent unsupported annotation types.
 
@@ -334,7 +334,7 @@ Common default-to-type inference examples:
 | `'2026-09-05'` | `qdate` |
 | `'2026-09-05 14:30:00'` | `qdatetime` |
 | `'09:30:00'` | `qtime` |
-| `{'columns': [...], 'data': [...]}` | `qtbl` |
+| `{'columns': [...], 'data': [...]}` | `qtable` |
 | `pd.DataFrame()` | `qtable` (backend) |
 
 ---
@@ -464,7 +464,7 @@ Important:
 - Main calculator function should own calculation + return.
 - Reuse existing qCalc facilities where possible.
 - Avoid unnecessary complexity.
-- MAYY use pandas/DataFrames if you are creating backend calculator and when materially useful, otherwise it is recommended to use qdf() to convert frontend-safe table shape: `{'data': [...], 'columns': [...]}` (`qtbl` style) and then use related helper functions
+- Use `QTable(data).to_qdf()` for restricted analysis; only trusted backend code may use `.to_df()`.
 - Before implementing potentially existing functionality, inspect similar calculators and qCalc APIs first.
 
 Recommended flow:
@@ -528,7 +528,7 @@ return {
 - Return value must be qCalc-compatible.
 - Prefer human-readable result keys.
 - Keep physical outputs as `Qty` where semantics apply.
-- Return tabular output using frontend-safe table shape: `{'data': [...], 'columns': [...]}` (`qtbl` style). This shape is compatible for both backend and frontend calculator.
+- Return tabular output using frontend-safe table shape: `{'data': [...], 'columns': [...]}` (`qtable` style). This shape is compatible for both backend and frontend calculator.
 A frontend-safe table can be returned as:
 
 ```python

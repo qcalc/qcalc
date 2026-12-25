@@ -13,6 +13,7 @@ from qcore import QFile, QFunc
 from qcore import resize_df, csv2df
 import time
 from calculators.all.general import conv2
+import pandas as pd
 from qcore.qf_anno import *
 
 

@@ -38,16 +38,16 @@ This document summarizes calculator-facing symbols exposed by qCalc, with practi
 
 ---
 
-## 4) Safe table / dataframe APIs (`qtbl`)
+## 4) Safe table / dataframe APIs (`qtable`)
 
-`qtbl` is the safe table type used in qapi:
+`qtable` is the safe table type used in qapi:
 ```python
 tbl = {"columns": ["name", "qty"], "data": [["A", 3], ["B", 5]]}
 ```
 
 | Symbol | Kind | What it does | Example |
 |---|---|---|---|
-| `qdf(tbl)` | function | Wraps `qtbl` into a safe dataframe facade (limited methods); `qdf(tbl)["qty"]` returns one column as a list | `qdf(tbl).sum()` |
+| `QTable(tbl).to_qdf()` | function | Wraps `qtable` into a safe dataframe facade (limited methods); `QTable(tbl).to_qdf()["qty"]` returns one column as a list | `QTable(tbl).to_qdf().sum()` |
 | `QList(values)` | class | List of converted values (numbers, quantities, dates). Methods: `sum()`, `apply(op)`, `add(x)`, `sub(x)`, `mul(x)`, `div(x)`, `binary(x, op)`; `x` is a value or a same-length list | `QList(["2 m", "30 cm"]).sum()` |
 
 ---
@@ -152,12 +152,12 @@ def convert(value: qt, target_uom: quom2):
 
 ### 10.4 Collection and table types
 
-`qlist`, `qdict`, `qtbl`
+`qlist`, `qdict`, `qtable`
 
 Example:
 ```python
-def totals(rows: qtbl):
-    return QList(qdf(rows)["amount"]).sum()
+def totals(rows: qtable):
+    return QTable(rows).total("amount")
 ```
 
 ### 10.5 File/image input

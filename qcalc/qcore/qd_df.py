@@ -16,10 +16,10 @@ _BLANK_CELLS = {'', '-', '--', '—', '–', 'none', 'nan', 'n/a', 'na'}
 _NUMERIC_TEXT = re.compile(r'^[+\-−]?(\d[\d,]*)?\.?\d+([eE][+-]?\d+)?(\s*(%|[^\W\d][\w/^.*·-]*))?$')
 
 
-def df2qtbl(df):
-    """Convert a DataFrame to a qtbl dictionary. Used by backend code to expose DataFrames as qtbls."""
+def df2qtable(df):
+    """Convert a DataFrame to a qtable dictionary. Used by backend code to expose DataFrames as qtables."""
     if not isinstance(df, pd.DataFrame):
-        raise TypeError("df2qdf() expects a DataFrame")
+        raise TypeError("df2qtable() expects a DataFrame")
     return ({"columns": list(df.columns), "data": df.to_numpy().tolist()})
 
 
@@ -76,7 +76,7 @@ DELIMITER_ALIASES = {
 
 
 def csv2df(buff_or_url, delimiter=',', quoting='1'):
-    "Unsecured version of csv2qtbl"
+    "Unsecured version of csv2qtable"
     if quoting == '9':  # remove anyway
         quoting = '1'
         anyway = True
@@ -112,16 +112,16 @@ def csv2df(buff_or_url, delimiter=',', quoting='1'):
     return df
 
 
-def csv2qtbl(buff_or_url, delimiter=',', quoting='1'):
+def csv2qtable(buff_or_url, delimiter=',', quoting='1'):
     """Read CSV data and return a qcalc table dictionary.
 
     ``buff_or_url`` can be a CSV buffer or URL. ``delimiter`` separates fields,
     and ``quoting`` is the numeric CSV quoting mode, supplied as text. The
     result has ``'columns'`` and ``'data'`` keys and can be passed to ``QTable``
-    or ``qdf``.
+    or ``QTable(data).to_qdf()``.
     """
     df = csv2df(buff_or_url, delimiter=delimiter, quoting=int(quoting))
-    return df2qtbl(df)
+    return df2qtable(df)
 
 
 def validated_col(cols: list, idx: int, cname: str = '') -> str:

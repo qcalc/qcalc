@@ -4,11 +4,11 @@
 from math import sqrt
 from statistics import NormalDist
 
-from qcore import qtbl, QChart, qhtml, to_float
+from qcore import qtable, QChart, qhtml, to_float
 from qutil import md2html, when_show
 
 
-def _qtbl(columns, data_rows):
+def _qtable(columns, data_rows):
     return {
         'columns': columns,
         'data': data_rows,
@@ -17,7 +17,7 @@ def _qtbl(columns, data_rows):
 
 def _extract_series(historical_data):
     if not isinstance(historical_data, dict):
-        raise Exception('Historical observations must be a qtbl dictionary')
+        raise Exception('Historical observations must be a qtable dictionary')
 
     columns = historical_data.get('columns', [])
     rows = historical_data.get('data', [])
@@ -920,7 +920,7 @@ def _build_forecast_table(point_forecast, confidence_level, sigma, random_mode, 
 
     # Keep interval column names stable and dot-free for table renderers
     # that interpret "." in field names as nested paths.
-    return _qtbl(['Period', 'Forecast', 'Lower confidence bound', 'Upper confidence bound'], rows)
+    return _qtable(['Period', 'Forecast', 'Lower confidence bound', 'Upper confidence bound'], rows)
 
 
 def _build_model_selection_table(diagnostics_rows, selected_model_key, selection_basis):
@@ -939,7 +939,7 @@ def _build_model_selection_table(diagnostics_rows, selected_model_key, selection
             row['note'],
         ])
 
-    return _qtbl(
+    return _qtable(
         [
             'Model',
             'Key',
@@ -987,7 +987,7 @@ def _build_decomposition_table(periods, values, fit_out, holdout_pred=None):
     columns = ['Period', 'Level', 'Trend', 'Seasonal', 'Residual', 'Fitted', 'Actual']
     if holdout_pred:
         columns.extend(['Holdout forecast', 'Holdout error'])
-    return _qtbl(columns, rows)
+    return _qtable(columns, rows)
 
 
 def _build_accuracy(actual, pred, mode_label, train_size, test_size):
@@ -1004,7 +1004,7 @@ def _build_accuracy(actual, pred, mode_label, train_size, test_size):
         ['RMSE', _safe_round(_rmse(actual, pred))],
         ['MAPE %', _safe_round(mape) if mape is not None else ''],
     ]
-    return _qtbl(['Metric', 'Value'], rows)
+    return _qtable(['Metric', 'Value'], rows)
 
 
 def _build_primary_chart(periods, values, fit_out, point_forecast, random_mode, confidence_level, sigma, model_key):
@@ -1310,7 +1310,7 @@ def forecast__info():
 
 
 def forecast(
-    historical_data: qtbl = {
+    historical_data: qtable = {
         'columns': ['Period', 'Value'],
         'data': [
             ['2025-01', 125],
@@ -1504,7 +1504,7 @@ def forecast(
     for p_name, p_val in params.items():
         summary_rows.append([f'Parameter {p_name}', _safe_round(p_val)])
 
-    summary_table = _qtbl(['Metric', 'Value'], summary_rows)
+    summary_table = _qtable(['Metric', 'Value'], summary_rows)
     primary_chart = _build_primary_chart(
         periods,
         values,

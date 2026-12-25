@@ -21,7 +21,7 @@ from qutil import fid2owner
 from calc.templatetags.qfilter import field_root
 from qcore import (
     QChart, QImage, QMap, Qty, QDateTime,
-    is_qtbl, QFormatter, qchat, qkv, KV_COLUMNS,
+    is_table_payload, QFormatter, qchat, KV_COLUMNS,
     qhtml, qjson_dumps, qerror, qinfo,
     qpage, qwarn, qvstr, wrap_actions,
     TableAttrs,
@@ -61,7 +61,9 @@ class OutputPhase:
         request = self.request
         trans = QMem.getf('trans')
         if trans:
-            df = trans['transfer_queue']
+            # qtable inputs are cached in their canonical payload form.  Normalize
+            # before applying the transfer-routing column operations.
+            df = QTable(trans['transfer_queue'], validate=False).to_df()
             rows = df['Source Func'].isin([self.func_id])
             for _index, row in df[rows].iterrows():
                 srfld = row['Source Field']
@@ -281,10 +283,10 @@ class OutputPhase:
                     for value in result:
                         process_result(value, join_title(name, str(i + 1)) if lnr > 1 else name)
                         i += 1
-            elif isinstance(result, qkv) or (isinstance(result, dict) and not is_qtbl(result) and is_map_result(name)):
+            elif isinstance(result, dict) and not is_table_payload(result) and is_map_result(name):
                 # Key/Value rows, not one result per key like a plain dict
                 rs_item(request, name or 'result', pd.DataFrame(list(result.items()), columns=KV_COLUMNS))
-            elif is_qtbl(result):
+            elif is_table_payload(result):
                 if name == '':
                     name = 'result'
                 df = pd.DataFrame(

@@ -14,7 +14,7 @@ from itertools import count
 from functools import cached_property
 from .qd_df import resize_df
 from .qb_qtable import QTable
-from .qf_anno import is_qtbl, wrap_actions, fullscreen_button
+from .qf_anno import wrap_actions, fullscreen_button
 from qconst import TOK_ROW, TOK_COL, TOK_TABLE_RESIZE, TOK_TABLE_ED, TOK_TABLE_UPDATE, TOK_ID_PREFIX, TOK_FIELD_SEP
 import re
 
@@ -500,61 +500,10 @@ class TabulatorWidget(Widget):
         self.class_ = class_
 
     def render(self, name, value, attrs=None, renderer=None):
-        defa_mode = "edit"
-        if isinstance(value, pd.DataFrame):  # data from django
-            df = value
-            resize = []
-            mode = defa_mode  # default
-        elif isinstance(value, dict):  # input from json file
-            if is_qtbl(value):
-                # | {'data': [1, 2], 'columns': ['a']}
-                df = pd.DataFrame(
-                    data=value["data"],
-                    columns=value["columns"],
-                    index=value.get("index"),
-                )
-            else:
-                # | {'a': [1, 2], 'b': [3, 4]} - is_column_based
-                # | ordinary dict (dict of lists, etc.)
-                df = pd.DataFrame(value)
-            resize = value.get('shape', [])
-            mode = defa_mode
-        elif isinstance(value, list):
-            # | [{'a': 1}, {'b': 2}] - is_row_based
-            # | [[1, 2], [3, 4]] - is_row_lists
-            # | [1, 2, 3, 4] - pure list
-            # | orient="records"
-            df = pd.DataFrame(value)
-            resize = []
-            mode = defa_mode
-        else:  # data from JS (JSON string)
-            try:
-                value = json.loads(value)
-                # df = pd.DataFrame(data=value['data'], columns=value['columns'])
-                if isinstance(value, list):
-                    # | is_row_based, is_row_lists, pure list
-                    # | orient="records"
-                    df = pd.DataFrame(value)
-
-                elif isinstance(value, dict):
-                    if is_qtbl(value):
-                        # orient="split"
-                        df = pd.DataFrame(
-                            data=value["data"],
-                            columns=value["columns"],
-                            index=value.get("index"),
-                        )
-                    else:  # | is_column_based(value)
-                        # | ordinary dict
-                        df = pd.DataFrame(value)
-                else:
-                    raise ValueError(f"Error (TEW2): Unsupported DataFrame format for table {name}")
-            except Exception as e:
-                # e.args = (f'Error (TEW2): Invalid value {value} for table {name}',)
-                e.args = (f'Error (TEW2): Invalid value for table {name}',)
-                raise e
-            resize = value.get('shape', [])
-            mode = value.get('mode', '')  # edit, display
+        table = QTable.payload(value)
+        df = pd.DataFrame(table['data'], columns=table['columns'], index=table.get('index'))
+        resize = table.get('shape', [])
+        mode = table.get('mode', 'edit')
 
         mode = mode if self.class_ == '' else ('edit' if self.class_ == 'table-in' else 'display')
         table_attrs = TableAttrs(self.attrs, df.columns)

@@ -130,14 +130,12 @@ class TabulatorField(Field):
         if not (attrs.get('readonly_cols') or attrs.get('fixed_headers')):
             return value
         # | the posted table is client data: locked headers/values are restored from the initial table
-        baseline, posted = QTable.payload(self.initial), QTable.payload(value)
-        if baseline is None or posted is None:
-            return value
         try:
+            baseline, posted = QTable.payload(self.initial), QTable.payload(value)
             return json.dumps(TableAttrs(attrs, baseline['columns']).enforce(posted, baseline),
                               default=lambda v: v.item() if hasattr(v, "item") else str(v))
-        except ValueError as e:
-            raise ValidationError(str(e))
+        except (ValueError, TypeError) as e:
+            raise ValidationError(str(e)) from e
 
 
 class Select2Field(ChoiceEditField2):
@@ -183,19 +181,8 @@ class QtyField(forms.MultiValueField):
         super().__init__(fields, **kwargs)
 
     def compress(self, values):
-        # ic('fc', values, self.initial)
         return values
-        # ln = len(self.fields)
-        # parts = []
-        # for i in range(0, ln, 2):
-        #     parts.append(f"{values[i]} {values[i + 1]}")
-        # toret = ', '.join(parts)
-        # ic(toret)
-        # return toret
+
 
     def validate(self, value):
         pass
-
-    # def clean(self, value):  # call compress
-    #     ic('clean', value, self.initial)
-    #     return value

@@ -231,15 +231,15 @@ def tst1():
 
 
 def test_dict_annotations_and_unannotated_dict_defaults_asitis():
-    from qcore import qkv, qtbl
+    from qcore import qkv, qtable
 
-    def f(a: dict = None, b: dict[str, str] = None, c={'k': 1}, d: qtbl = None, e={'columns': [], 'data': []}, g=1):
+    def f(a: dict = None, b: dict[str, str] = None, c={'k': 1}, d: qtable = None, e={'columns': [], 'data': []}, g=1):
         pass
 
     _, fanns, _ = get_fdef(f, 'f')
 
     assert [fanns[n] for n in 'abc'] == [dict, dict[str, str], None]
-    assert fanns['d'] is qtbl
+    assert fanns['d'] is qtable
     assert fanns['e'] is None and fanns['g'] is None
 
 

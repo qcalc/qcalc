@@ -37,7 +37,7 @@ def test_float_noise_trimmed_and_nan_inf_become_none():
     assert enc.api_pack_value(decimal.Decimal('2.5')) == 2.5
 
 
-def test_table_cells_are_packed_for_dataframe_and_qtbl_dict():
+def test_table_cells_are_packed_for_dataframe_and_qtable_dict():
     cells = [[Qty('2 kg'), 1], [Qty('3 kg'), 2]]
     df = pd.DataFrame(cells, columns=['mass', 'n'])
     from_df = enc.api_pack_value(df)

@@ -172,7 +172,7 @@ class TestFxprFromJson(unittest.TestCase):
 
         self.assertEqual(result, "")
 
-    def test_escapes_slash_in_qtbl_header_units(self):
+    def test_escapes_slash_in_qtable_header_units(self):
         json_data = {
             "products": {
                 "columns": [

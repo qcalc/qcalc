@@ -9,6 +9,7 @@ from qvars import qc_gpref as gs
 from .qd_datetime import QDateTime
 import pandas as pd
 from .qc_qty import Qty
+from .qb_qtable import QTable
 from qconst import TOK_UOM, TOK_PART, TOK_PART_UOM, TOK_INDEX_SEP, DEFAULT_ARG_TYPE
 
 class QJField:  # 11422
@@ -137,12 +138,14 @@ class QJField:  # 11422
             self._list2jflds(arg_value, arg_type)
         elif arg_type in [dict, qdict, 'dict', 'qdict']:  # composite of N fields
             self.c4f[self.name] = len(arg_value)
-        elif arg_type in [qtable, 'qtable']:  # composite of 4 fields
+        elif arg_type in [qtable, 'qtable']:
             self._table2flds(arg_value, 'table')
-        elif arg_type in [qtbl, 'qtbl']:  # composite of 4 fields, plain dict not DataFrame
-            self._table2flds(arg_value, 'tbl')
-        elif arg_type in [qkv, 'qkv']:  # a Key/Value table, the function gets a dict
-            self.jf['initial'] = qkv_to_qtbl(arg_value)
+        elif arg_type in [qkv, 'qkv']:
+            if not isinstance(arg_value, str) and not (
+                is_table_payload(arg_value) and isinstance(arg_value['columns'], (list, tuple))
+                and isinstance(arg_value['data'], (list, tuple))
+            ):
+                arg_value = QTable.from_kv(arg_value).to_dict()
             self._table2flds(arg_value, 'kv')
         elif arg_type == 'float-q':  # special
             self.jf['type'] = 'float'
@@ -243,15 +246,13 @@ class QJField:  # 11422
         elif isinstance(arg_value, list):
             self.jf['type'] = 'multiplechoice'
             self.jf['attrs']['class'] = 'unknown'
-        elif is_qtbl(arg_value):
-            self._table2flds(arg_value, 'tbl')
-        elif is_column_based(arg_value):
-            self._table2flds(arg_value, 'tbl')
+        elif is_table_payload(arg_value) or is_column_based(arg_value):
+            self._table2flds(arg_value)
         # elif isinstance(arg_value, dict):  # an unannotated dict, can't be resolved
         #     it could be qkv or qdict, hence annotation needs to be specified
         # elif isinstance(arg_value, list):  # an unannotated list, can't be resolved
-        #     it could be qlist or qtbl row_based or row_lists, hence annotation needs to be specified
-        elif isinstance(arg_value, pd.DataFrame):
+        #     it could be qlist or qtable row_based or row_lists, hence annotation needs to be specified
+        elif isinstance(arg_value, (pd.DataFrame, QTable)):
             self._table2flds(arg_value, 'table')
         else:
             raise TypeError(f'Error (FTFS): argument {self.name} type [{type(arg_value)}] not supported')
@@ -425,7 +426,8 @@ class QJField:  # 11422
         self.doc_info['url'] = False
         self.doc_info['table_in'] = True
         self.jf['type'] = 'table'
-        self.s2f = {'type': s2f_type}  # 'table' -> DataFrame, 'tbl' -> plain dict, 'kv' -> dict of Key/Value rows
+        self.jf['initial'] = QTable.payload(_value)
+        self.s2f = {'type': s2f_type}
 
 
 def type_of_value(value):

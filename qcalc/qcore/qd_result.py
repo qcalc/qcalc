@@ -9,7 +9,7 @@ import datetime
 import qconst
 from qutil import title_to_variable, css2strs, specified_args
 from .qb_qtable import QTable
-from .qf_anno import is_qtbl
+from .qf_anno import is_table_payload
 from .qc_qty import Qty
 from .qd_datetime import QDateTime
 
@@ -45,11 +45,11 @@ def _unique_names(names):
 
 
 def _result_tables(result) -> dict:
-    if isinstance(result, pd.DataFrame) or is_qtbl(result):
+    if isinstance(result, pd.DataFrame) or is_table_payload(result):
         return {'Table': result}
     if isinstance(result, dict):
         return {str(key): value for key, value in result.items()
-                if isinstance(value, pd.DataFrame) or is_qtbl(value)}
+                if isinstance(value, pd.DataFrame) or is_table_payload(value)}
     return {}
 
 

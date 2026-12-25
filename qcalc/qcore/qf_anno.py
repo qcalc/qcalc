@@ -3,10 +3,8 @@
 # Responsibility: Define calculator field annotations and recognize and convert table input shapes.
 
 import io
-import json
 import logging
 from collections.abc import Mapping
-import pandas as pd
 from .qc_qty import Qty
 from .qd_data import to_bool
 
@@ -153,45 +151,24 @@ class qdict(dict):  # dynamic addition/deletion not possible
     """Fixed fields. Access values directly with value[key]; no wrapper is needed."""
 
 
-# Backend only; use qtbl in front-end calculators.
-class qtable(pd.DataFrame):  # pd.DataFrame
-    """DataFrame field. Use the frame directly or QTable(value) for table operations."""
+class qtable:
+    """Editable table. Use QTable(value) for operations on the submitted payload.
 
-
-# Safe table field represented by columns and row data without exposing the DataFrame API.
-class qtbl(dict):  # {'columns': [...], 'data': [[...]]} - safe table, no DataFrame API exposed
-    """Safe table field. Use QTable(value) inside the calculator for table operations."""
-
-
-# Key/Value table input that gives the function a plain dict; a dict or dict[K, V] annotation becomes this.
-class qkv(dict):
-    """Key/value table. Use the resulting dictionary directly; no wrapper is needed."""
+    Defaults may be a columns/data payload, a column mapping, row mappings,
+    or row sequences. Trusted code may also supply a DataFrame or QTable.
+    """
 
 
 KV_COLUMNS = ['Key', 'Value']
 
 
-def qkv_to_qtbl(value):
-    # a dict becomes Key/Value rows; a table (already shaped or posted JSON) is left as is
-    if isinstance(value, dict) and not is_qtbl(value):
-        return {'columns': KV_COLUMNS.copy(), 'data': [[k, v] for k, v in value.items()]}
-    return value if value is not None else {'columns': KV_COLUMNS.copy(), 'data': []}
+class qkv:
+    """Key/value editor. The calculator receives a plain dictionary."""
 
 
-def qtbl_to_dict(value):
-    result = {}
-    for key, val in (row[:2] for row in value['data']):
-        if key in ('', None):
-            if val in ('', None):
-                continue  # a blank row from Add Row
-            raise ValueError('Error (QMP): every value needs a key')
-        result[key] = val
-    return result
-
-
-def is_qtbl(value):
+def is_table_payload(value):
     """
-    Check if the given value is a safe table (qtbl) dictionary with 'columns' and 'data' keys.
+    Check if the given value is a safe table (qtable) dictionary with 'columns' and 'data' keys.
     Example: {'columns': ['a', 'b'], 'data': [[1, 2], [3, 4]]}
     """
     return isinstance(value, dict) and {"columns", "data"} <= value.keys()
@@ -312,18 +289,8 @@ def convert_to_type(value, target_type, strict=False):
         elif target_type == bool:
             return to_bool(value)
         elif target_type == qtable:
-            try:
-                value = json.loads(value)
-                return pd.DataFrame(data=value['data'], columns=value['columns'])
-            except Exception as e:
-                e.args = (f'Error (C2T): Invalid value for table',)
-                raise e
-        elif target_type == qtbl:
-            try:
-                return json.loads(value)
-            except Exception as e:
-                e.args = (f'Error (C2T): Invalid value for tbl',)
-                raise e
+            from .qb_qtable import QTable
+            return QTable.payload(value)
         elif target_type in [
             str, qchar, qemail, qtext, qtexta, qtexte,
             qread, qcode, qurl, qsel2

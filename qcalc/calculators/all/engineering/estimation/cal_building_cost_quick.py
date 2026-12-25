@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 from calc import QCost
-from qcore import Qty, qtbl, QTable, as_float
+from qcore import Qty, qtable, QTable, as_float
 from qutil import step2_spec
 
 __all__ = ['building_cost_quick', 'building_cost_quick__info']
@@ -100,7 +100,7 @@ def building_cost_quick__info():
 
 def building_cost_quick(plot_length='37 ft', plot_width='27 ft', floors=1, coverage='100 pct',
                   base_rate='3000 BDT/sft', quality='standard', location='urban', soil='normal',
-                  factors_table: qtbl = _default_factors_table(),
+                  factors_table: qtable = _default_factors_table(),
                   foundation_share='15 pct', foundation_increase_per_floor='20 pct',
                   contractor_markup='0 pct', contingency='5 pct', range_pct='15 pct'):
     factors_qt = QTable(factors_table, name='factors_table', schema={

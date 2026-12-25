@@ -6,7 +6,7 @@ import re
 import pandas as pd
 
 import qconst
-from qcore import qcode, qtbl, QResults, ResultCellsError
+from qcore import qcode, qtable, QResults, ResultCellsError
 from calc import scalar_results, FLD_SHOW_CHOICE, publish_shared_dataset, FLD_RESULT_CELLS, FLD_VARIATION_TARGET
 from qutil import QThread, parameter_values, step2_spec
 
@@ -14,7 +14,7 @@ SHARED_SCENARIO_TYPE = 'scenario_table'
 SHARED_SCENARIO_KEY = 'compare_master'
 
 
-def _df_to_qtbl(df: pd.DataFrame) -> dict:
+def _df_to_qtable(df: pd.DataFrame) -> dict:
     if df is None:
         return {'columns': [], 'data': []}
     # Keep plain scalar values for safe JSON-style transfer.
@@ -102,7 +102,7 @@ def compare__info():
 def compare(
     variation_target='v',
     xpr: qcode = 'x + y',
-    inputs: qtbl = {
+    inputs: qtable = {
         'columns': ['Variable', 'V1', 'V2', 'V3'],
         'data': [['x', 1, 2, 3], ['y', 2, 3, 4]],
     },
@@ -224,7 +224,7 @@ def compare(
         publish_shared_dataset(
             dataset_type=SHARED_SCENARIO_TYPE,
             dataset_key=SHARED_SCENARIO_KEY,
-            payload=_df_to_qtbl(output.get('table')),
+            payload=_df_to_qtable(output.get('table')),
             producer_func='compare',
         )
     return output

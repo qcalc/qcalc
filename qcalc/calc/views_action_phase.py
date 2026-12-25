@@ -3,18 +3,16 @@
 # Responsibility: Dispatch calculator form actions and prepare arguments for execution.
 """Calculator action validation, dispatch, argument conversion, and execution."""
 
-import json
 import logging
 import time
 import traceback
 
-import pandas as pd
 import qconst
 from qutil.mod_commands import CalcCommand, EXECUTION_COMMANDS, EXPLICIT_ACTION_COMMANDS, VALID_INPUT_COMMANDS
 from calc import QInput, QMem, QSave
 from django.conf import settings
 from qconst import TOK_INDEX_SEP
-from qcore import cell_count, qerror, qinfo, qtbl_to_dict, qwarn, fxpr_from_json, QFuncArgs
+from qcore import cell_count, qerror, qinfo, QTable, qwarn, fxpr_from_json, QFuncArgs
 from qutil import is_loggedin, user_ip, user_name
 from qvars import qc_gpref as gs
 
@@ -198,44 +196,11 @@ class ActionPhase:
                         i += 1
                         arr.append(value)
                 request.json_d4f[fname] = arr
-            elif request.input_form.schema_to_function[i]['type'] == 'table':
-                if value is not None:
-                    if isinstance(value, pd.DataFrame):
-                        request.json_d4f[name] = value
-                    else:
-                        sval = value.strip() if isinstance(value, str) else value
-                        if sval in ['', 'null', 'None']:
-                            request.json_d4f[name] = pd.DataFrame()
-                        else:
-                            try:
-                                value = json.loads(sval)
-                                request.json_d4f[name] = pd.DataFrame(data=value.get('data', []),
-                                                                      columns=value.get('columns', []))
-                            except Exception:
-                                logger.warning("Invalid posted table payload for %s; using empty DataFrame", name)
-                                request.json_d4f[name] = pd.DataFrame()
-                else:
-                    request.json_d4f[name] = None
-            elif request.input_form.schema_to_function[i]['type'] in ('tbl', 'kv'):
-                if value is not None:
-                    if isinstance(value, dict):
-                        request.json_d4f[name] = value
-                    else:
-                        sval = value.strip() if isinstance(value, str) else value
-                        if sval in ['', 'null', 'None']:
-                            request.json_d4f[name] = {'columns': [], 'data': []}
-                        else:
-                            try:
-                                parsed = json.loads(sval)
-                                request.json_d4f[name] = parsed if isinstance(parsed, dict) else {'columns': [],
-                                                                                                  'data': []}
-                            except Exception:
-                                logger.warning("Invalid posted qtbl payload for %s; using empty table dict", name)
-                                request.json_d4f[name] = {'columns': [], 'data': []}
-                else:
-                    request.json_d4f[name] = None
-                if request.input_form.schema_to_function[i]['type'] == 'kv' and request.json_d4f[name] is not None:
-                    request.json_d4f[name] = qtbl_to_dict(request.json_d4f[name])
+            elif request.input_form.schema_to_function[i]['type'] in ('table', 'kv'):
+                payload = None if value is None else QTable.payload(value)
+                if request.input_form.schema_to_function[i]['type'] == 'kv' and payload is not None:
+                    payload = QTable(payload, validate=False).to_kv() if payload['columns'] else {}
+                request.json_d4f[name] = payload
             elif request.input_form.schema_to_function[i]['type'] == 'c' and request.input_form.schema[i][
                 'type'] == 'qty':
                 ln = len(value)

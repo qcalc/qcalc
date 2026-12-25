@@ -199,7 +199,8 @@ def is_qtbl(value):
 
 def is_column_based(data: dict[str, list]):
     """
-    Check if the given data is a non-empty mapping (dictionary) with list or tuple values.
+    Infer column-based format from the first value of a non-empty mapping.
+    Only that value is checked for a list or tuple; other columns are not validated.
     Example: {'a': [1, 2], 'b': [3, 4]}
     """
     return isinstance(data, Mapping) and bool(data) and isinstance(next(iter(data.values())), (list, tuple))
@@ -207,7 +208,8 @@ def is_column_based(data: dict[str, list]):
 
 def is_row_based(data: list[dict]):
     """
-    Check if the given data is a non-empty list or tuple of mappings (dictionaries).
+    Infer mapping-based rows from the first item of a non-empty list or tuple.
+    Only the first row is checked for a mapping; other rows are not validated.
     Example: [{'a': 1}, {'b': 2}]
     """
     return isinstance(data, (list, tuple)) and bool(data) and isinstance(data[0], Mapping)
@@ -215,7 +217,8 @@ def is_row_based(data: list[dict]):
 
 def is_row_lists(data: list[list]):
     """
-    Check if the given data is a non-empty list or tuple of sequences (lists or tuples).
+    Infer sequence-based rows from the first item of a non-empty list or tuple.
+    Only the first row is checked for a list or tuple; other rows are not validated.
     Example: [[1, 2], [3, 4]]
     """
     return isinstance(data, (list, tuple)) and bool(data) and isinstance(data[0], (list, tuple))

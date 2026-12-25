@@ -47,3 +47,4 @@ from .mod_qresults import QResults
 from .mod_scenario import postprocess_scenarios
 from .mod_feasible_region import feasible_region
 from .mod_optimization import safe_objective_value, optimization_status_description, slack_table
+

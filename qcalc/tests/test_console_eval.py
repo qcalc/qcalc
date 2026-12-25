@@ -101,6 +101,34 @@ def test_forget_clears_assigned_variables(request_):
     assert result != 42
 
 
+def test_dir_lists_sorted_qsymbols_one_per_line(request_, monkeypatch):
+    monkeypatch.setattr(
+        'qcore.mod_autil.qsymbols',
+        lambda name_filter=None: ['zeta', 'alpha', 'middle'],
+    )
+
+    result, stdout = qeval(request_, "dir")
+
+    assert result is None
+    assert str(stdout) == "alpha\nmiddle\nzeta\n"
+
+
+def test_dir_supports_wildcard_filter(request_, monkeypatch):
+    captured = {}
+
+    def _fake_qsymbols(name_filter=None):
+        captured['name_filter'] = name_filter
+        return ['nuclear', 'network']
+
+    monkeypatch.setattr('qcore.mod_autil.qsymbols', _fake_qsymbols)
+
+    result, stdout = qeval(request_, "dir n*")
+
+    assert result is None
+    assert captured == {'name_filter': 'n*'}
+    assert str(stdout) == "network\nnuclear\n"
+
+
 def test_help_command_keyword_is_case_insensitive(request_):
     result, _ = qeval(request_, "HeLP")
     assert isinstance(result, str)

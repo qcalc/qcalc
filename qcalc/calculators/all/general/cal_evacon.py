@@ -2,11 +2,12 @@
 # Copyright (c) 2024-2026 Debasish C Saha
 
 import ast
-from qcore import QScreen, is_result_scalar
+import inspect
+from qcore import QScreen, qsymbols, qsymhelp, is_result_scalar
 from calc import CalcSandbox, QRam, QPref
 from asteval import Interpreter
-from qutil import HtmxHttpRequest, initialize_qcalc_request, to_python_expr, is_debug, \
-    validate_expression_security
+from qutil import HtmxHttpRequest, initialize_qcalc_request, to_python_expr, \
+    is_debug, validate_expression_security
 
 _AUGASSIGN_OPS = {
     ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/",
@@ -180,6 +181,21 @@ def qeval(request: HtmxHttpRequest, xpr: str):
         stdout = out.flush()
         return "Assigned variables cleared", stdout
 
+    # command: dir
+    if xpr_lower == "dir" or xpr_lower.startswith("dir "):
+        pattern = xpr[3:].strip() or None
+        for name in sorted(qsymbols(name_filter=pattern)):
+            obj = syms.get(name)
+            if callable(obj):
+                try:
+                    out.write(f"{name}{inspect.signature(obj)}")
+                except (TypeError, ValueError):
+                    out.write(name)
+            else:
+                out.write(name)
+        stdout = out.flush()
+        return None, stdout
+
     # command: help
     if xpr in ["?", "help"] or xpr_lower == "help":
         help_text = (
@@ -188,6 +204,7 @@ def qeval(request: HtmxHttpRequest, xpr: str):
             "  find <name>[.member]      show qcalc symbols/members matching wildcard (*,?)\n"
             "  strict [on|off]           disable/enable assignment to any variable\n"
             "  forget                    clear stored variables\n"
+            "  dir [<pattern>]           list qcalc symbols with optional wildcard filter\n"
             "  cls                       clear screen\n"
             "  <expr>                    evaluate a calculation\n"
             "  <value> to <unit>         convert a quantity to another unit\n"
@@ -229,7 +246,6 @@ def qeval(request: HtmxHttpRequest, xpr: str):
         rest = xpr[1:].strip() if xpr.startswith("?") else xpr[4:].strip()
         if rest:
             if ' ' not in rest:
-                from qcore.mod_autil import qsymhelp
                 help_text = qsymhelp(rest)
                 stdout = out.flush()
                 return help_text, stdout
@@ -240,7 +256,6 @@ def qeval(request: HtmxHttpRequest, xpr: str):
         rest = xpr[4:].strip()
         if rest:
             if ' ' not in rest:
-                from qcore.mod_autil import qsymbols, qsymhelp
                 matches = qsymbols('all', rest, include_members=True)
                 stdout = out.flush()
                 if not matches:

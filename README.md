@@ -129,6 +129,38 @@ python manage.py collectstatic --noinput
 python manage.py runserver
 ```
 
+## Running tests
+
+From the `qcalc` directory with the project virtual environment active, install
+the development dependencies and Chromium for the browser tests once:
+
+```bash
+python -m pip install -r req_extra_dev.txt
+python -m playwright install chromium
+```
+
+Run the full suite with `python -m pytest -q tests`, or a single file with
+`python -m pytest -q tests/test_compare.py`.
+
+On Windows, run [`setup\run_tests.bat`](qcalc/setup/run_tests.bat) from the
+`qcalc` directory to run the suite with timings and show coverage on success.
+
+### Manual calculator smoke check
+
+Run this separately from pytest to check calculators with their default inputs:
+
+```bash
+python -m tests.tools.check_all_calculators
+```
+
+On Windows, [`setup\run_cals.bat`](qcalc/setup/run_cals.bat)
+runs the same check and uses the project's `.venv` if available.
+
+The [checker](qcalc/tests/tools/check_all_calculators.py) uses Django's in-process test client, so you
+don't need to start a development server. It skips calculators listed in
+`SKIP_FUNCTIONS`, prints failures and a summary, and exits with code 1 if any
+check fails or 0 otherwise. It checks execution, not numerical accuracy.
+
 ## Deployment notes
 
 * The Docker and Linux production guides cover SSL certificate provisioning via Let's Encrypt and the two-phase Nginx configuration.

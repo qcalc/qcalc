@@ -156,6 +156,20 @@ class qtable:
 
     Defaults may be a columns/data payload, a column mapping, row mappings,
     or row sequences. Trusted code may also supply a DataFrame or QTable.
+
+    Example:
+    
+    def calculate(
+        a: qtable = {'columns': ['X'], 'data': [[1], [2]]},
+        b: qtable = {'X': [1, 2]},
+        c: qtable = [{'X': 1}, {'X': 2}],
+        d: qtable = [[1], [2]],
+    ):
+        a = QTable(a)
+        b = QTable(b)
+        c = QTable(c)
+        d = QTable(d)
+        return a, b, c, d
     """
 
 

@@ -95,12 +95,20 @@ show(y)
 
 def format_eval_error(error):
     exc_info = getattr(error, 'exc_info', None)
+    detail = str(error.msg or '')
 
-    if exc_info and len(exc_info) >= 2 and exc_info[1] is not None:
+    # asteval may record a handler lookup KeyError for unsupported syntax.
+    if getattr(error, 'exc', None) is NotImplementedError:
+        message = 'This feature is not supported by the expression evaluator.'
+        if detail:
+            message += f' Details: {detail}'
+    elif exc_info and len(exc_info) >= 2 and exc_info[1] is not None:
         exc = exc_info[1]
         message = f'{type(exc).__name__}: {exc}'
+        if detail and detail not in message:
+            message += f'\n{detail}'
     else:
-        message = error.msg
+        message = detail
 
     line_no = getattr(error.node, 'lineno', None)
 

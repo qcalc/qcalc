@@ -15,6 +15,34 @@ from calculators.all.family import gold
 DO_PRINT = False
 
 
+@pytest.mark.parametrize('output', [{'total': 10}, 10, 'gold', [1, 2], None])
+def test_chained_result(monkeypatch, output):
+    tag = mod_mfunc.DICT_CLASS_FUNC
+
+    def child(values):
+        values.append(2)
+        return output
+
+    def parent(x):
+        assert x.inputs == {'values': [1]}
+        assert x.outputs is output
+        if isinstance(output, dict):
+            assert x['total'] == 10
+        return 'done'
+
+    def root(y):
+        assert y.inputs['x']['values'] == [1]
+        assert y.outputs == 'done'
+        return y.outputs
+
+    functions = {'root': root, 'parent': parent, 'child': child}
+    monkeypatch.setattr(mod_mfunc.QCals, 'addr', functions.__getitem__)
+    monkeypatch.setattr(mod_mfunc, 'gs', {'execution_mode': '0'})
+    monkeypatch.setattr(mod_mfunc.QThread, 'set_pref', lambda pref: None)
+    args = {'y': {tag: 'parent', 'x': {tag: 'child', 'values': [1]}}}
+    assert mod_mfunc.execute_calculator_function('root', args, 0, None, None) == 'done'
+
+
 def test_flatten_and_dictify_roundtrip_simple():
     # simple nested function-reference structure (mirrors original examples)
     fa = {'a': 1, 'b': 2, 'c': 3}

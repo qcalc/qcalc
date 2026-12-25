@@ -38,7 +38,7 @@ from .mod_qmap import QMap
 from .mod_fields import *
 from .mod_autil import *
 from .mod_qcalc import *
-from .qd_expression import (QFuncArgs, is_function_call, json_to_func_call, fxpr_from_json,
+from .qd_expression import (QFuncArgs, QFuncResult, is_function_call, json_to_func_call, fxpr_from_json,
                             serialize_scalar_input_or_none, val_de_quote, val_expression_path)
 from .qd_formula import formula_fields, formula_order, formula_reload
 from .qd_result import ResultCells, ResultCellsError, flatten_tables, result_values

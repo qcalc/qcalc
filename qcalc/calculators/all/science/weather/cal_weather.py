@@ -250,7 +250,7 @@ def weather(location: qfunc = geo_location, show_data=False):
         out.write(pretty_json(json_data))
         toret.update({'Weather Data': out.flush()})
 
-    if 'Map' in location:
+    if 'Map' in location.outputs:
         toret.update({'Map': location['Map']})
     return toret
 

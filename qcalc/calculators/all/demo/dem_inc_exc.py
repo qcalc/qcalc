@@ -16,4 +16,4 @@ def demo_exclude__info():
 
 
 def demo_exclude(gld: qfunc = gold):
-    return gld
+    return gld.outputs

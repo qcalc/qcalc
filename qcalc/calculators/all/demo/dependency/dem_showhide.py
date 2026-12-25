@@ -91,7 +91,7 @@ def demo_sh2__info():  # func (val+callback)
 
 def demo_sh2(shf: qfunc = demo_showhide):
     '''if shf--x=empty show y,z,t else hide y,z,t'''
-    return shf
+    return shf.outputs
 
 
 def demo_sh3__info():
@@ -102,4 +102,4 @@ def demo_sh3__info():
 
 def demo_sh3(shf: qfunc = demo_sh0):
     '''if shf--x>2 show y,z,t else hide y,z,t'''
-    return shf
+    return shf.outputs

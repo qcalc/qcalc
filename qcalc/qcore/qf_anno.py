@@ -63,6 +63,8 @@ class qimage(QFile):
 # qCalc function field.
 # for specified layout use output name as: qfunc_result_filed1, qfunc_result_field2 ..
 class qfunc(str):  # qcalc function
+    """QCALC passes a QFuncResult with .inputs and .outputs to the parent."""
+
     def __init__(self):
         pass
 

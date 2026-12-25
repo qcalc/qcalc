@@ -343,4 +343,4 @@ def demo_layout_tabbed(
     textarea_input = 'Some more text',
     typedmultiplechoice_input = ['A', 'C'],
 ):
-    return locals()
+    return {**locals(), 'qfunc_input': qfunc_input.outputs}

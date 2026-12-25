@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2024-2026 Debasish C Saha
 # Responsibility: Transform nested calculator arguments and serialize input values into call expressions.
+from dataclasses import dataclass
 from datetime import date, datetime, time as dt_time
+from typing import Any
 
 import pandas as pd
 
@@ -9,6 +11,17 @@ import qconst
 from qconst import DICT_CLASS_FUNC, DICT_CLASS_PLAIN, DICT_KEY_SEP
 from .qd_datetime import QDateTime
 from .qf_anno import complex_input_xpr
+
+
+@dataclass
+class QFuncResult:
+    """Inputs supplied to a chained calculator and its unmodified return value."""
+
+    inputs: dict
+    outputs: Any
+
+    def __getitem__(self, key):
+        return self.outputs[key]
 
 
 class QFuncArgs:

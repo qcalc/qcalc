@@ -169,4 +169,4 @@ def demo_fxpr(
     typedmultiplechoice_input = ['A', 'C'],
     # | uuid_input = '12345678-1234-5678-1234-567812345678',
 ):
-    return locals()
+    return {**locals(), 'qfunc_input': qfunc_input.outputs}

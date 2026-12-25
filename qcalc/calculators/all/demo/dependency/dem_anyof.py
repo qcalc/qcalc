@@ -24,7 +24,7 @@ def demo_any2__info():
 
 def demo_any2(any: qfunc = demo_any):
     '''any of any--x,any--y,any--z'''
-    return any
+    return any.outputs
 
 
 def demo_anyof__info():

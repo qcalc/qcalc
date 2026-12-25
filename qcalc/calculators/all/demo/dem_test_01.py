@@ -196,7 +196,7 @@ def demo_conv3__info():
 
 
 def demo_conv3(f: qfunc = conv2):
-    return f
+    return f.outputs
 
 
 def demo_cntry__info():
@@ -216,7 +216,7 @@ def demo_rfunc__info():
 
 
 def demo_rfunc(sfunc: qfunc = 'gold'):
-    return sfunc
+    return sfunc.outputs
 
 
 def demo_hide__info():
@@ -240,7 +240,7 @@ def demo_cal2(c: qfunc = circle, r: qfunc = rectland, b: qfunc = bmi, r2: qfunc 
               anyfile: qfile = None, anytext: qtexta = "Hi'ya there"):
     # print(c, r)
     area = c['Area'] + r['Area']
-    return {'Combined Area': area, 'BMI': b['BMI'], 'sunsrise': r2, 'anytext': anytext}
+    return {'Combined Area': area, 'BMI': b['BMI'], 'sunsrise': r2.outputs, 'anytext': anytext}
 
 
 def demo_out__info():

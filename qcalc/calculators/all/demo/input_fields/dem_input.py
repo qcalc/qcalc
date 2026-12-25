@@ -170,7 +170,7 @@ def demo_input(
     typedmultiplechoice_input = ['A', 'C'],
     uuid_input = '12345678-1234-5678-1234-567812345678',
 ):
-    return locals()
+    return {**locals(), 'qfunc_input': qfunc_input.outputs}
 
 def demo_str2val(x: str = '5 ft'):
     t, v = str2val(x)

@@ -103,7 +103,7 @@ def test_forget_clears_assigned_variables(request_):
 
 def test_dir_lists_sorted_qsymbols_one_per_line(request_, monkeypatch):
     monkeypatch.setattr(
-        'qcore.mod_autil.qsymbols',
+        'calculators.all.general.cal_evacon.qsymbols',
         lambda name_filter=None: ['zeta', 'alpha', 'middle'],
     )
 
@@ -120,7 +120,7 @@ def test_dir_supports_wildcard_filter(request_, monkeypatch):
         captured['name_filter'] = name_filter
         return ['nuclear', 'network']
 
-    monkeypatch.setattr('qcore.mod_autil.qsymbols', _fake_qsymbols)
+    monkeypatch.setattr('calculators.all.general.cal_evacon.qsymbols', _fake_qsymbols)
 
     result, stdout = qeval(request_, "dir n*")
 
@@ -161,8 +161,8 @@ def test_find_includes_class_members_in_search(request_, monkeypatch):
         captured['include_members'] = include_members
         return ['DemoClass.member']
 
-    monkeypatch.setattr('qcore.mod_autil.qsymbols', _fake_qsymbols)
-    monkeypatch.setattr('qcore.mod_autil.qsymhelp', lambda name: f'help for {name}')
+    monkeypatch.setattr('calculators.all.general.cal_evacon.qsymbols', _fake_qsymbols)
+    monkeypatch.setattr('calculators.all.general.cal_evacon.qsymhelp', lambda name: f'help for {name}')
 
     result, _ = qeval(request_, "find DemoClass.mem*")
 

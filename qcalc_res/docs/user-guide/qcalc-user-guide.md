@@ -139,6 +139,11 @@ Opens the expression evaluator for entering supported mathematical expressions. 
 
 Opens qCalc's command-line style interface. It is useful for users who prefer entering commands or expressions directly. It is still a user interface for calculations; it is not a server administration console.
 
+In the Command Line, enter `dir` to list available qCalc symbols one per line.
+Use a wildcard pattern such as `dir n*` or `dir *date*` to filter the list;
+callable symbols include their function signatures. Use `help` or `find` when
+you need documentation or wildcard matching with member symbols.
+
 ### 2.13 `Settings`
 
 Opens user-facing calculator preferences. The available settings depend on the qCalc site. Change a setting, then use the control provided by the page to apply or save it.

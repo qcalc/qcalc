@@ -58,6 +58,16 @@ Use `find` with `*` or `?` to search qCalc symbols. For example:
 find bm*
 ```
 
+Use `dir` to list qCalc symbols one per line. Add an optional wildcard pattern
+to filter the list. Callable symbols include their function signature; other
+symbols are shown by name:
+
+```text
+dir
+dir n*
+dir *date*
+```
+
 ## Variables
 
 Assign a result to a variable when you want to use it again later in the
@@ -79,6 +89,7 @@ variables you have assigned.
 | `?` or `help` | Shows console help. |
 | `help name` or `?name` | Shows help for a qCalc calculator or symbol. |
 | `find pattern` | Finds qCalc symbols matching a pattern; use `*` or `?` as wildcards. |
+| `dir [pattern]` | Lists qCalc symbols one per line, optionally filtered with `*` or `?`; functions include their signatures. |
 | `strict` | Shows whether strict assignment is enabled. |
 | `strict on` / `strict off` | Turns protection of built-in qCalc names on or off. |
 | `forget` | Clears variables assigned in the console. |
